@@ -82,7 +82,8 @@ agenthub/
     main.rs          abre o app, ou o servidor MCP com `agenthub mcp`
   src/
     app/             composição das telas
-    features/        room/  agents/  tasks/  conversation/
+    features/        room/  agents/  conversation/  documents/  plans/  projects/
+    components/      Markdown, usado pelo chat e pelo leitor
     lib/             cliente Tauri único
   public/sprites/    PNG + JSON exportados pelo Noct
   art/               cópia versionada das fontes dos sprites
@@ -100,6 +101,9 @@ agenthub/
 - **Estrutura:** faixa de projetos à esquerda, páginas e planos no topo, sala no centro, time embaixo e painel do guaxinim à direita. Uma página só entra no menu quando funciona. Textos em pt-BR.
 - **Temas:** claro (dia fora do escritório) e escuro (noite). Segue o sistema até o usuário escolher.
 - **Planos:** os medidores mostram quanto **resta**, nas duas CLIs. O do topo usa a janela mais apertada e, quando a CLI separa limites por grupo de modelos, o grupo mais livre.
+- **Chat:** respostas em Markdown com código colorido. As ações entre duas mensagens ficam num resumo ("Leu 3 arquivos e fez 2 buscas"), contadas pelo tipo que a CLI informa; o que falhou é contado à parte. O pedido de permissão fica fixo acima da caixa de texto.
+- **Documentos:** lista os arquivos `.md` da pasta do projeto e os mostra para leitura, até 1 MB. O caminho pode vir de um link escrito por um agente, então o núcleo só abre Markdown que esteja mesmo dentro da pasta.
+- **Links e HTML:** nada que um agente escreve navega a janela do app. Páginas abrem no navegador, `.md` abre no leitor e o resto vira texto. HTML e imagens não são exibidos.
 - **Comportamento:** ocioso passeia; trabalhando fica na mesa digitando; com permissão pendente mostra `!` e aceita clique; ao delegar, anda até o colega; visitante fica na entrada. O balão mostra a ação atual.
 - **CLI:** identificada pela cor da plaquinha de nome. Assim não é preciso duplicar sprites.
 - **Sala:** uma mesa por guaxinim, e o tamanho acompanha o time. O canvas desenha só a arte; cada guaxinim tem por cima um botão HTML com plaquinha e balão, o que dá clique, teclado e texto nítido.
