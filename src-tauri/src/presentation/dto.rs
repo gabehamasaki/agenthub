@@ -14,7 +14,7 @@ use crate::{
         agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
         chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
-        hiring::{Candidate, NewMember},
+        hiring::{Candidate, NewMember, Proposal},
         project::Project,
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -211,6 +211,22 @@ impl From<Agent> for AgentDto {
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
             reports_to: agent.reports_to().map(|id| id.0),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposalDto {
+    new_team: Option<String>,
+    candidates: Vec<CandidateDto>,
+}
+
+impl From<Proposal> for ProposalDto {
+    fn from(proposal: Proposal) -> Self {
+        Self {
+            new_team: proposal.new_team,
+            candidates: proposal.candidates.into_iter().map(Into::into).collect(),
         }
     }
 }

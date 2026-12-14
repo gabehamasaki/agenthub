@@ -17,7 +17,7 @@ use agenthub_lib::{
         conversation::Entry,
         hiring::{Candidate, NewMember},
         project::{Project, ProjectId},
-        repositories::{AgentRepository, ProjectRepository, ProposalRepository},
+        repositories::{AgentRepository, ProjectRepository, ProposalRepository, TaskRepository},
         seat::Seat,
         task::Task,
     },
@@ -116,7 +116,11 @@ impl Office {
     }
 
     fn proposal(&self) -> Vec<Candidate> {
-        self.db.proposal_of(self.project.id()).unwrap()
+        self.db.proposal_of(self.project.id()).unwrap().candidates
+    }
+
+    fn seat_of(&self, agent: &Agent) -> Seat {
+        Seat::of(agent, &self.project)
     }
 
     fn members(&self) -> Vec<NewMember> {
@@ -234,7 +238,7 @@ async fn a_proposal_hires_only_after_the_approval() {
     assert_eq!(office.proposal()[0].reason, "Há testes.");
     assert_eq!(*office.events.0.lock().unwrap(), ["proposal"]);
     let members = office.members();
-    hire_team(&*office.db, office.project.id(), members.clone()).unwrap();
+    hire_team(&*office.db, office.project.id(), None, members.clone()).unwrap();
 
     let team = office.team();
     let hired = &team[1..];
@@ -253,6 +257,67 @@ async fn a_proposal_hires_only_after_the_approval() {
     names.sort();
     names.dedup();
     assert_eq!(names.len(), 5);
+    assert_eq!(office.proposal(), []);
+}
+
+#[tokio::test]
+async fn a_new_team_takes_over_only_this_project() {
+    let office = Office::open(true);
+    let team = TeamChoice::Existing(office.project.team_id());
+    let path = office.directory.path().join("blog");
+    std::fs::create_dir(&path).unwrap();
+    let blog = create_project(&*office.db, &*office.db, "Blog", path, team).unwrap();
+    let view = office.call(&office.ceo, "view_project", json!({})).await;
+    let view: Value = serde_json::from_str(&view.unwrap()).unwrap();
+    assert_eq!(view["teamAlsoWorksOn"], json!(["Blog"]));
+
+    let from_the_old_team = json!({ "newTeam": "Loja", "agents": [person("dev", Some("Zeca"))] });
+    let refused = refusal(
+        office
+            .call(&office.ceo, "request_hire", from_the_old_team)
+            .await,
+    );
+    assert!(refused.contains("Zeca"), "{refused}");
+    let input = json!({ "newTeam": " Loja ", "agents": [person("lead", None), person("dev", Some("lead"))] });
+    office
+        .call(&office.ceo, "request_hire", input)
+        .await
+        .unwrap();
+    let proposal = office.db.proposal_of(office.project.id()).unwrap();
+    assert_eq!(proposal.new_team.as_deref(), Some("Loja"));
+
+    let busy = office
+        .db
+        .save_task(&Task::assign(office.seat_of(&office.zeca), "test").unwrap());
+    busy.unwrap();
+    let members = office.members();
+    let result = hire_team(
+        &*office.db,
+        office.project.id(),
+        Some("Loja"),
+        members.clone(),
+    );
+    assert!(matches!(result, Err(HireTeamError::TeamIsWorking)));
+    let mut task = office
+        .db
+        .tasks_of(office.seat_of(&office.zeca))
+        .unwrap()
+        .remove(0);
+    task.cancel().unwrap();
+    office.db.save_task(&task).unwrap();
+    hire_team(&*office.db, office.project.id(), Some("Loja"), members).unwrap();
+
+    let project = ProjectRepository::find(&*office.db, office.project.id())
+        .unwrap()
+        .unwrap();
+    assert_ne!(project.team_id(), office.project.team_id());
+    let names: Vec<_> = office.db.list_by_team(project.team_id()).unwrap();
+    assert_eq!(names.len(), 2);
+    assert_eq!(names[1].reports_to(), Some(names[0].id()));
+    let blog = ProjectRepository::find(&*office.db, blog.id())
+        .unwrap()
+        .unwrap();
+    assert_eq!(blog.team_id(), office.project.team_id());
     assert_eq!(office.proposal(), []);
 }
 
@@ -297,7 +362,7 @@ async fn hires_nobody_when_someone_is_invalid() {
     let mut members = office.members();
     members[1].profile.name = " ".into();
 
-    let result = hire_team(&*office.db, office.project.id(), members);
+    let result = hire_team(&*office.db, office.project.id(), None, members);
     assert!(matches!(
         result,
         Err(HireTeamError::Invalid(AgentError::BlankName))

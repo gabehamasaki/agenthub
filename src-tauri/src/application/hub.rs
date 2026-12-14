@@ -17,12 +17,13 @@ use super::{
 use crate::domain::{
     agent::{Agent, AgentProfile, Outfit, Provider},
     agent_name::suggest_name,
-    hiring::{Candidate, NewMember},
+    hiring::{Candidate, NewMember, Proposal},
     project::Project,
     repositories::{
         AgentRepository, ProjectRepository, PromptRepository, ProposalRepository, RepositoryError,
     },
     seat::Seat,
+    team::Team,
 };
 
 const VIEW_PROJECT: &str = "view_project";
@@ -182,22 +183,32 @@ impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
         let description = project.brief().map(
             |brief| json!({ "kind": brief.kind(), "scope": brief.scope(), "tags": brief.tags() }),
         );
+        let shared_with: Vec<_> = ProjectRepository::list(&*self.store)?
+            .into_iter()
+            .filter(|other| other.team_id() == project.team_id() && other.id() != project.id())
+            .map(|other| other.name().to_owned())
+            .collect();
         let mut view = json!({
             "project": project.name(),
+            "teamAlsoWorksOn": shared_with,
             "description": description,
             "ceo": ceo.as_ref().map(|ceo| &ceo.profile().name),
             "team": members,
         });
         if agent.is_ceo() {
             let proposal = self.store.proposal_of(project.id())?;
-            let proposed = proposal.iter().map(|Candidate { member, reason }| {
-                json!({
-                    "key": member.key,
-                    "role": member.profile.role_title,
-                    "reportsTo": member.manager,
-                    "reason": reason,
-                })
-            });
+            view["openProposalNewTeam"] = json!(proposal.new_team);
+            let proposed = proposal
+                .candidates
+                .iter()
+                .map(|Candidate { member, reason }| {
+                    json!({
+                        "key": member.key,
+                        "role": member.profile.role_title,
+                        "reportsTo": member.manager,
+                        "reason": reason,
+                    })
+                });
             view["openProposal"] = proposed.collect();
             let clis = self.usable_providers(agent.profile().provider).await;
             view["availableClis"] = clis.into_iter().map(provider_key).collect();
@@ -240,14 +251,33 @@ impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
             return Err(HubError::Refused("the proposal has nobody".into()));
         }
         let usable = self.usable_providers(ceo.profile().provider).await;
-        let team = self.store.list_by_team(project.team_id())?;
+        let new_team = input
+            .new_team
+            .map(|name| name.trim().to_owned())
+            .filter(|name| !name.is_empty());
+        // People of a new team can only report to each other.
+        let (team_id, team) = match &new_team {
+            Some(name) => {
+                let team =
+                    Team::create(name).map_err(|error| HubError::Refused(error.to_string()))?;
+                (team.id(), Vec::new())
+            }
+            None => (
+                project.team_id(),
+                self.store.list_by_team(project.team_id())?,
+            ),
+        };
         let candidates = read_candidates(input.agents, ceo, &team, &usable)?;
         let members = candidates.iter().map(|candidate| candidate.member.clone());
-        build_agents(project.team_id(), &team, members.collect()).map_err(|error| match error {
+        build_agents(team_id, &team, members.collect()).map_err(|error| match error {
             HireTeamError::Repository(error) => HubError::Repository(error),
             error => HubError::Refused(error.to_string()),
         })?;
-        self.store.save_proposal(project.id(), &candidates)?;
+        let proposal = Proposal {
+            new_team,
+            candidates,
+        };
+        self.store.save_proposal(project.id(), &proposal)?;
         self.events.proposal_changed(project.id());
         Ok("The owner is reviewing the proposal on screen. Nobody was hired yet.".into())
     }
@@ -340,6 +370,12 @@ fn request_hire_tool() -> HubTool {
                         "required": ["key", "role", "instructions", "outfit", "cli", "reason"],
                     },
                 },
+                "newTeam": {
+                    "type": "string",
+                    "description": "Name of a new team for this project only, when its current \
+                                    team also works on other projects and this one needs other \
+                                    people. Its people report only to each other or to you",
+                },
             },
             "required": ["agents"],
         }),
@@ -359,8 +395,10 @@ struct DescriptionInput {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct HireInput {
     agents: Vec<CandidateInput>,
+    new_team: Option<String>,
 }
 
 #[derive(Deserialize)]

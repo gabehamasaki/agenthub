@@ -11,5 +11,5 @@ Conheça o projeto e proponha o primeiro time.
    - Proponha de 2 a 5 guaxinins, com responsabilidades que não se sobreponham. Prefira menos.
    - Um lidera e responde a você. Os outros respondem a quem lidera.
    - Nas instruções de cada um, diga pelo que responde, como trabalhar neste projeto (comandos, pastas e convenções reais) e o que evitar, em até 120 palavras.
-6. Chame `request_hire` uma vez, com o time inteiro.
+6. Chame `request_hire` uma vez, com o time inteiro. Se o time atual também trabalha em outros projetos (`teamAlsoWorksOn`) e não serve para este, passe `newTeam` com um nome para um time só deste projeto.
 7. Termine com um resumo de até cinco linhas: o que entendeu do projeto e por que esse time. Lembre que o dono pode corrigir a descrição e a proposta na tela. Não comece a implementar nada.

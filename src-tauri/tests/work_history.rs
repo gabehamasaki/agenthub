@@ -66,7 +66,10 @@ fn keeps_every_task_status_and_the_queue_order() {
     }
 
     assert_eq!(db.tasks_of(seat).unwrap(), tasks);
-    assert_eq!(db.next_queued_task(seat).unwrap().as_ref(), tasks.last());
+    assert_eq!(
+        db.queued_tasks_of(seat.agent_id).unwrap().last(),
+        tasks.last()
+    );
     assert_eq!(db.unfinished_tasks().unwrap(), tasks[8..]);
 }
 

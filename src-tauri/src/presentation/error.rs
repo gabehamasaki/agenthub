@@ -207,6 +207,8 @@ impl From<HireTeamError> for CommandError {
                 Self::new("invalidProposal", &error)
             }
             HireTeamError::ProjectNotFound => Self::new("projectNotFound", &error),
+            HireTeamError::InvalidTeam(TeamError::BlankName) => Self::new("blankTeamName", &error),
+            HireTeamError::TeamIsWorking => Self::new("teamIsWorking", &error),
             HireTeamError::Repository(error) => error.into(),
         }
     }

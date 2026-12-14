@@ -4,7 +4,7 @@ use super::{
     agent::{Agent, AgentId},
     chat::Chat,
     conversation::Entry,
-    hiring::Candidate,
+    hiring::Proposal,
     project::{Project, ProjectId},
     seat::Seat,
     task::{Task, TaskId},
@@ -45,7 +45,8 @@ pub trait TaskRepository {
     fn find_task(&self, id: TaskId) -> Result<Option<Task>, RepositoryError>;
     /// Oldest first.
     fn tasks_of(&self, seat: Seat) -> Result<Vec<Task>, RepositoryError>;
-    fn next_queued_task(&self, seat: Seat) -> Result<Option<Task>, RepositoryError>;
+    /// The agent's queued tasks in every project, oldest first.
+    fn queued_tasks_of(&self, agent_id: AgentId) -> Result<Vec<Task>, RepositoryError>;
     /// Every queued or running task, from all agents.
     fn unfinished_tasks(&self) -> Result<Vec<Task>, RepositoryError>;
 }
@@ -72,10 +73,9 @@ pub trait ProposalRepository {
     fn save_proposal(
         &self,
         project_id: ProjectId,
-        candidates: &[Candidate],
+        proposal: &Proposal,
     ) -> Result<(), RepositoryError>;
-    /// Empty when there is no proposal.
-    fn proposal_of(&self, project_id: ProjectId) -> Result<Vec<Candidate>, RepositoryError>;
+    fn proposal_of(&self, project_id: ProjectId) -> Result<Proposal, RepositoryError>;
 }
 
 /// Only the prompts that the user changed.

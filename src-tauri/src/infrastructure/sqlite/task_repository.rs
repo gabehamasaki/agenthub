@@ -63,16 +63,16 @@ impl TaskRepository for SqliteDatabase {
         Ok(tasks)
     }
 
-    fn next_queued_task(&self, seat: Seat) -> Result<Option<Task>, RepositoryError> {
-        Ok(self
-            .connection()
-            .query_row(
-                "SELECT id, project_id, assignee_id, description, status, failure_code, failure_detail
-                 FROM tasks WHERE project_id = ?1 AND assignee_id = ?2 AND status = 'queued' ORDER BY rowid LIMIT 1",
-                seat_params(seat),
-                read_task,
-            )
-            .optional()?)
+    fn queued_tasks_of(&self, agent_id: AgentId) -> Result<Vec<Task>, RepositoryError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(
+            "SELECT id, project_id, assignee_id, description, status, failure_code, failure_detail
+             FROM tasks WHERE assignee_id = ?1 AND status = 'queued' ORDER BY rowid",
+        )?;
+        let tasks = statement
+            .query_map([agent_id.0.to_string()], read_task)?
+            .collect::<Result<_, _>>()?;
+        Ok(tasks)
     }
 
     fn unfinished_tasks(&self) -> Result<Vec<Task>, RepositoryError> {

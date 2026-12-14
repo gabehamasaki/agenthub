@@ -1,4 +1,4 @@
-use rusqlite::{Row, params};
+use rusqlite::{OptionalExtension, Row, params};
 
 use super::{
     SqliteDatabase,
@@ -6,7 +6,7 @@ use super::{
 };
 use crate::domain::{
     agent::AgentProfile,
-    hiring::{Candidate, NewMember},
+    hiring::{Candidate, NewMember, Proposal},
     project::ProjectId,
     repositories::{ProposalRepository, RepositoryError},
 };
@@ -15,7 +15,7 @@ impl ProposalRepository for SqliteDatabase {
     fn save_proposal(
         &self,
         project_id: ProjectId,
-        candidates: &[Candidate],
+        proposal: &Proposal,
     ) -> Result<(), RepositoryError> {
         let project_id = project_id.0.to_string();
         let mut connection = self.connection();
@@ -24,7 +24,18 @@ impl ProposalRepository for SqliteDatabase {
             "DELETE FROM hire_candidates WHERE project_id = ?1",
             [&project_id],
         )?;
-        for (position, Candidate { member, reason }) in (0_i64..).zip(candidates) {
+        transaction.execute(
+            "DELETE FROM hire_proposals WHERE project_id = ?1",
+            [&project_id],
+        )?;
+        if proposal.candidates.is_empty() {
+            return Ok(transaction.commit()?);
+        }
+        transaction.execute(
+            "INSERT INTO hire_proposals (project_id, new_team_name) VALUES (?1, ?2)",
+            params![project_id, proposal.new_team],
+        )?;
+        for (position, Candidate { member, reason }) in (0_i64..).zip(&proposal.candidates) {
             transaction.execute(
                 "INSERT INTO hire_candidates
                      (project_id, key, position, name, role_title, instructions, outfit, provider,
@@ -47,8 +58,15 @@ impl ProposalRepository for SqliteDatabase {
         Ok(transaction.commit()?)
     }
 
-    fn proposal_of(&self, project_id: ProjectId) -> Result<Vec<Candidate>, RepositoryError> {
+    fn proposal_of(&self, project_id: ProjectId) -> Result<Proposal, RepositoryError> {
         let connection = self.connection();
+        let new_team: Option<Option<String>> = connection
+            .query_row(
+                "SELECT new_team_name FROM hire_proposals WHERE project_id = ?1",
+                [project_id.0.to_string()],
+                |row| row.get(0),
+            )
+            .optional()?;
         let mut statement = connection.prepare(
             "SELECT key, name, role_title, instructions, outfit, provider, manager, reason
              FROM hire_candidates WHERE project_id = ?1 ORDER BY position",
@@ -56,7 +74,10 @@ impl ProposalRepository for SqliteDatabase {
         let candidates = statement
             .query_map([project_id.0.to_string()], read_candidate)?
             .collect::<Result<_, _>>()?;
-        Ok(candidates)
+        Ok(Proposal {
+            new_team: new_team.flatten(),
+            candidates,
+        })
     }
 }
 

@@ -5,9 +5,9 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto,
-        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
-        PromptDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, ModelChoiceDto, ModelDto,
+        NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto, PromptDto, ProposalDto,
+        ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
@@ -17,6 +17,7 @@ use crate::{
     domain::{
         agent::AgentId,
         agent_name,
+        hiring::Proposal,
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
@@ -191,9 +192,8 @@ pub fn describe_project(
 pub fn list_candidates(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
-) -> Result<Vec<CandidateDto>, CommandError> {
-    let candidates = database.proposal_of(ProjectId(project_id))?;
-    Ok(candidates.into_iter().map(Into::into).collect())
+) -> Result<ProposalDto, CommandError> {
+    Ok(database.proposal_of(ProjectId(project_id))?.into())
 }
 
 #[tauri::command(async)]
@@ -201,18 +201,20 @@ pub fn discard_proposal(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
 ) -> Result<(), CommandError> {
-    Ok(database.save_proposal(ProjectId(project_id), &[])?)
+    Ok(database.save_proposal(ProjectId(project_id), &Proposal::default())?)
 }
 
 #[tauri::command(async)]
 pub fn hire_team(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
+    new_team: Option<String>,
     members: Vec<NewMemberInput>,
 ) -> Result<(), CommandError> {
     Ok(application::hire_team::hire_team(
         &**database,
         ProjectId(project_id),
+        new_team.as_deref(),
         members.into_iter().map(Into::into).collect(),
     )?)
 }

@@ -4,5 +4,6 @@ Proponha novas contratações para um time que já existe.
 2. Veja se alguém do time já pode assumir o que falta. Se puder, diga isso ao dono em vez de contratar.
 3. Se a necessidade não estiver clara, pergunte antes de propor.
 4. Chame `request_hire` só com quem falta. Cada pessoa precisa de uma responsabilidade que ninguém tem hoje. Em `reportsTo`, use o nome de alguém do time ou a chave de alguém da mesma proposta.
-5. Uma proposta nova substitui a que está em aberto. Para mudar uma proposta, envie a lista completa de novo.
-6. Explique a proposta em até quatro linhas.
+5. Se o time também trabalha em outros projetos (`teamAlsoWorksOn`) e este pede pessoas bem diferentes, proponha um time só para ele: passe `newTeam` com o nome do time e monte-o inteiro, com quem lidera respondendo a você. Ao contratar, o time atual deixa este projeto e segue nos outros.
+6. Uma proposta nova substitui a que está em aberto. Para mudar uma proposta, envie a lista completa de novo.
+7. Explique a proposta em até quatro linhas.

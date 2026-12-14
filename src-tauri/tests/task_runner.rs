@@ -704,38 +704,72 @@ async fn shutting_down_during_a_handoff_keeps_the_chat() {
 }
 
 #[tokio::test]
-async fn one_agent_works_on_two_projects_at_once_without_mixing_them() {
+async fn one_agent_works_on_one_project_at_a_time_without_mixing_them() {
     let office = Office::open();
     let here = office.seat(&office.zeca);
     let there = Seat::of(&office.zeca, &office.other_project);
     let waiting = office.assign(&office.zeca, "wait");
     let assign_there = |prompt| office.runner.assign_task(there, prompt).unwrap().id();
     let full = assign_there("fill chat");
-    let next = assign_there("next");
-    office
-        .until("the other project is done", || {
-            office.status(next) == TaskStatus::Done
-        })
-        .await;
-
+    assign_there("next");
+    office.assign(&office.zeca, "here again");
+    tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(office.status(waiting), TaskStatus::Running);
-    assert_eq!(office.status(full), TaskStatus::Done);
-    let chat = office.db.chat_of(here).unwrap().unwrap();
-    assert_eq!((chat.seat, chat.context), (here, None));
-    assert_eq!(office.db.latest_handoff(here).unwrap(), None);
-    assert!(office.db.latest_handoff(there).unwrap().is_some());
-    assert_eq!(office.db.tasks_of(here).unwrap().len(), 1);
+    assert_eq!(office.status(full), TaskStatus::Queued);
 
     office.runtime.gate.add_permits(1);
     office.until_idle().await;
-    office.assign(&office.zeca, "back here");
-    office.until_idle().await;
+    let prompts: Vec<_> = office
+        .prompts()
+        .into_iter()
+        .filter(|prompt| !is_handoff(prompt))
+        .collect();
+    assert_eq!(prompts, ["wait", "here again", "fill chat", "next"]);
+    assert_eq!(office.db.latest_handoff(here).unwrap(), None);
+    assert!(office.db.latest_handoff(there).unwrap().is_some());
     let requests = office.runtime.requests.lock().unwrap();
     let role_for = |prompt: &str| &requests.iter().find(|turn| turn.0 == prompt).unwrap().2;
     assert!(role_for("next").contains("projeto \"Shop\""));
     assert!(role_for("next").ends_with("Falta o cupom."));
-    assert!(role_for("back here").contains("projeto \"AgentHub\""));
-    assert!(!role_for("back here").contains("Falta o cupom."));
+    assert!(role_for("here again").contains("projeto \"AgentHub\""));
+    assert!(!role_for("here again").contains("Falta o cupom."));
+}
+
+#[tokio::test]
+async fn works_elsewhere_while_waiting_for_a_permission_and_finishes_it_first() {
+    let office = Office::open();
+    let here = office.seat(&office.zeca);
+    let there = Seat::of(&office.zeca, &office.other_project);
+    let asking = office.assign(&office.zeca, "ask");
+    let permission_id = || {
+        let live = office.runner.working_agents();
+        let mine = live.iter().find(|live| live.seat == here)?;
+        mine.permissions.first().map(|permission| permission.id)
+    };
+    office.until("it asks", || permission_id().is_some()).await;
+    let elsewhere = office.runner.assign_task(there, "wait").unwrap().id();
+    let here_next = office.assign(&office.zeca, "here next");
+    office
+        .until("it works elsewhere", || {
+            office.status(elsewhere) == TaskStatus::Running
+        })
+        .await;
+
+    let id = permission_id().unwrap();
+    office
+        .runner
+        .answer_permission(here, id, "yes".into())
+        .unwrap();
+    office
+        .until("the permission is used", || {
+            office.status(asking) == TaskStatus::Done
+        })
+        .await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(office.status(here_next), TaskStatus::Queued);
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+    assert_eq!(office.prompts(), ["ask", "wait", "here next"]);
 }
 
 #[tokio::test]

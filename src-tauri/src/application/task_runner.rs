@@ -19,10 +19,10 @@ use super::{
     prompts::{self, name_requested_skills, render},
 };
 use crate::domain::{
-    agent::{Agent, Provider},
+    agent::{Agent, AgentId, Provider},
     chat::Chat,
     conversation::{Entry, EntryContent, ToolKind, ToolStatus},
-    project::{Project, ProjectBrief},
+    project::{Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
         PromptRepository, RepositoryError, TaskRepository,
@@ -80,10 +80,26 @@ pub struct TaskRunner<S, R, E> {
     store: Arc<S>,
     runtime: R,
     events: E,
-    /// Seats where an agent is working. A seat without a desk is idle.
-    desks: Mutex<HashMap<Seat, Desk>>,
+    floor: Mutex<Floor>,
     next_permission_id: AtomicU64,
     closing: AtomicBool,
+}
+
+#[derive(Default)]
+struct Floor {
+    /// Seats where an agent is working. A seat without a desk is idle.
+    desks: HashMap<Seat, Desk>,
+    /// The project whose queue each agent empties first.
+    focus: HashMap<AgentId, ProjectId>,
+}
+
+impl Floor {
+    /// Working, and not only waiting for the user's permission, in some project.
+    fn is_busy(&self, agent_id: AgentId) -> bool {
+        self.desks
+            .iter()
+            .any(|(seat, desk)| seat.agent_id == agent_id && desk.permissions.is_empty())
+    }
 }
 
 struct Desk {
@@ -122,7 +138,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             store,
             runtime,
             events,
-            desks: Mutex::default(),
+            floor: Mutex::default(),
             next_permission_id: AtomicU64::default(),
             closing: AtomicBool::default(),
         }
@@ -152,16 +168,18 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         }
         let task = Task::assign(seat, description)?;
         self.save_task(&task)?;
-        if let Some(first) = self.take_next_task(seat, false)? {
-            tokio::spawn(Arc::clone(self).work_through_queue(seat, first));
-        }
+        self.wake(seat.agent_id)?;
         Ok(task)
     }
 
     pub fn cancel_task(&self, task_id: TaskId) -> Result<(), TaskRunnerError> {
         // Holding the desks keeps the agent from starting this task meanwhile.
-        let mut desks = self.desks();
-        if let Some(desk) = desks.values_mut().find(|desk| desk.task_id == task_id) {
+        let mut floor = self.floor();
+        if let Some(desk) = floor
+            .desks
+            .values_mut()
+            .find(|desk| desk.task_id == task_id)
+        {
             desk.cancel.cancel();
             desk.permissions.clear();
             return Ok(());
@@ -180,8 +198,9 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         permission_id: u64,
         option_id: String,
     ) -> Result<(), TaskRunnerError> {
-        let mut desks = self.desks();
-        let desk = desks
+        let mut floor = self.floor();
+        let desk = floor
+            .desks
             .get_mut(&seat)
             .ok_or(TaskRunnerError::PermissionNotFound)?;
         let position = desk
@@ -201,7 +220,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     }
 
     pub fn working_agents(&self) -> Vec<LiveAgent> {
-        self.desks()
+        self.floor()
+            .desks
             .iter()
             .map(|(seat, desk)| desk.snapshot(*seat))
             .collect()
@@ -210,55 +230,103 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     /// Cancels the running tasks and waits for the agents' processes to end.
     pub async fn shut_down(&self) {
         self.closing.store(true, Ordering::Relaxed);
-        for desk in self.desks().values_mut() {
+        for desk in self.floor().desks.values_mut() {
             desk.cancel.cancel();
             desk.permissions.clear();
         }
-        while !self.desks().is_empty() {
+        while !self.floor().desks.is_empty() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     }
 
-    async fn work_through_queue(self: Arc<Self>, seat: Seat, first: Started) {
+    /// Starts the agent's next task, if it is free to take one.
+    fn wake(self: &Arc<Self>, agent_id: AgentId) -> Result<(), TaskRunnerError> {
+        if let Some(first) = self.take_next_task(agent_id, None)? {
+            tokio::spawn(Arc::clone(self).work_through_queue(first));
+        }
+        Ok(())
+    }
+
+    async fn work_through_queue(self: Arc<Self>, first: Started) {
         let mut next = Some(first);
         while let Some(started) = next {
+            let seat = started.task.seat();
             let finished = self.work_on(started).await;
             next = finished
-                .and_then(|()| self.take_next_task(seat, true))
+                .and_then(|()| self.take_next_task(seat.agent_id, Some(seat)))
                 .unwrap_or_else(|error| {
                     eprintln!("agent {} stopped working: {error}", seat.agent_id.0);
-                    self.leave_desk(&mut self.desks(), seat);
+                    self.leave_desk(&mut self.floor(), seat);
                     None
                 });
         }
     }
 
-    /// Starts the oldest queued task, or sends the agent home when there is none.
-    /// `at_desk` says whether the caller is the agent's own queue loop.
+    /// An agent works on one project at a time: it empties that queue first, and takes another
+    /// project's task only while its own wait for the user's permission or are done. It never
+    /// leaves a task halfway, so once a permission is answered it finishes what it took meanwhile.
+    /// `finished` is the seat whose task the caller has just finished.
     fn take_next_task(
         &self,
-        seat: Seat,
-        at_desk: bool,
+        agent_id: AgentId,
+        finished: Option<Seat>,
     ) -> Result<Option<Started>, TaskRunnerError> {
-        let mut desks = self.desks();
-        if desks.contains_key(&seat) != at_desk {
-            return Ok(None);
+        let mut floor = self.floor();
+        if let Some(seat) = finished {
+            floor.desks.remove(&seat);
         }
-        let next = match self.closing.load(Ordering::Relaxed) {
+        let next = match self.closing.load(Ordering::Relaxed) || floor.is_busy(agent_id) {
             true => None,
-            false => self.store.next_queued_task(seat)?,
+            false => self.choose_task(&floor, agent_id)?,
         };
         let Some(mut task) = next else {
-            self.leave_desk(&mut desks, seat);
+            if let Some(seat) = finished {
+                self.leave_desk(&mut floor, seat);
+            }
             return Ok(None);
         };
+        let seat = task.seat();
+        if let Some(previous) = finished.filter(|previous| *previous != seat) {
+            self.leave_desk(&mut floor, previous);
+        }
+        let keeps_focus = floor.focus.get(&agent_id).is_some_and(|focus| {
+            floor.desks.contains_key(&Seat {
+                project_id: *focus,
+                agent_id,
+            })
+        });
+        if !keeps_focus {
+            floor.focus.insert(agent_id, seat.project_id);
+        }
         task.start()?;
         self.save_task(&task)?;
         let desk = Desk::new(task.id());
         self.events.agent_changed(&desk.snapshot(seat));
         let cancel = desk.cancel.clone();
-        desks.insert(seat, desk);
+        floor.desks.insert(seat, desk);
         Ok(Some(Started { task, cancel }))
+    }
+
+    /// The oldest task of the focused project, or else the oldest one of a project without a
+    /// task of this agent in progress.
+    fn choose_task(
+        &self,
+        floor: &Floor,
+        agent_id: AgentId,
+    ) -> Result<Option<Task>, TaskRunnerError> {
+        let queued = self.store.queued_tasks_of(agent_id)?;
+        let mut free: Vec<_> = queued
+            .into_iter()
+            .filter(|task| !floor.desks.contains_key(&task.seat()))
+            .collect();
+        let focus = floor.focus.get(&agent_id).copied();
+        let focused = free
+            .iter()
+            .position(|task| Some(task.seat().project_id) == focus);
+        let Some(index) = focused.or((!free.is_empty()).then_some(0)) else {
+            return Ok(None);
+        };
+        Ok(Some(free.remove(index)))
     }
 
     async fn work_on(self: &Arc<Self>, started: Started) -> Result<(), TaskRunnerError> {
@@ -407,8 +475,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(())
     }
 
-    fn leave_desk(&self, desks: &mut HashMap<Seat, Desk>, seat: Seat) {
-        desks.remove(&seat);
+    fn leave_desk(&self, floor: &mut Floor, seat: Seat) {
+        floor.desks.remove(&seat);
         self.events.agent_changed(&LiveAgent {
             seat,
             activity: AgentActivity::Idle,
@@ -417,8 +485,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     }
 
     fn show_activity(&self, seat: Seat, activity: AgentActivity) {
-        let mut desks = self.desks();
-        let Some(desk) = desks.get_mut(&seat) else {
+        let mut floor = self.floor();
+        let Some(desk) = floor.desks.get_mut(&seat) else {
             return;
         };
         if desk.activity == activity {
@@ -428,8 +496,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.events.agent_changed(&desk.snapshot(seat));
     }
 
-    fn desks(&self) -> MutexGuard<'_, HashMap<Seat, Desk>> {
-        self.desks.lock().expect("a desk operation panicked")
+    fn floor(&self) -> MutexGuard<'_, Floor> {
+        self.floor.lock().expect("a desk operation panicked")
     }
 }
 
@@ -631,8 +699,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
     async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
         let (reply, answer) = oneshot::channel();
         {
-            let mut desks = self.runner.desks();
-            let desk = desks.get_mut(&self.seat)?;
+            let mut floor = self.runner.floor();
+            let desk = floor.desks.get_mut(&self.seat)?;
             if desk.cancel.is_cancelled() {
                 return None;
             }
@@ -643,6 +711,13 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
             desk.permissions
                 .push((PendingPermission { id, question }, reply));
             self.runner.events.agent_changed(&desk.snapshot(self.seat));
+        }
+        // While it waits, the agent may work on another project.
+        if let Err(error) = self.runner.wake(self.seat.agent_id) {
+            eprintln!(
+                "agent {} could not take other work: {error}",
+                self.seat.agent_id.0
+            );
         }
         // Cancelling the task drops the sender.
         answer.await.ok()
