@@ -3,7 +3,8 @@ use uuid::Uuid;
 
 use crate::{
     application::ports::{
-        AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption,
+        AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption, PlanLimit,
+        PlanWindow,
     },
     domain::{
         agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
@@ -46,6 +47,15 @@ pub enum OutfitDto {
 pub enum ProviderDto {
     Claude,
     Antigravity,
+}
+
+impl From<ProviderDto> for Provider {
+    fn from(provider: ProviderDto) -> Self {
+        match provider {
+            ProviderDto::Claude => Self::Claude,
+            ProviderDto::Antigravity => Self::Antigravity,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -113,10 +123,7 @@ impl TryFrom<AgentInput> for AgentProfile {
                 OutfitDto::Qa => Outfit::Qa,
                 OutfitDto::Designer => Outfit::Designer,
             },
-            provider: match input.provider {
-                ProviderDto::Claude => Provider::Claude,
-                ProviderDto::Antigravity => Provider::Antigravity,
-            },
+            provider: input.provider.into(),
             context_limit: ContextLimit::new(input.context_limit_tokens)?,
         })
     }
@@ -341,6 +348,36 @@ impl ContextUsageDto {
         Self {
             id: agent_id.0,
             used_tokens: context.map(|context| context.used_tokens),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanLimitDto {
+    group: Option<String>,
+    window: PlanWindowDto,
+    used_percent: f64,
+    resets_at: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+enum PlanWindowDto {
+    FiveHours,
+    Weekly,
+}
+
+impl From<PlanLimit> for PlanLimitDto {
+    fn from(limit: PlanLimit) -> Self {
+        Self {
+            group: limit.group,
+            window: match limit.window {
+                PlanWindow::FiveHours => PlanWindowDto::FiveHours,
+                PlanWindow::Weekly => PlanWindowDto::Weekly,
+            },
+            used_percent: limit.used_percent,
+            resets_at: limit.resets_at,
         }
     }
 }

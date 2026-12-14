@@ -116,7 +116,7 @@ impl AgentRuntime for AcpRuntime {
     }
 }
 
-fn is_installed(program: &Path) -> bool {
+pub(super) fn is_installed(program: &Path) -> bool {
     if program.components().count() > 1 {
         return program.is_file();
     }
@@ -323,7 +323,7 @@ fn permission_response(answer: Option<String>) -> acp::RequestPermissionResponse
     })
 }
 
-fn runtime_error(error: Error) -> RuntimeError {
+pub(super) fn runtime_error(error: Error) -> RuntimeError {
     if error.code == ErrorCode::AUTH_REQUIRED {
         return RuntimeError::LoginRequired;
     }

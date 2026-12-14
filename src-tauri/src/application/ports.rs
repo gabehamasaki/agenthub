@@ -126,3 +126,46 @@ pub trait OfficeEvents: Send + Sync + 'static {
     /// `None` when the agent has no chat or the new one was not measured yet.
     fn context_changed(&self, agent_id: AgentId, context: Option<ContextUsage>);
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanWindow {
+    FiveHours,
+    Weekly,
+}
+
+/// How much of one of the user's plan limits is spent.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanLimit {
+    /// The models the limit covers; `None` when it covers the whole plan.
+    pub group: Option<String>,
+    pub window: PlanWindow,
+    pub used_percent: f64,
+    /// RFC 3339.
+    pub resets_at: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum LoginError {
+    #[error("no login is waiting for a code")]
+    NotStarted,
+    #[error("the CLI did not accept the code")]
+    Rejected,
+}
+
+/// The user's account in each CLI. The CLI itself keeps the credentials.
+pub trait PlanAccounts {
+    fn limits(
+        &self,
+        provider: Provider,
+    ) -> impl Future<Output = Result<Vec<PlanLimit>, RuntimeError>> + Send;
+    /// Returns the link where the user logs in and gets a code.
+    fn start_login(
+        &self,
+        provider: Provider,
+    ) -> impl Future<Output = Result<String, RuntimeError>> + Send;
+    fn finish_login(
+        &self,
+        provider: Provider,
+        code: &str,
+    ) -> impl Future<Output = Result<(), LoginError>> + Send;
+}

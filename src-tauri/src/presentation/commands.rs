@@ -4,12 +4,15 @@ use tauri::State;
 use uuid::Uuid;
 
 use super::{
-    dto::{AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, TaskDto},
+    dto::{
+        AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, PlanLimitDto, ProjectDto,
+        ProviderDto, TaskDto,
+    },
     error::CommandError,
     events::TauriEvents,
 };
 use crate::{
-    application::{self, task_runner::TaskRunner},
+    application::{self, ports::PlanAccounts, task_runner::TaskRunner},
     domain::{
         agent::AgentId,
         project::ProjectId,
@@ -19,7 +22,7 @@ use crate::{
         },
         task::TaskId,
     },
-    infrastructure::{acp::AcpRuntime, sqlite::SqliteDatabase},
+    infrastructure::{acp::AcpRuntime, plans::CliPlans, sqlite::SqliteDatabase},
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
@@ -147,4 +150,30 @@ pub fn answer_permission(
     option_id: String,
 ) -> Result<(), CommandError> {
     Ok(runner.answer_permission(AgentId(agent_id), permission_id, option_id)?)
+}
+
+#[tauri::command]
+pub async fn list_plan_limits(
+    plans: State<'_, CliPlans>,
+    provider: ProviderDto,
+) -> Result<Vec<PlanLimitDto>, CommandError> {
+    let limits = plans.limits(provider.into()).await?;
+    Ok(limits.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command]
+pub async fn start_login(
+    plans: State<'_, CliPlans>,
+    provider: ProviderDto,
+) -> Result<String, CommandError> {
+    Ok(plans.start_login(provider.into()).await?)
+}
+
+#[tauri::command]
+pub async fn finish_login(
+    plans: State<'_, CliPlans>,
+    provider: ProviderDto,
+    code: String,
+) -> Result<(), CommandError> {
+    Ok(plans.finish_login(provider.into(), &code).await?)
 }

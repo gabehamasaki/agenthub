@@ -6,7 +6,7 @@ mod presentation;
 use std::sync::Arc;
 
 use application::task_runner::TaskRunner;
-use infrastructure::{acp::AcpRuntime, sqlite::SqliteDatabase};
+use infrastructure::{acp::AcpRuntime, plans::CliPlans, sqlite::SqliteDatabase};
 use presentation::{
     commands::{self, OfficeRunner},
     events::TauriEvents,
@@ -16,6 +16,7 @@ use tauri::{AppHandle, Manager, RunEvent};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_directory)?;
@@ -28,6 +29,7 @@ pub fn run() {
             runner.fail_interrupted_tasks()?;
             app.manage(database);
             app.manage(Arc::new(runner));
+            app.manage(CliPlans::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -43,6 +45,9 @@ pub fn run() {
             commands::list_working_agents,
             commands::list_context_usage,
             commands::answer_permission,
+            commands::list_plan_limits,
+            commands::start_login,
+            commands::finish_login,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start AgentHub")
@@ -61,5 +66,6 @@ pub fn run() {
 async fn stop_agents_and_exit(app: AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
+    app.state::<CliPlans>().cancel_logins().await;
     app.exit(0);
 }

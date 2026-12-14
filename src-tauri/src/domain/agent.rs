@@ -6,7 +6,7 @@ use super::{chat::ContextLimit, project::ProjectId};
 pub struct AgentId(pub Uuid);
 
 /// The CLI that runs the agent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Provider {
     Claude,
     Antigravity,

@@ -2,8 +2,11 @@ use serde::Serialize;
 
 use crate::{
     application::{
-        create_agent::CreateAgentError, create_project::CreateProjectError,
-        task_runner::TaskRunnerError, update_agent::UpdateAgentError,
+        create_agent::CreateAgentError,
+        create_project::CreateProjectError,
+        ports::{LoginError, RuntimeError},
+        task_runner::TaskRunnerError,
+        update_agent::UpdateAgentError,
     },
     domain::{
         agent::AgentError, chat::ContextLimitTooLow, project::ProjectError,
@@ -93,6 +96,27 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::TaskNotFound => "taskNotFound",
             TaskRunnerError::PermissionNotFound => "permissionNotFound",
             TaskRunnerError::Repository(error) => return error.into(),
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<RuntimeError> for CommandError {
+    fn from(error: RuntimeError) -> Self {
+        let code = match error {
+            RuntimeError::ProgramNotFound(_) => "programNotFound",
+            RuntimeError::LoginRequired => "loginRequired",
+            RuntimeError::Unexpected(_) => "cliFailure",
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<LoginError> for CommandError {
+    fn from(error: LoginError) -> Self {
+        let code = match error {
+            LoginError::NotStarted => "loginNotStarted",
+            LoginError::Rejected => "loginRejected",
         };
         Self::new(code, &error)
     }

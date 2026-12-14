@@ -1,0 +1,120 @@
+//! Talks to a fake CLI (`tests/fixtures/fake-plan-cli.mjs`) over real pipes. Needs Node.
+
+use std::{fs, os::unix::fs::symlink, path::Path};
+
+use agenthub_lib::{
+    application::ports::{LoginError, PlanAccounts, PlanLimit, PlanWindow, RuntimeError},
+    domain::agent::Provider,
+    infrastructure::plans::CliPlans,
+};
+use tempfile::TempDir;
+
+fn setup(logged_out: bool) -> (TempDir, CliPlans) {
+    let directory = tempfile::tempdir().unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-plan-cli.mjs");
+    let program = directory.path().join("cli.mjs");
+    symlink(fixture, &program).unwrap();
+    if logged_out {
+        fs::write(directory.path().join("logged-out"), "").unwrap();
+    }
+    (directory, CliPlans::new(program.clone(), program))
+}
+
+fn limit(group: Option<&str>, window: PlanWindow, used: f64, resets_at: Option<&str>) -> PlanLimit {
+    PlanLimit {
+        group: group.map(Into::into),
+        window,
+        used_percent: used,
+        resets_at: resets_at.map(Into::into),
+    }
+}
+
+#[tokio::test]
+async fn reads_the_limits_of_both_clis() {
+    let (_directory, plans) = setup(false);
+
+    let reset = Some("2026-12-14T18:20:00.000Z");
+    assert_eq!(
+        plans.limits(Provider::Claude).await.unwrap(),
+        [
+            limit(None, PlanWindow::FiveHours, 42.2, reset),
+            limit(None, PlanWindow::Weekly, 0.0, reset),
+            limit(Some("Opus"), PlanWindow::Weekly, 7.0, reset),
+        ]
+    );
+    let reset = Some("2026-12-20T13:55:25Z");
+    assert_eq!(
+        plans.limits(Provider::Antigravity).await.unwrap(),
+        [
+            limit(Some("Gemini Models"), PlanWindow::Weekly, 75.0, reset),
+            limit(Some("Gemini Models"), PlanWindow::FiveHours, 0.0, None),
+            limit(
+                Some("Claude and GPT models"),
+                PlanWindow::Weekly,
+                100.0,
+                reset
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn logs_in_with_the_link_and_the_code() {
+    for provider in [Provider::Claude, Provider::Antigravity] {
+        let (_directory, plans) = setup(true);
+        assert!(matches!(
+            plans.limits(provider).await,
+            Err(RuntimeError::LoginRequired)
+        ));
+
+        let link = plans.start_login(provider).await.unwrap();
+        assert!(link.starts_with("https://example.com/login"), "{link}");
+        plans.finish_login(provider, " good-code\n").await.unwrap();
+        assert!(!plans.limits(provider).await.unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_rejected_code_needs_a_new_link() {
+    let (_directory, plans) = setup(true);
+    for code in ["wrong", "incomplete"] {
+        plans.start_login(Provider::Claude).await.unwrap();
+        let rejected = plans.finish_login(Provider::Claude, code).await;
+        assert!(matches!(rejected, Err(LoginError::Rejected)));
+    }
+    assert!(matches!(
+        plans.finish_login(Provider::Claude, "good-code").await,
+        Err(LoginError::NotStarted)
+    ));
+}
+
+#[tokio::test]
+async fn reports_a_missing_cli() {
+    let plans = CliPlans::new("/nowhere/claude".into(), "/nowhere/agy".into());
+    assert!(matches!(
+        plans.limits(Provider::Claude).await,
+        Err(RuntimeError::ProgramNotFound(_))
+    ));
+}
+
+#[tokio::test]
+async fn an_unfinished_login_leaves_no_process_behind() {
+    let (directory, plans) = setup(true);
+    let helper_is_running = || {
+        let pid = fs::read_to_string(directory.path().join("helper-pid")).unwrap();
+        // A killed process may remain as a zombie, which has no command line.
+        fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|command| !command.is_empty())
+    };
+    plans.start_login(Provider::Claude).await.unwrap();
+    assert!(helper_is_running());
+    plans.cancel_logins().await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!helper_is_running());
+
+    plans.start_login(Provider::Claude).await.unwrap();
+    assert!(helper_is_running());
+    let rejected = plans.finish_login(Provider::Claude, "incomplete").await;
+    assert!(rejected.is_err());
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!helper_is_running());
+}
