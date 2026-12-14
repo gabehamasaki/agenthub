@@ -11,10 +11,11 @@ use crate::{
         team_choice::TeamChoice,
     },
     domain::{
-        agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
+        agent::{Agent, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         hiring::{Candidate, NewMember, Proposal},
+        outfit::Outfit,
         project::Project,
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -154,23 +155,17 @@ impl From<VoiceDto> for Voice {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum OutfitDto {
-    Leader,
-    Dev,
-    Qa,
-    Designer,
-}
+#[derive(Deserialize)]
+#[serde(try_from = "String")]
+pub struct OutfitDto(Outfit);
 
-impl From<Outfit> for OutfitDto {
-    fn from(outfit: Outfit) -> Self {
-        match outfit {
-            Outfit::Leader => Self::Leader,
-            Outfit::Dev => Self::Dev,
-            Outfit::Qa => Self::Qa,
-            Outfit::Designer => Self::Designer,
-        }
+impl TryFrom<String> for OutfitDto {
+    type Error = String;
+
+    fn try_from(key: String) -> Result<Self, Self::Error> {
+        Outfit::parse(&key)
+            .map(Self)
+            .ok_or_else(|| format!("unknown outfit: {key}"))
     }
 }
 
@@ -259,10 +254,10 @@ pub struct AgentDto {
     name: String,
     role_title: String,
     instructions: String,
-    outfit: OutfitDto,
+    /// Always set, as the voice: an agent without a chosen one has it picked by the app.
+    outfit: &'static str,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
-    /// Always set: an agent without a chosen voice has one picked for it.
     voice: VoiceDto,
     reports_to: Option<Uuid>,
 }
@@ -276,7 +271,7 @@ impl From<Agent> for AgentDto {
             name: profile.name,
             role_title: profile.role_title,
             instructions: profile.instructions,
-            outfit: profile.outfit.into(),
+            outfit: agent.outfit().key(),
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
             voice: agent.voice().into(),
@@ -309,7 +304,6 @@ pub struct CandidateDto {
     name: String,
     role_title: String,
     instructions: String,
-    outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
     reports_to: Option<String>,
@@ -328,7 +322,6 @@ impl From<Candidate> for CandidateDto {
             name: profile.name,
             role_title: profile.role_title,
             instructions: profile.instructions,
-            outfit: profile.outfit.into(),
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
             reports_to: manager,
@@ -370,10 +363,10 @@ pub struct ProfileInput {
     name: String,
     role_title: String,
     instructions: String,
-    outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
-    /// Candidates proposed by the CEO have none.
+    /// Candidates proposed by the CEO have no outfit and no voice.
+    outfit: Option<OutfitDto>,
     voice: Option<VoiceDto>,
 }
 
@@ -383,12 +376,7 @@ impl From<ProfileInput> for AgentProfile {
             name: input.name,
             role_title: input.role_title,
             instructions: input.instructions,
-            outfit: match input.outfit {
-                OutfitDto::Leader => Outfit::Leader,
-                OutfitDto::Dev => Outfit::Dev,
-                OutfitDto::Qa => Outfit::Qa,
-                OutfitDto::Designer => Outfit::Designer,
-            },
+            outfit: input.outfit.map(|OutfitDto(outfit)| outfit),
             provider: input.provider.into(),
             model: input.model.map(Into::into),
             voice: input.voice.map(Into::into),

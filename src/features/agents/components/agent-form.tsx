@@ -18,7 +18,6 @@ type Draft = Omit<AgentInput, "name"> & { name?: string };
 const EMPTY_AGENT: Draft = {
   roleTitle: "",
   instructions: "",
-  outfit: "dev",
   provider: "claude",
   model: null,
   reportsTo: null,

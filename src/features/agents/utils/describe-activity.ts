@@ -1,8 +1,8 @@
 import type { LiveAgent } from "../types/live-agent";
 
-/** `awayIn` names the room where the agent works while it has nothing to do in this one. */
+/** `awayIn` names the project where the agent works while it has nothing to do in this one. */
 export function describeActivity(live: LiveAgent | undefined, awayIn?: string): string {
-  if (!live && awayIn) return `Na sala ${awayIn}. Volta depois.`;
+  if (!live && awayIn) return `Trabalhando em ${awayIn}. Volta depois.`;
   if (!live) return "Livre";
   if (live.permissions.length > 0) return "Precisa da sua permissão";
   switch (live.activity.type) {

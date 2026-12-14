@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
 import type { Agent, AgentInput } from "../types/agent";
 import { contextUsageKey } from "./context-usage";
@@ -6,10 +6,23 @@ import { contextUsageKey } from "./context-usage";
 /** Without a team, it is the key of the CEO. */
 export const agentsKey = (teamId: string | null) => ["agents", teamId];
 
+const teamQuery = (teamId: string) => ({
+  queryKey: agentsKey(teamId),
+  queryFn: () => callCommand<Agent[]>("list_agents", { teamId }),
+});
+
 export function useAgents(teamId: string) {
-  return useQuery({
-    queryKey: agentsKey(teamId),
-    queryFn: () => callCommand<Agent[]>("list_agents", { teamId }),
+  return useQuery(teamQuery(teamId));
+}
+
+/** Everyone of these teams, or `null` until all of them are read. */
+export function useAgentsOfTeams(teamIds: string[]) {
+  return useQueries({
+    queries: teamIds.map(teamQuery),
+    combine: (teams) => ({
+      data: teams.every(({ data }) => data) ? teams.flatMap(({ data }) => data ?? []) : null,
+      error: teams.find(({ error }) => error)?.error ?? null,
+    }),
   });
 }
 

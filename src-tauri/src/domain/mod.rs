@@ -3,6 +3,7 @@ pub mod agent_name;
 pub mod chat;
 pub mod conversation;
 pub mod hiring;
+pub mod outfit;
 pub mod project;
 pub mod repositories;
 pub mod seat;

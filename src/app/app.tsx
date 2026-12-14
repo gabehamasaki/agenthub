@@ -29,7 +29,7 @@ type Page = ProjectPage | "prompts";
 const PREPARED_KEY = "agenthub-prepared";
 
 const PAGES: { id: ProjectPage; label: string }[] = [
-  { id: "room", label: "Sala" },
+  { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
   { id: "documents", label: "Documentos" },
 ];
@@ -176,13 +176,16 @@ export function App() {
         )}
         {project && page !== "documents" && page !== "prompts" && (
           <TeamView
-            key={project.id}
             project={project}
             page={page}
             liveAgents={liveAgents.data ?? []}
             projects={projects.data ?? []}
             panel={panel}
             onPanelChange={setPanel}
+            onVisit={(projectId, agentId) => {
+              choose(projectId);
+              setPanel(agentId);
+            }}
             onOpenDocument={openDocument}
           />
         )}

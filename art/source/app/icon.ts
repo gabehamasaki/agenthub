@@ -5,7 +5,7 @@ import { PALETTE, RAMPS } from '../_theme';
 import { HEIGHT, WIDTH } from '../characters/_parts';
 import { FRAMES } from '../characters/_poses';
 import { drawHead } from '../characters/_raccoon';
-import { drawHeadphones } from '../characters/dev';
+import { drawHeadphones } from '../characters/_wardrobe';
 
 const GRID = 48;
 const PIXEL = 22;

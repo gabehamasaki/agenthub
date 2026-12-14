@@ -12,6 +12,8 @@ export interface Pose {
   /** Where each hand is, from its place when standing. */
   hands: [Point, Point];
   tailSway: number;
+  /** The thighs go forward, toward the bottom of the screen or away from it. */
+  isSitting?: boolean;
   isBlinking?: boolean;
 }
 
@@ -21,6 +23,8 @@ export interface Outfit {
   /** How much the top goes below the waist, for a long coat. */
   coatLength?: number;
   body: (part: Part, view: View) => void;
+  /** Drawn behind the body, such as long hair, which moves by `drop`. */
+  behindHead?: (target: PixelCanvas, drop: number, view: View) => void;
   /** Drawn over the head, which moves by `drop`. */
   headwear?: (target: PixelCanvas, drop: number, view: View) => void;
   /** Carried on the back: behind the body in the front view, over it in the back view. */
@@ -36,8 +40,10 @@ export function drawRaccoon(view: View, pose: Pose, outfit: Outfit): PixelCanvas
   if (view === 'front') {
     drawTail(target, pose, [[25, 58], [7, 64], [6, 46], [14 + pose.tailSway, 35]]);
     outfit.pack?.(target, pose.drop, view);
-    drawLegs(target, pose, outfit);
+    outfit.behindHead?.(target, pose.drop, view);
+    if (!pose.isSitting) drawLegs(target, pose, outfit);
     drawBody(target, pose, outfit, view);
+    if (pose.isSitting) drawLap(target, pose, outfit);
     drawHead(target, pose, view);
     outfit.headwear?.(target, pose.drop, view);
     drawArms(target, pose, outfit);
@@ -72,6 +78,23 @@ function drawLegs(target: PixelCanvas, pose: Pose, outfit: Outfit): void {
       .tube([[x, y + pose.drop], [foot[0], foot[1] - 4]], () => 3, same(outfit.trousers))
       .stamp(target);
   });
+}
+
+/** Seen from the front, the thighs come toward the camera, over the body. */
+function drawLap(target: PixelCanvas, pose: Pose, outfit: Outfit): void {
+  const hips: Point[] = [[37, 57], [28, 59]];
+  for (const [x, y] of hips) {
+    const knee: Point = [x + 8, y + pose.drop + 3];
+    const foot: Point = [knee[0] + 1, knee[1] + 9];
+    new Part()
+      .shape([[foot[0] - 3, foot[1] - 1], [foot[0] + 3, foot[1] - 1], [foot[0] + 5, foot[1] + 2],
+        [foot[0] + 4, foot[1] + 3], [foot[0] - 3, foot[1] + 3]], RAMPS.mask)
+      .stamp(target);
+    new Part()
+      .tube([[x, y + pose.drop], knee], () => 3, same(outfit.trousers))
+      .tube([knee, [foot[0], foot[1] - 4]], () => 3, same(outfit.trousers))
+      .stamp(target);
+  }
 }
 
 function drawBody(target: PixelCanvas, pose: Pose, outfit: Outfit, view: View): void {

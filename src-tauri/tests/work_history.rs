@@ -3,7 +3,7 @@ use agenthub_lib::{
         create_agent::create_agent, create_project::create_project, team_choice::TeamChoice,
     },
     domain::{
-        agent::{AgentProfile, Outfit, Provider},
+        agent::{AgentProfile, Provider},
         chat::{Chat, ContextUsage},
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
@@ -31,7 +31,7 @@ fn setup() -> (TempDir, SqliteDatabase, Seat) {
         name: "Zeca".into(),
         role_title: "Dev".into(),
         instructions: String::new(),
-        outfit: Outfit::Dev,
+        outfit: None,
         provider: Provider::Claude,
         model: None,
         voice: None,

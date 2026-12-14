@@ -1,59 +1,56 @@
-import { findPath, freeTiles, isSameTile, type RoomPlan, type Tile } from "./room-plan.ts";
+import { type BuildingPlan, type Facing, findPath, isSameTile, type Spot, type Tile } from "./building-plan.ts";
 
 /** Tiles per second. */
 const STROLL_SPEED = 1.3;
 const HURRY_SPEED = 2.6;
-/** Seconds standing between two strolls. */
-const SHORTEST_PAUSE = 5;
-const LONGEST_PAUSE = 25;
-/** In tiles. Any closer, and one would stand in front of the other. */
-const PERSONAL_SPACE = 2;
-/** How much closer to the desk than the middle of the tile, so that the hands reach the laptop. */
-const DESK_REACH = 0.375;
+/** Seconds in the same place between two strolls. */
+const SHORTEST_PAUSE = 10;
+const LONGEST_PAUSE = 45;
+/** The others go back to their own desk. */
+const SHARE_OF_LEISURE = 0.75;
 
-export type Motion = "idle" | "walk" | "work";
+export type Motion = "idle" | "walk" | "work" | "sit";
 
-export interface Actor {
+export interface Actor extends Facing {
   /** Where the feet are, in tiles. Whole numbers are the middle of a tile. */
   position: Tile;
   /** Still to be walked. */
   path: Tile[];
+  /** Where the actor is or is going to. */
+  spot: Spot;
   motion: Motion;
-  view: "front" | "back";
-  isMirrored: boolean;
   /** Seconds until the next stroll. */
   pause: number;
 }
 
 export interface Surroundings {
-  plan: RoomPlan;
-  seat: Tile;
+  plan: BuildingPlan;
+  seat: Spot;
   /** Where the others are or are going to. */
   taken: Tile[];
+  /** False while enough people walk around already. */
+  mayStroll: boolean;
   random: () => number;
 }
 
 const pauseLength = (random: () => number) =>
   SHORTEST_PAUSE + random() * (LONGEST_PAUSE - SHORTEST_PAUSE);
 
-const atDesk = (seat: Tile): Tile => ({ x: seat.x + DESK_REACH, y: seat.y });
-
 const nearestTile = ({ x, y }: Tile): Tile => ({ x: Math.round(x), y: Math.round(y) });
 
-export function seatActor(seat: Tile, random: () => number): Actor {
-  return {
-    position: atDesk(seat),
+export function seatActor(seat: Spot, random: () => number): Actor {
+  return settle({
+    position: { x: seat.x, y: seat.y },
     path: [],
-    motion: "idle",
-    view: "front",
-    isMirrored: false,
+    spot: seat,
+    motion: "sit",
+    view: seat.view,
+    isMirrored: seat.isMirrored,
     pause: pauseLength(random),
-  };
+  });
 }
 
-export const destinationOf = (actor: Actor): Tile => nearestTile(actor.path.at(-1) ?? actor.position);
-
-/** Whoever works goes to the desk and stays there; the others stroll around the office. */
+/** Whoever works goes to the desk and stays there; the others go for a coffee or a rest. */
 export function stepActor(
   actor: Actor,
   isWorking: boolean,
@@ -61,31 +58,41 @@ export function stepActor(
   surroundings: Surroundings,
 ): Actor {
   const { seat, plan } = surroundings;
-  if (isWorking && !isSameTile(destinationOf(actor), seat)) {
-    const way = findPath(plan, nearestTile(actor.path[0] ?? actor.position), seat);
-    return walk({ ...actor, path: [...way, atDesk(seat)] }, HURRY_SPEED * seconds);
+  if (isWorking && !isSameTile(actor.spot, seat)) {
+    return walk(headFor(actor, seat, plan), HURRY_SPEED * seconds);
   }
   if (actor.path.length > 0) {
     return walk(actor, (isWorking ? HURRY_SPEED : STROLL_SPEED) * seconds);
   }
-  if (isWorking) return { ...actor, motion: "work", view: "front", isMirrored: false };
-  if (actor.pause > seconds) return { ...actor, motion: "idle", pause: actor.pause - seconds };
+  if (isWorking) return { ...settle(actor), motion: "work" };
+  if (actor.pause > seconds) return { ...settle(actor), pause: actor.pause - seconds };
   return stroll(actor, surroundings);
 }
 
-function stroll(actor: Actor, { plan, taken, random }: Surroundings): Actor {
-  const options = freeTiles(plan).filter(
-    (tile) => !taken.some((other) => Math.hypot(other.x - tile.x, other.y - tile.y) < PERSONAL_SPACE),
+function headFor(actor: Actor, spot: Spot, plan: BuildingPlan): Actor {
+  const from = nearestTile(actor.path[0] ?? actor.position);
+  return { ...actor, spot, path: findPath(plan, from, spot).map(({ x, y }) => ({ x, y })) };
+}
+
+function settle(actor: Actor): Actor {
+  const { view, isMirrored, isSeat } = actor.spot;
+  return { ...actor, view, isMirrored, motion: isSeat ? "sit" : "idle" };
+}
+
+function stroll(actor: Actor, { plan, seat, taken, mayStroll, random }: Surroundings): Actor {
+  const rested = { ...settle(actor), pause: pauseLength(random) };
+  if (!mayStroll) return rested;
+  if (random() > SHARE_OF_LEISURE && !isSameTile(actor.spot, seat)) return headFor(rested, seat, plan);
+  const options = plan.leisure.filter(
+    (spot) => ![...taken, actor.spot].some((other) => isSameTile(other, spot)),
   );
   const goal = options[Math.floor(random() * options.length)];
-  const rested = { ...actor, motion: "idle" as const, pause: pauseLength(random) };
-  if (!goal) return rested;
-  return { ...rested, path: findPath(plan, nearestTile(actor.position), goal) };
+  return goal ? headFor(rested, goal, plan) : rested;
 }
 
 function walk(actor: Actor, distance: number): Actor {
   const [next, ...rest] = actor.path;
-  if (!next) return { ...actor, motion: "idle" };
+  if (!next) return settle(actor);
   const dx = next.x - actor.position.x;
   const dy = next.y - actor.position.y;
   const left = Math.hypot(dx, dy);
@@ -96,8 +103,7 @@ function walk(actor: Actor, distance: number): Actor {
   return { ...heading, position, motion: "walk" };
 }
 
-/** The sprites face down-right and up-right; mirrored, they face down-left and up-left. */
-function headTo(dx: number, dy: number): Pick<Actor, "view" | "isMirrored"> {
+function headTo(dx: number, dy: number): Facing {
   if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? { view: "front", isMirrored: false } : { view: "back", isMirrored: true };
   return dy > 0 ? { view: "front", isMirrored: true } : { view: "back", isMirrored: false };
 }

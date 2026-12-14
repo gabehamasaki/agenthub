@@ -15,7 +15,7 @@ use super::{
     prompts::{render, skills_for},
 };
 use crate::domain::{
-    agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
+    agent::{Agent, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
     project::Project,
@@ -382,10 +382,6 @@ fn request_hire_tool() -> HubTool {
                                 "description": "Job title with at most 4 words",
                             },
                             "instructions": { "type": "string" },
-                            "outfit": {
-                                "type": "string",
-                                "enum": ["leader", "dev", "qa", "designer"],
-                            },
                             "cli": { "type": "string", "enum": ["claude", "antigravity"] },
                             "model": {
                                 "type": "string",
@@ -409,7 +405,7 @@ fn request_hire_tool() -> HubTool {
                                                 needs this person",
                             },
                         },
-                        "required": ["key", "role", "instructions", "outfit", "cli", "reason"],
+                        "required": ["key", "role", "instructions", "cli", "reason"],
                     },
                 },
                 "newTeam": {
@@ -449,21 +445,11 @@ struct CandidateInput {
     key: String,
     role: String,
     instructions: String,
-    outfit: OutfitInput,
     cli: String,
     model: Option<String>,
     effort: Option<String>,
     reports_to: Option<String>,
     reason: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum OutfitInput {
-    Leader,
-    Dev,
-    Qa,
-    Designer,
 }
 
 fn read_arguments<T: DeserializeOwned>(arguments: Value) -> Result<T, HubError> {
@@ -524,12 +510,7 @@ fn read_candidates(
                     name,
                     role_title: person.role,
                     instructions: person.instructions,
-                    outfit: match person.outfit {
-                        OutfitInput::Leader => Outfit::Leader,
-                        OutfitInput::Dev => Outfit::Dev,
-                        OutfitInput::Qa => Outfit::Qa,
-                        OutfitInput::Designer => Outfit::Designer,
-                    },
+                    outfit: None,
                     provider,
                     model,
                     voice: None,

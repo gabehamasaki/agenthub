@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::{project::Project, team::TeamId, voice::Voice};
+use super::{outfit::Outfit, project::Project, team::TeamId, voice::Voice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgentId(pub Uuid);
@@ -10,14 +10,6 @@ pub struct AgentId(pub Uuid);
 pub enum Provider {
     Claude,
     Antigravity,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Outfit {
-    Leader,
-    Dev,
-    Qa,
-    Designer,
 }
 
 /// Ids given by the CLI, which is the only one to know which of them exist today.
@@ -33,7 +25,8 @@ pub struct AgentProfile {
     pub name: String,
     pub role_title: String,
     pub instructions: String,
-    pub outfit: Outfit,
+    /// `None` gives the agent the costume of its name, or one picked from its id.
+    pub outfit: Option<Outfit>,
     pub provider: Provider,
     /// `None` uses the model that the CLI is set to.
     pub model: Option<ModelChoice>,
@@ -98,7 +91,7 @@ impl Agent {
             name,
             role_title: CEO_ROLE.into(),
             instructions: String::new(),
-            outfit: Outfit::Leader,
+            outfit: None,
             provider,
             model,
             voice: None,
@@ -124,6 +117,11 @@ impl Agent {
             profile,
             reports_to,
         }
+    }
+
+    pub fn outfit(&self) -> Outfit {
+        let picked = Outfit::picked_for(&self.profile.name, self.id.0);
+        self.profile.outfit.unwrap_or(picked)
     }
 
     pub fn voice(&self) -> Voice {
@@ -197,7 +195,7 @@ mod tests {
             name: name.into(),
             role_title: "Dev".into(),
             instructions: String::new(),
-            outfit: Outfit::Dev,
+            outfit: None,
             provider: Provider::Claude,
             model: None,
             voice: None,

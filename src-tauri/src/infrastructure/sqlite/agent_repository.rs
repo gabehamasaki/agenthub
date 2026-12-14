@@ -2,7 +2,8 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
-    agent::{Agent, AgentId, AgentProfile, ModelChoice, Outfit, Provider},
+    agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
+    outfit::Outfit,
     repositories::{AgentRepository, RepositoryError},
     team::TeamId,
     voice::Voice,
@@ -87,7 +88,7 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
             profile.name,
             profile.role_title,
             profile.instructions,
-            outfit_text(profile.outfit),
+            profile.outfit.map(Outfit::key),
             provider_text(profile.provider),
             agent.reports_to().map(|id| id.0.to_string()),
             profile.model.as_ref().map(|choice| &choice.model),
@@ -107,6 +108,12 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let reports_to: Option<String> = row.get(7)?;
     let model: Option<String> = row.get(8)?;
     let effort: Option<String> = row.get(9)?;
+    let outfit: Option<String> = row.get(5)?;
+    let outfit = outfit
+        .map(|key| {
+            Outfit::parse(&key).ok_or_else(|| invalid_column(5, format!("unknown outfit: {key}")))
+        })
+        .transpose()?;
     let voice: Option<String> = row.get(10)?;
     let voice = voice
         .map(|voice| {
@@ -120,7 +127,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         name: row.get(2)?,
         role_title: row.get(3)?,
         instructions: row.get(4)?,
-        outfit: read_outfit(row, 5)?,
+        outfit,
         provider: read_provider(row, 6)?,
         model: model.map(|model| ModelChoice { model, effort }),
         voice,
@@ -152,34 +159,10 @@ fn voice_text(voice: Voice) -> &'static str {
     }
 }
 
-pub(super) fn read_outfit(row: &Row, column: usize) -> rusqlite::Result<Outfit> {
-    let outfit: String = row.get(column)?;
-    parse_outfit(&outfit).ok_or_else(|| invalid_column(column, format!("unknown outfit: {outfit}")))
-}
-
 pub(super) fn read_provider(row: &Row, column: usize) -> rusqlite::Result<Provider> {
     let provider: String = row.get(column)?;
     parse_provider(&provider)
         .ok_or_else(|| invalid_column(column, format!("unknown provider: {provider}")))
-}
-
-pub(super) fn outfit_text(outfit: Outfit) -> &'static str {
-    match outfit {
-        Outfit::Leader => "leader",
-        Outfit::Dev => "dev",
-        Outfit::Qa => "qa",
-        Outfit::Designer => "designer",
-    }
-}
-
-fn parse_outfit(value: &str) -> Option<Outfit> {
-    match value {
-        "leader" => Some(Outfit::Leader),
-        "dev" => Some(Outfit::Dev),
-        "qa" => Some(Outfit::Qa),
-        "designer" => Some(Outfit::Designer),
-        _ => None,
-    }
 }
 
 pub(super) fn provider_text(provider: Provider) -> &'static str {

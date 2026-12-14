@@ -20,7 +20,7 @@ use agenthub_lib::{
         update_agent::update_agent,
     },
     domain::{
-        agent::{Agent, AgentProfile, Outfit, Provider},
+        agent::{Agent, AgentProfile, Provider},
         chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         project::{Project, ProjectId},
@@ -225,7 +225,7 @@ fn profile(name: &str) -> AgentProfile {
         name: name.into(),
         role_title: "Dev".into(),
         instructions: "Escreva testes.".into(),
-        outfit: Outfit::Dev,
+        outfit: None,
         provider: Provider::Claude,
         model: None,
         voice: None,

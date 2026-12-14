@@ -1,4 +1,3 @@
-export type Outfit = "leader" | "dev" | "qa" | "designer";
 export type Provider = "claude" | "antigravity";
 export type Voice =
   | "cadu"
@@ -20,27 +19,29 @@ export interface AgentInput {
   name: string;
   roleTitle: string;
   instructions: string;
-  outfit: Outfit;
   provider: Provider;
   /** `null` uses the model that the CLI is set to. */
   model: ModelChoice | null;
-  /** Absent: the app picks one when the agent is hired. */
+  /** Absent, as the voice: the app picks one when the agent is hired. */
+  outfit?: string;
   voice?: Voice;
   reportsTo: string | null;
 }
 
 export interface Agent extends AgentInput {
   id: string;
+  outfit: string;
   voice: Voice;
   /** `null` for the CEO, who works on every project. */
   teamId: string | null;
 }
 
-export const OUTFIT_LABELS: Record<Outfit, string> = {
-  leader: "Terno",
-  dev: "Moletom e fone",
-  qa: "Jaleco e lupa",
-  designer: "Boina",
+/** The characters that the costumes nod to. The outfit, and its sprite, is the name in lower case. */
+export const CAST: Record<string, string[]> = {
+  "The Office": ["Michael", "Dwight", "Jim", "Pam", "Angela", "Kevin", "Stanley"],
+  Friends: ["Rachel", "Monica", "Phoebe", "Joey", "Chandler", "Ross"],
+  "How I Met Your Mother": ["Ted", "Barney", "Robin", "Lily", "Marshall"],
+  "Brooklyn Nine-Nine": ["Jake", "Amy", "Rosa", "Holt", "Terry", "Charles", "Gina"],
 };
 
 export const VOICE_LABELS: Record<Voice, string> = {

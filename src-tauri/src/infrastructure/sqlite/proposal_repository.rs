@@ -2,7 +2,7 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use super::{
     SqliteDatabase,
-    agent_repository::{outfit_text, provider_text, read_outfit, read_provider},
+    agent_repository::{provider_text, read_provider},
 };
 use crate::domain::{
     agent::{AgentProfile, ModelChoice},
@@ -38,9 +38,9 @@ impl ProposalRepository for SqliteDatabase {
         for (position, Candidate { member, reason }) in (0_i64..).zip(&proposal.candidates) {
             transaction.execute(
                 "INSERT INTO hire_candidates
-                     (project_id, key, position, name, role_title, instructions, outfit, provider,
+                     (project_id, key, position, name, role_title, instructions, provider,
                       manager, reason, model, effort)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     project_id,
                     member.key,
@@ -48,7 +48,6 @@ impl ProposalRepository for SqliteDatabase {
                     member.profile.name,
                     member.profile.role_title,
                     member.profile.instructions,
-                    outfit_text(member.profile.outfit),
                     provider_text(member.profile.provider),
                     member.manager,
                     reason,
@@ -74,7 +73,7 @@ impl ProposalRepository for SqliteDatabase {
             )
             .optional()?;
         let mut statement = connection.prepare(
-            "SELECT key, name, role_title, instructions, outfit, provider, manager, reason, model,
+            "SELECT key, name, role_title, instructions, provider, manager, reason, model,
                     effort
              FROM hire_candidates WHERE project_id = ?1 ORDER BY position",
         )?;
@@ -96,21 +95,21 @@ fn read_candidate(row: &Row) -> rusqlite::Result<Candidate> {
                 name: row.get(1)?,
                 role_title: row.get(2)?,
                 instructions: row.get(3)?,
-                outfit: read_outfit(row, 4)?,
-                provider: read_provider(row, 5)?,
+                outfit: None,
+                provider: read_provider(row, 4)?,
                 model: row
-                    .get::<_, Option<String>>(8)?
+                    .get::<_, Option<String>>(7)?
                     .map(|model| -> rusqlite::Result<_> {
                         Ok(ModelChoice {
                             model,
-                            effort: row.get(9)?,
+                            effort: row.get(8)?,
                         })
                     })
                     .transpose()?,
                 voice: None,
             },
-            manager: row.get(6)?,
+            manager: row.get(5)?,
         },
-        reason: row.get(7)?,
+        reason: row.get(6)?,
     })
 }

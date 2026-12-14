@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useCeo } from "../api/ceo";
-import { type AgentInput, OUTFIT_LABELS, type Outfit, VOICE_LABELS, type Voice } from "../types/agent";
+import { type AgentInput, CAST, VOICE_LABELS, type Voice } from "../types/agent";
 import { RunnerPicker } from "./runner-picker";
 
 interface Member {
@@ -73,13 +73,18 @@ export function AgentFields({ agentId, value, team, nameField, isCeo, onChange }
       <label>
         Roupa
         <select
-          value={value.outfit}
-          onChange={(event) => onChange({ outfit: event.target.value as Outfit })}
+          value={value.outfit ?? ""}
+          onChange={(event) => onChange({ outfit: event.target.value || undefined })}
         >
-          {Object.entries(OUTFIT_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+          {!value.outfit && <option value="">Escolhida pelo app</option>}
+          {Object.entries(CAST).map(([series, characters]) => (
+            <optgroup key={series} label={series}>
+              {characters.map((character) => (
+                <option key={character} value={character.toLowerCase()}>
+                  {character}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>

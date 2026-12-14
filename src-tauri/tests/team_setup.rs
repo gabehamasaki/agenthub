@@ -10,7 +10,8 @@ use agenthub_lib::{
         update_agent::{UpdateAgentError, update_agent},
     },
     domain::{
-        agent::{AgentError, AgentId, AgentProfile, ModelChoice, Outfit, Provider},
+        agent::{AgentError, AgentId, AgentProfile, ModelChoice, Provider},
+        outfit::Outfit,
         project::Project,
         repositories::{AgentRepository, ProjectRepository, TaskRepository, TeamRepository},
         seat::Seat,
@@ -86,12 +87,12 @@ fn new_team(name: &str) -> TeamChoice {
     TeamChoice::New { name: name.into() }
 }
 
-fn profile(name: &str, outfit: Outfit, provider: Provider) -> AgentProfile {
+fn profile(name: &str, outfit: &str, provider: Provider) -> AgentProfile {
     AgentProfile {
         name: name.into(),
         role_title: format!("Cargo de {name}"),
         instructions: "Revise com atenção".into(),
-        outfit,
+        outfit: Outfit::parse(outfit),
         provider,
         model: Some(ModelChoice {
             model: "opus".into(),
@@ -108,10 +109,10 @@ fn projects_and_org_chart_survive_a_restart() {
     let project = setup.project();
     let mut team = Vec::new();
     for (name, outfit, provider) in [
-        ("Lia", Outfit::Leader, Provider::Claude),
-        ("Zeca", Outfit::Dev, Provider::Antigravity),
-        ("Quinho", Outfit::Qa, Provider::Claude),
-        ("Duda", Outfit::Designer, Provider::Antigravity),
+        ("Lia", "michael", Provider::Claude),
+        ("Zeca", "dwight", Provider::Antigravity),
+        ("Quinho", "angela", Provider::Claude),
+        ("Duda", "phoebe", Provider::Antigravity),
     ] {
         let manager = team
             .first()
@@ -157,7 +158,7 @@ fn rejects_missing_and_repeated_directories() {
 #[test]
 fn rejects_agents_for_unknown_teams_and_unknown_agents() {
     let setup = Setup::new();
-    let dev = profile("Zeca", Outfit::Dev, Provider::Claude);
+    let dev = profile("Zeca", "dwight", Provider::Claude);
     assert!(matches!(
         create_agent(
             &setup.database,
@@ -179,12 +180,12 @@ fn a_rejected_update_changes_nothing() {
     let setup = Setup::new();
     let db = &setup.database;
     let project = setup.project();
-    let lead_profile = profile("Lia", Outfit::Leader, Provider::Claude);
+    let lead_profile = profile("Lia", "michael", Provider::Claude);
     let lead = create_agent(db, db, project.team_id(), lead_profile, None).unwrap();
-    let dev_profile = profile("Zeca", Outfit::Dev, Provider::Claude);
+    let dev_profile = profile("Zeca", "dwight", Provider::Claude);
     let dev = create_agent(db, db, project.team_id(), dev_profile, Some(lead.id())).unwrap();
 
-    let renamed = profile("Outro nome", Outfit::Leader, Provider::Claude);
+    let renamed = profile("Outro nome", "michael", Provider::Claude);
     assert!(matches!(
         update_agent(db, lead.id(), renamed, Some(dev.id())),
         Err(UpdateAgentError::Invalid(AgentError::ReportingCycle))
@@ -208,7 +209,7 @@ fn the_company_has_a_single_ceo_outside_every_team() {
         Err(CreateCeoError::AlreadyExists)
     ));
 
-    let chosen = profile("Cacau II", Outfit::Dev, Provider::Claude);
+    let chosen = profile("Cacau II", "dwight", Provider::Claude);
     let changed = update_agent(db, ceo.id(), chosen, None).unwrap();
     assert_eq!(changed.profile().role_title, "CEO");
     let setup = setup.reopen();
@@ -250,7 +251,7 @@ fn changes_the_team_only_when_no_task_is_open_in_that_project() {
     let db = &setup.database;
     let project = setup.project();
     let other = setup.other_project(TeamChoice::Existing(project.team_id()));
-    let dev = profile("Zeca", Outfit::Dev, Provider::Claude);
+    let dev = profile("Zeca", "dwight", Provider::Claude);
     let zeca = create_agent(db, db, project.team_id(), dev, None).unwrap();
     let mut task = Task::assign(Seat::of(&zeca, &project), "Fix the build").unwrap();
     db.save_task(&task).unwrap();

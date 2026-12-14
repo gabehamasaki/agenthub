@@ -1,0 +1,101 @@
+import { useAgentsOfTeams } from "../features/agents/api/agents";
+import { useContextUsage } from "../features/agents/api/context-usage";
+import { ContextRing } from "../features/agents/components/context-ring";
+import type { Agent } from "../features/agents/types/agent";
+import type { LiveAgent } from "../features/agents/types/live-agent";
+import { describeActivity } from "../features/agents/utils/describe-activity";
+import type { Project } from "../features/projects/api/projects";
+import { Building } from "../features/room/components/building";
+import type { RoomMember } from "../features/room/types/room-member";
+
+interface BuildingViewProps {
+  project: Project;
+  projects: Project[];
+  ceo: Agent;
+  liveAgents: LiveAgent[];
+  selectedId: string | null;
+  onSelect: (agentId: string) => void;
+  onVisit: (projectId: string, agentId: string | null) => void;
+}
+
+/** The company's office, with everyone in sight whatever project is open. */
+export function BuildingView({
+  project,
+  projects,
+  ceo,
+  liveAgents,
+  selectedId,
+  onSelect,
+  onVisit,
+}: BuildingViewProps) {
+  const contextUsage = useContextUsage();
+  const teamIds = [...new Set(projects.map(({ teamId }) => teamId))];
+  const agents = useAgentsOfTeams(teamIds);
+  const busy = liveAgents.filter(({ activity }) => activity.type !== "idle");
+  const error = agents.error ?? contextUsage.error;
+  if (error) return <p className="error app-error">{error.message}</p>;
+  if (!agents.data) return null;
+
+  /** The project on screen comes first when the team works on it. */
+  const projectsOf = (teamId: string | null) =>
+    projects
+      .filter((candidate) => candidate.teamId === teamId)
+      .sort((a, b) => Number(b.id === project.id) - Number(a.id === project.id));
+
+  function toMember(agent: Agent): RoomMember {
+    const current = busy.find(({ agentId }) => agentId === agent.id);
+    const workplace = projects.find(({ id }) => id === current?.projectId);
+    const shown = workplace ?? projectsOf(agent.teamId)[0] ?? project;
+    const activity = describeActivity(current);
+    return {
+      id: agent.id,
+      name: agent.name,
+      roleTitle: agent.roleTitle,
+      outfit: agent.outfit,
+      provider: agent.provider,
+      isWorking: current !== undefined,
+      isAsking: current !== undefined && current.permissions.length > 0,
+      status: workplace && workplace.id !== project.id ? `${workplace.name}: ${activity}` : activity,
+      badge: (
+        <ContextRing
+          usage={contextUsage.data?.find(
+            ({ projectId, agentId }) => projectId === shown.id && agentId === agent.id,
+          )}
+        />
+      ),
+    };
+  }
+
+  const areas = teamIds.map((teamId) => {
+    const team = agents.data?.filter((agent) => agent.teamId === teamId) ?? [];
+    const isDirector = ({ id }: Agent) => team.some(({ reportsTo }) => reportsTo === id);
+    return {
+      id: teamId,
+      sign: projectsOf(teamId)
+        .map(({ name }) => name)
+        .join(", "),
+      directors: team.filter(isDirector).map(toMember),
+      staff: team.filter((agent) => !isDirector(agent)).map(toMember),
+    };
+  });
+
+  function select(agentId: string, teamId: string | null) {
+    const workplace = busy.find((live) => live.agentId === agentId)?.projectId;
+    // Whoever works elsewhere is met there, where the conversation is.
+    const home = teamId === null || teamId === project.teamId ? project.id : projectsOf(teamId)[0].id;
+    const destination = workplace ?? home;
+    if (destination === project.id) onSelect(agentId);
+    else onVisit(destination, agentId);
+  }
+
+  return (
+    <Building
+      ceo={toMember(ceo)}
+      areas={areas}
+      areaId={project.teamId}
+      onAreaChange={(teamId) => onVisit(projectsOf(teamId)[0].id, null)}
+      selectedId={selectedId}
+      onSelect={select}
+    />
+  );
+}

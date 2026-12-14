@@ -15,7 +15,7 @@ use agenthub_lib::{
         team_choice::TeamChoice,
     },
     domain::{
-        agent::{Agent, AgentError, AgentProfile, ModelChoice, Outfit, Provider},
+        agent::{Agent, AgentError, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
         conversation::Entry,
         hiring::{Candidate, NewMember},
@@ -110,7 +110,7 @@ impl Office {
             name: "Zeca".into(),
             role_title: "Dev".into(),
             instructions: "Escreva testes.".into(),
-            outfit: Outfit::Dev,
+            outfit: None,
             provider: Provider::Claude,
             model: None,
             voice: None,
@@ -158,7 +158,7 @@ impl Office {
 fn person(key: &str, reports_to: Option<&str>) -> Value {
     json!({
         "key": key, "role": format!("Cargo {key}"), "instructions": "Rode pnpm test.",
-        "outfit": "dev", "cli": "claude", "reportsTo": reports_to, "reason": "Há testes.",
+        "cli": "claude", "reportsTo": reports_to, "reason": "Há testes.",
     })
 }
 
@@ -244,7 +244,6 @@ async fn lists_the_files_without_the_terminal() {
 async fn a_proposal_hires_only_after_the_approval() {
     let office = Office::open(true);
     let mut qa = person("qa", Some("lead"));
-    qa["outfit"] = "qa".into();
     qa["cli"] = "antigravity".into();
     // In any order, with people from the team and the CEO by name.
     let agents = [
@@ -268,7 +267,6 @@ async fn a_proposal_hires_only_after_the_approval() {
     let profiles: Vec<_> = hired.iter().map(|agent| agent.profile().clone()).collect();
     let proposed: Vec<_> = members.into_iter().map(|member| member.profile).collect();
     assert_eq!(profiles, proposed);
-    assert_eq!(profiles[0].outfit, Outfit::Qa);
     assert_eq!(profiles[0].provider, Provider::Antigravity);
     let managers: Vec<_> = hired.iter().map(|agent| agent.reports_to()).collect();
     assert_eq!(

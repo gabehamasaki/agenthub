@@ -2,15 +2,12 @@ import { useAgents } from "../features/agents/api/agents";
 import { useCeo } from "../features/agents/api/ceo";
 import { useContextUsage } from "../features/agents/api/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
-import { ContextRing } from "../features/agents/components/context-ring";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { OrgChart } from "../features/agents/components/org-chart";
 import { TeamDock } from "../features/agents/components/team-dock";
-import { describeActivity } from "../features/agents/utils/describe-activity";
 import type { Project } from "../features/projects/api/projects";
-import { Room } from "../features/room/components/room";
-import type { RoomMember } from "../features/room/types/room-member";
 import { AgentPanel } from "./agent-panel";
+import { BuildingView } from "./building-view";
 import { Hiring } from "./hiring";
 
 const NEW_AGENT = "new";
@@ -23,6 +20,8 @@ interface TeamViewProps {
   /** From every project: an agent works on one at a time. */
   liveAgents: LiveAgent[];
   projects: Project[];
+  /** Someone of another team was chosen in the building. */
+  onVisit: (projectId: string, agentId: string | null) => void;
   /** The agent on screen, or the form for a new one. */
   panel: string | null;
   onPanelChange: (panel: string | null) => void;
@@ -36,6 +35,7 @@ export function TeamView({
   projects,
   panel,
   onPanelChange: setPanel,
+  onVisit,
   onOpenDocument,
 }: TeamViewProps) {
   const agents = useAgents(project.teamId);
@@ -53,20 +53,6 @@ export function TeamView({
         return [agentId, room?.name ?? "ao lado"];
       }),
   );
-  const members = everyone.map((agent): RoomMember => {
-    const current = live.find(({ agentId }) => agentId === agent.id);
-    return {
-      id: agent.id,
-      name: agent.name,
-      roleTitle: agent.roleTitle,
-      outfit: agent.outfit,
-      provider: agent.provider,
-      isWorking: current !== undefined && current.activity.type !== "idle",
-      isAsking: current !== undefined && current.permissions.length > 0,
-      status: describeActivity(current, awayIn.get(agent.id)),
-      badge: <ContextRing usage={context.find(({ agentId }) => agentId === agent.id)} />,
-    };
-  });
   const error = ceo.error ?? agents.error ?? contextUsage.error;
 
   // Whoever has no manager in the team answers to the CEO.
@@ -77,10 +63,11 @@ export function TeamView({
   const { data: boss } = ceo;
   const hiring = boss && agents.data && (
     <Hiring
+      key={project.id}
       project={project}
       ceo={boss}
       team={agents.data}
-      isCeoWorking={members.some(({ id, isWorking }) => id === boss.id && isWorking)}
+      isCeoWorking={live.some(({ agentId, activity }) => agentId === boss.id && activity.type !== "idle")}
       isOffered={agents.data.length === 0 && panel === null}
       onAsked={() => setPanel(boss.id)}
     />
@@ -108,8 +95,16 @@ export function TeamView({
           </div>
         )}
         {page === "room" && <div className="stage-notice">{hiring}</div>}
-        {page === "room" && members.length > 0 && (
-          <Room key={project.teamId} members={members} selectedId={panel} onSelect={setPanel} />
+        {page === "room" && boss && (
+          <BuildingView
+            project={project}
+            projects={projects}
+            ceo={boss}
+            liveAgents={liveAgents}
+            selectedId={panel}
+            onSelect={setPanel}
+            onVisit={onVisit}
+          />
         )}
         {everyone.length > 0 && (
           <TeamDock
@@ -142,7 +137,7 @@ export function TeamView({
       )}
       {selected && (
         <AgentPanel
-          key={selected.id}
+          key={`${project.id}-${selected.id}`}
           projectId={project.id}
           agent={selected}
           team={agents.data ?? []}

@@ -4,10 +4,9 @@ import { stampPixels } from '../_pixels';
 import { RAMPS } from '../_theme';
 import { ANIMATIONS, FRAMES } from '../characters/_poses';
 import { drawRaccoon, type Outfit } from '../characters/_raccoon';
-import { HOODIE } from '../characters/dev';
-import { SUIT } from '../characters/leader';
-import { LAB_COAT } from '../characters/qa';
+import { CAST } from '../characters/_cast';
 import { IsoCanvas } from '../room/_iso';
+import { drawChair } from '../room/_seat';
 import { drawDesk } from '../room/desk';
 import { drawPlant } from '../room/plant';
 
@@ -42,11 +41,11 @@ export default defineAsset({
       office.edge([0, y, SLAB], [TILES_ACROSS, y, SLAB], RAMPS.floor.dark);
     }
 
-    const furniture = (tileX: number, tileY: number, height: number, draw: (canvas: IsoCanvas) => void) => {
-      const piece = new IsoCanvas(1, 1, height);
+    const furniture = (tileX: number, tileY: number, depth: number, height: number, draw: (canvas: IsoCanvas) => void) => {
+      const piece = new IsoCanvas(1, depth, height);
       draw(piece);
-      const [x, y] = office.at(tileX + 1, tileY + 1, SLAB);
-      const [frontX, frontY] = piece.at(1, 1, 0);
+      const [x, y] = office.at(tileX + 1, tileY + depth, SLAB);
+      const [frontX, frontY] = piece.at(1, depth, 0);
       stampPixels(piece.pixels, office.pixels, x - frontX, y - frontY);
     };
     const stand = (tileX: number, tileY: number, outfit: Outfit, animation: string, shift = [0, 0]) => {
@@ -55,11 +54,12 @@ export default defineAsset({
       stampPixels(drawRaccoon(view, pose, outfit), office.pixels, x - FEET[0] + shift[0], y - FEET[1] + shift[1]);
     };
     // Back to front.
-    stand(0, 0, HOODIE, 'work-front', AT_DESK);
-    furniture(1, 0, 40, drawDesk);
-    furniture(2, 0, 44, drawPlant);
-    stand(0, 2, SUIT, 'idle-front');
-    stand(2, 2, LAB_COAT, 'idle-front');
+    furniture(0, 0, 1, 36, (canvas) => drawChair(canvas, RAMPS.slate, false));
+    stand(0, 0, CAST.dwight, 'work-front', AT_DESK);
+    furniture(1, 0, 2, 44, drawDesk);
+    furniture(2, 0, 1, 44, drawPlant);
+    stand(0, 2, CAST.michael, 'idle-front');
+    stand(2, 2, CAST.pam, 'idle-front');
 
     const logo = new PixelCanvas(size.width, size.height, SCALE);
     stampPixels(office.pixels, logo);

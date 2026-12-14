@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "project": "agenthub",
+    "mode": "strip",
+    "frameCount": 2,
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "fps": 5,
+    "width": 128,
+    "height": 56,
+    "scale": 1,
+    "format": "png",
+    "image": "divider.png",
+    "animations": {
+      "left": [
+        0
+      ],
+      "right": [
+        1
+      ]
+    }
+  },
+  "frames": {
+    "frame_0": {
+      "x": 0,
+      "y": 0,
+      "width": 64,
+      "height": 56,
+      "logical": {
+        "x": 0,
+        "y": 0,
+        "width": 64,
+        "height": 56
+      }
+    },
+    "frame_1": {
+      "x": 64,
+      "y": 0,
+      "width": 64,
+      "height": 56,
+      "logical": {
+        "x": 64,
+        "y": 0,
+        "width": 64,
+        "height": 56
+      }
+    }
+  }
+}
