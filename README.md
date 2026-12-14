@@ -16,7 +16,7 @@ O app usa as CLIs instaladas na sua máquina. O login pode ser feito nelas ou pe
 Requer Rust, Node, pnpm e as [bibliotecas do Tauri](https://tauri.app/start/prerequisites/).
 
 - `pnpm install` e `pnpm tauri dev`: abre o app
-- `pnpm lint` e `pnpm build`: verifica o frontend
+- `pnpm lint`, `pnpm test` e `pnpm build`: verifica o frontend
 - `cargo test` em `src-tauri/`: testes do núcleo
 
 Os dados ficam em `~/.local/share/dev.hamasaki.agenthub/agenthub.db`.
