@@ -4,12 +4,12 @@ import type { Entry, Task, TaskFailure } from "../types/conversation";
 interface TaskThreadProps {
   task: Task;
   entries: Entry[];
-  setup: { install: string; login: string };
+  installHelp: string;
 }
 
 const TOOL_STATUS_LABELS = { running: "em andamento", completed: "concluído", failed: "falhou" };
 
-export function TaskThread({ task, entries, setup }: TaskThreadProps) {
+export function TaskThread({ task, entries, installHelp }: TaskThreadProps) {
   const cancelTask = useCancelTask();
   const assignTask = useAssignTask(task.assigneeId);
   const isOpen = task.status === "queued" || task.status === "running";
@@ -22,7 +22,7 @@ export function TaskThread({ task, entries, setup }: TaskThreadProps) {
       {entries.map((entry) => (
         <EntryView key={entry.id} entry={entry} taskIsOpen={isOpen} />
       ))}
-      {task.status === "failed" && <FailureMessage failure={task.failure} setup={setup} />}
+      {task.status === "failed" && <FailureMessage failure={task.failure} installHelp={installHelp} />}
       {error && (
         <p className="error" role="alert">
           {error.message}
@@ -87,7 +87,7 @@ function EntryView({ entry, taskIsOpen }: { entry: Entry; taskIsOpen: boolean })
   }
 }
 
-function FailureMessage({ failure, setup }: { failure: TaskFailure; setup: TaskThreadProps["setup"] }) {
+function FailureMessage({ failure, installHelp }: { failure: TaskFailure; installHelp: string }) {
   switch (failure.code) {
     case "interrupted":
       return <p className="error">O AgentHub foi fechado antes de a tarefa terminar.</p>;
@@ -96,14 +96,9 @@ function FailureMessage({ failure, setup }: { failure: TaskFailure; setup: TaskT
     case "limitReached":
       return <p className="error">A CLI parou ao atingir o limite de uso deste turno.</p>;
     case "programNotFound":
-      return <p className="error">A CLI deste guaxinim não está instalada. {setup.install}</p>;
+      return <p className="error">A CLI deste guaxinim não está instalada. {installHelp}</p>;
     case "loginRequired":
-      return (
-        <p className="error">
-          A CLI pede login. Rode <code>{setup.login}</code> no terminal, entre na sua conta e envie de
-          novo.
-        </p>
-      );
+      return <p className="error">A CLI pede login. Entre pelo painel Planos e envie de novo.</p>;
     case "unexpected":
       return (
         <div className="error">

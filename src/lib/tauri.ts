@@ -16,6 +16,11 @@ const MESSAGES: Record<string, string> = {
   taskNotFound: "Essa tarefa não existe mais.",
   taskAlreadyFinished: "Essa tarefa já terminou.",
   permissionNotFound: "Esse pedido já foi respondido ou cancelado.",
+  programNotFound: "A CLI não está instalada.",
+  loginRequired: "Você não está logado nesta CLI.",
+  cliFailure: "A CLI não respondeu como esperado. Tente atualizar.",
+  loginNotStarted: "Esse login expirou. Clique em Entrar para gerar outro link.",
+  loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
 
 function toError(cause: unknown): Error {
@@ -24,6 +29,11 @@ function toError(cause: unknown): Error {
   }
   const { code, detail } = cause as { code: string; detail: string };
   return new Error(MESSAGES[code] ?? `Falha ao acessar os dados: ${detail}`, { cause });
+}
+
+export function hasErrorCode(error: Error | null, code: string): boolean {
+  const cause = error?.cause;
+  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === code;
 }
 
 export async function callCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {

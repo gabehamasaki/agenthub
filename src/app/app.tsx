@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useProjects } from "../features/projects/api/projects";
+import { PlansPanel } from "../features/plans/components/plans-panel";
 import { ProjectList } from "../features/projects/components/project-list";
 import { TeamView } from "./team-view";
 
@@ -10,7 +11,10 @@ export function App() {
 
   return (
     <div className="office">
-      <ProjectList selectedId={projectId} onSelect={setChosenId} />
+      <aside className="sidebar">
+        <ProjectList selectedId={projectId} onSelect={setChosenId} />
+        <PlansPanel />
+      </aside>
       {projectId && <TeamView key={projectId} projectId={projectId} />}
     </div>
   );

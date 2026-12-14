@@ -5,15 +5,9 @@ import type { Agent, Provider } from "../features/agents/types/agent";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { Conversation } from "../features/conversation/components/conversation";
 
-const CLI_SETUP: Record<Provider, { install: string; login: string }> = {
-  claude: {
-    install: "Rode no terminal: npm install -g @agentclientprotocol/claude-agent-acp@0.117.1",
-    login: "claude",
-  },
-  antigravity: {
-    install: "Instale a CLI do Antigravity e confira se o comando agy abre no terminal.",
-    login: "agy",
-  },
+const INSTALL_HELP: Record<Provider, string> = {
+  claude: "Rode no terminal: npm install -g @agentclientprotocol/claude-agent-acp@0.117.1",
+  antigravity: "Instale a CLI do Antigravity e confira se o comando agy abre no terminal.",
 };
 
 interface AgentPanelProps {
@@ -42,7 +36,7 @@ export function AgentPanel({ agent, team, live, onClose }: AgentPanelProps) {
       {tab === "profile" ? (
         <AgentForm projectId={agent.projectId} team={team} agent={agent} />
       ) : (
-        <Conversation agentId={agent.id} agentName={agent.name} setup={CLI_SETUP[agent.provider]}>
+        <Conversation agentId={agent.id} agentName={agent.name} installHelp={INSTALL_HELP[agent.provider]}>
           {live?.permissions.map((permission) => (
             <PermissionRequest
               key={permission.id}

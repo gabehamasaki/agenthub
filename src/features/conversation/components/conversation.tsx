@@ -6,15 +6,15 @@ import { TaskThread } from "./task-thread";
 interface ConversationProps {
   agentId: string;
   agentName: string;
-  /** How to fix the agent's CLI: an instruction to install it and the command to log in. */
-  setup: { install: string; login: string };
+  /** What to do when the agent's CLI is missing. */
+  installHelp: string;
   /** Shown right above the composer, e.g. permission requests. */
   children?: ReactNode;
 }
 
 const BOTTOM_TOLERANCE = 40;
 
-export function Conversation({ agentId, agentName, setup, children }: ConversationProps) {
+export function Conversation({ agentId, agentName, installHelp, children }: ConversationProps) {
   const tasks = useTasks(agentId);
   const entries = useEntries(agentId);
   const scroller = useRef<HTMLDivElement>(null);
@@ -47,7 +47,7 @@ export function Conversation({ agentId, agentName, setup, children }: Conversati
             key={task.id}
             task={task}
             entries={entries.data?.filter((entry) => entry.taskId === task.id) ?? []}
-            setup={setup}
+            installHelp={installHelp}
           />
         ))}
       </div>
