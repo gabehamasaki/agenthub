@@ -53,8 +53,8 @@ impl<T> WorkStore for T where
 /// Asks for the note that the agent's next chat starts from.
 pub const HANDOFF_PROMPT: &str = "\
 This chat is about to be replaced by a new one, and you will only remember what you write now. \
-Do not use tools. Write a handoff note to yourself, in the language the user speaks, with at most \
-400 words and these headings: Goal; Decisions and user preferences; State of the work (files \
+Do not use tools. Write a handoff note to yourself with at most 400 words, all of it, headings \
+included, in the language the user speaks. Use these headings, translated: Goal; Decisions and user preferences; State of the work (files \
 touched and what changed); Next steps. Include only facts from this chat, carry over what still \
 matters from a previous note, keep exact names, paths and values, and leave a heading empty rather \
 than guess. Leave out your role and the instructions from configuration files such as CLAUDE.md: \
