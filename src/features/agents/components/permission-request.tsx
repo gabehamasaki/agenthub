@@ -1,4 +1,5 @@
 import { useAnswerPermission } from "../api/live-agents";
+import type { ToolKind } from "../../../types/tool-kind";
 import type { Permission, PermissionKind } from "../types/live-agent";
 
 const OPTION_LABELS: Record<PermissionKind, string> = {
@@ -6,6 +7,17 @@ const OPTION_LABELS: Record<PermissionKind, string> = {
   allowAlways: "Permitir sempre",
   rejectOnce: "Negar",
   rejectAlways: "Negar sempre",
+};
+
+const REQUESTS: Record<ToolKind, string> = {
+  read: "quer ler um arquivo",
+  edit: "quer mudar um arquivo",
+  delete: "quer apagar um arquivo",
+  move: "quer mover um arquivo",
+  search: "quer fazer uma busca",
+  execute: "quer rodar um comando",
+  fetch: "quer acessar a internet",
+  other: "pede permissão",
 };
 
 interface PermissionRequestProps {
@@ -17,14 +29,22 @@ interface PermissionRequestProps {
 
 export function PermissionRequest({ projectId, agentId, agentName, permission }: PermissionRequestProps) {
   const answer = useAnswerPermission(projectId, agentId);
-  const { title, detail, options } = permission;
+  const { toolKind, title, detail, options } = permission;
 
   return (
     <section className="permission" aria-label={`Permissão para ${agentName}`}>
-      <p>
-        <strong>{agentName} pede permissão:</strong> {title}
-      </p>
-      {detail && detail !== title && <pre>{detail}</pre>}
+      <header>
+        <strong className="alert-mark" aria-hidden="true">
+          !
+        </strong>
+        <div>
+          <strong>
+            {agentName} {REQUESTS[toolKind]}
+          </strong>
+          {title !== detail && <p>{title}</p>}
+        </div>
+      </header>
+      {detail && <pre>{detail}</pre>}
       <div className="actions">
         {options.map((option) => (
           <button

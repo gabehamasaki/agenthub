@@ -9,6 +9,9 @@ interface ConversationProps {
   agentName: string;
   /** What to do when the agent's CLI is missing. */
   installHelp: string;
+  /** The agent's face, beside its answers. */
+  avatar: ReactNode;
+  onOpenDocument: (path: string) => void;
   /** Shown right above the composer, e.g. permission requests. */
   children?: ReactNode;
 }
@@ -20,6 +23,8 @@ export function Conversation({
   agentId,
   agentName,
   installHelp,
+  avatar,
+  onOpenDocument,
   children,
 }: ConversationProps) {
   const tasks = useTasks(projectId, agentId);
@@ -45,9 +50,11 @@ export function Conversation({
       >
         {error && <p className="error">{error.message}</p>}
         {tasks.data?.length === 0 && (
-          <p className="hint">
-            {agentName} ainda não recebeu nenhuma tarefa neste projeto. O trabalho acontece na pasta do projeto.
-          </p>
+          <div className="blank">
+            {avatar}
+            <h3>{agentName} está sem tarefas aqui</h3>
+            <p>Conte o que precisa. O trabalho acontece na pasta do projeto.</p>
+          </div>
         )}
         {tasks.data?.map((task) => (
           <TaskThread
@@ -55,6 +62,8 @@ export function Conversation({
             task={task}
             entries={entries.data?.filter((entry) => entry.taskId === task.id) ?? []}
             installHelp={installHelp}
+            avatar={avatar}
+            onOpenDocument={onOpenDocument}
           />
         ))}
       </div>

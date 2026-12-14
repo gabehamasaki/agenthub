@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useAgents } from "../features/agents/api/agents";
 import { useContextUsage } from "../features/agents/api/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
@@ -15,18 +14,28 @@ import { AgentPanel } from "./agent-panel";
 
 const NEW_AGENT = "new";
 
-export type Page = "room" | "orgChart";
+export type TeamPage = "room" | "orgChart";
 
 interface TeamViewProps {
   project: Project;
-  page: Page;
+  page: TeamPage;
   liveAgents: LiveAgent[];
+  /** The agent on screen, or the form for a new one. */
+  panel: string | null;
+  onPanelChange: (panel: string | null) => void;
+  onOpenDocument: (path: string) => void;
 }
 
-export function TeamView({ project, page, liveAgents }: TeamViewProps) {
+export function TeamView({
+  project,
+  page,
+  liveAgents,
+  panel,
+  onPanelChange: setPanel,
+  onOpenDocument,
+}: TeamViewProps) {
   const agents = useAgents(project.teamId);
   const contextUsage = useContextUsage();
-  const [panel, setPanel] = useState<string | null>(null);
   const selected = agents.data?.find((agent) => agent.id === panel);
   const live = liveAgents.filter(({ projectId }) => projectId === project.id);
   const context = contextUsage.data?.filter(({ projectId }) => projectId === project.id) ?? [];
@@ -117,6 +126,7 @@ export function TeamView({ project, page, liveAgents }: TeamViewProps) {
           team={agents.data ?? []}
           live={live.find(({ agentId }) => agentId === selected.id)}
           usedTokens={context.find(({ agentId }) => agentId === selected.id)?.usedTokens ?? 0}
+          onOpenDocument={onOpenDocument}
           onClose={() => setPanel(null)}
         />
       )}

@@ -1,3 +1,5 @@
+import type { ToolKind } from "../../../types/tool-kind";
+
 export type Activity =
   | { type: "idle" }
   | { type: "thinking" }
@@ -14,6 +16,7 @@ export interface PermissionOption {
 
 export interface Permission {
   id: number;
+  toolKind: ToolKind;
   title: string;
   detail: string | null;
   options: PermissionOption[];

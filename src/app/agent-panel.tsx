@@ -18,10 +18,19 @@ interface AgentPanelProps {
   team: Agent[];
   live?: LiveAgent;
   usedTokens: number;
+  onOpenDocument: (path: string) => void;
   onClose: () => void;
 }
 
-export function AgentPanel({ projectId, agent, team, live, usedTokens, onClose }: AgentPanelProps) {
+export function AgentPanel({
+  projectId,
+  agent,
+  team,
+  live,
+  usedTokens,
+  onOpenDocument,
+  onClose,
+}: AgentPanelProps) {
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
 
@@ -37,6 +46,9 @@ export function AgentPanel({ projectId, agent, team, live, usedTokens, onClose }
           <small>{PROVIDER_LABELS[agent.provider]}</small>
         </div>
         <ContextRing usedTokens={usedTokens} limitTokens={agent.contextLimitTokens} />
+        <small className="context-share">
+          {Math.round((usedTokens / agent.contextLimitTokens) * 100)}% do contexto
+        </small>
         <div className="panel-actions">
           <button type="button" onClick={() => setIsWide(!isWide)}>
             {isWide ? "Estreitar" : "Alargar"}
@@ -64,6 +76,8 @@ export function AgentPanel({ projectId, agent, team, live, usedTokens, onClose }
           agentId={agent.id}
           agentName={agent.name}
           installHelp={INSTALL_HELP[agent.provider]}
+          avatar={<Face outfit={agent.outfit} />}
+          onOpenDocument={onOpenDocument}
         >
           {live?.permissions.map((permission) => (
             <PermissionRequest

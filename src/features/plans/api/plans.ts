@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useEffect } from "react";
 import { callCommand } from "../../../lib/tauri";
+import { useRefetchAfterTask } from "../../../lib/use-refetch-after-task";
 import type { PlanLimit, PlanProvider } from "../types/plan";
 
 const ALL_PLANS = ["plan-limits"];
@@ -18,17 +17,7 @@ export function usePlanLimits(provider: PlanProvider) {
 
 /** Reads the limits again whenever a task ends, since it spent some of them. */
 export function usePlanLimitEvents() {
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const listening = listen<{ status: string }>("task-changed", ({ payload: { status } }) => {
-      if (status === "queued" || status === "running") return;
-      void queryClient.invalidateQueries({ queryKey: ALL_PLANS });
-    });
-    return () => {
-      void listening.then((stopListening) => stopListening());
-    };
-  }, [queryClient]);
+  useRefetchAfterTask(ALL_PLANS);
 }
 
 /** Opens the CLI's login page in the browser and resolves to its link. */

@@ -24,7 +24,7 @@ export function TaskComposer({ projectId, agentId, agentName, onAssigned }: Task
 
   return (
     <form
-      className="form composer"
+      className="composer"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -36,7 +36,7 @@ export function TaskComposer({ projectId, agentId, agentName, onAssigned }: Task
         </p>
       )}
       <textarea
-        rows={3}
+        rows={2}
         aria-label={`Tarefa para ${agentName}`}
         placeholder={`O que ${agentName} deve fazer?`}
         value={description}
@@ -48,7 +48,7 @@ export function TaskComposer({ projectId, agentId, agentName, onAssigned }: Task
         }}
       />
       <button type="submit" className="button primary" disabled={assignTask.isPending}>
-        Enviar tarefa
+        Enviar
       </button>
     </form>
   );

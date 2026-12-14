@@ -1,3 +1,5 @@
+import type { ToolKind } from "../../../types/tool-kind";
+
 export type TaskFailure =
   | { code: "interrupted" | "refused" | "limitReached" | "programNotFound" | "loginRequired" }
   | { code: "unexpected"; detail: string };
@@ -14,7 +16,7 @@ export type Task = {
 
 export type Entry = { id: string; projectId: string; agentId: string; taskId: string } & (
   | { kind: "text"; text: string }
-  | { kind: "tool"; title: string; status: "running" | "completed" | "failed" }
+  | { kind: "tool"; toolKind: ToolKind; title: string; status: "running" | "completed" | "failed" }
   | { kind: "chatLost" }
   | { kind: "handoff"; note: string }
 );

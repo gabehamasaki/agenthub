@@ -27,6 +27,9 @@
   --antigravity: #2f6fd0;
   --danger: #a3202c;
   --danger-text: #a3202c;
+  --code-key: #8a3ea0;
+  --code-name: #1f62b5;
+  --code-value: #1d6532;
   color-scheme: light;
 }
 
@@ -46,6 +49,9 @@
   --antigravity: #6ea3f2;
   --danger: #c63b45;
   --danger-text: #ffabab;
+  --code-key: #d6a3ea;
+  --code-name: #8fbfff;
+  --code-value: #8fe0a8;
   color-scheme: dark;
 }
 
@@ -57,7 +63,8 @@ body,
 h2,
 h3,
 p,
-ul {
+ul,
+figure {
   margin: 0;
   padding: 0;
 }
@@ -122,6 +129,8 @@ textarea {
 .button,
 .portrait,
 .team-dock,
+.bubble,
+.permission,
 .nameplate {
   border: 0;
   box-shadow:
@@ -264,7 +273,6 @@ textarea {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
   min-height: 0;
 }
 
@@ -274,7 +282,7 @@ textarea {
   flex-direction: column;
   gap: 20px;
   min-height: 120px;
-  padding-right: 12px;
+  padding: 16px 18px;
   overflow-y: auto;
 }
 
@@ -284,45 +292,101 @@ textarea {
   gap: 10px;
 }
 
-.bubble,
-.answer {
+.bubble {
+  align-self: flex-end;
+  max-width: min(88%, 60ch);
+  margin: 3px;
+  padding: 9px 14px;
+  background: var(--lamp);
+  color: var(--on-lamp);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.bubble {
-  align-self: flex-end;
-  max-width: 88%;
-  padding: 8px 12px;
-  border: 2px solid var(--line);
-  background: var(--well);
+.reply {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
 }
 
-.tool {
+/* Beside the text only the head fits. */
+.reply > .face {
+  height: 38px;
+}
+
+.reply-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 6px;
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.steps summary {
+  cursor: pointer;
+}
+
+.steps summary:hover {
+  color: var(--text);
+}
+
+.steps ul {
+  display: grid;
+  gap: 3px;
+  margin-top: 8px;
+  padding-left: 14px;
+  border-left: 3px solid var(--key-shade);
+}
+
+.steps li {
   display: flex;
   gap: 10px;
   justify-content: space-between;
-  padding: 4px 10px;
-  border-left: 4px solid var(--key-shade);
-  font-size: 13px;
 }
 
-.tool[data-status="running"] {
-  border-color: var(--lamp-shade);
+.steps li code {
+  overflow-wrap: anywhere;
 }
 
-.tool[data-status="failed"] {
-  border-color: var(--danger);
+.steps [data-failed="true"],
+.steps [data-failed="true"] code {
+  color: var(--danger-text);
 }
 
-.tool-title {
+.running-step {
   overflow: hidden;
+  padding-left: 10px;
+  border-left: 4px solid var(--lamp-shade);
+  color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tool span:last-child {
-  flex: none;
+.blank {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 34ch;
+  margin: auto;
+  color: var(--soft);
+  text-align: center;
+}
+
+.blank .face {
+  --face-scale: 3;
+}
+
+.blank h3 {
+  color: var(--text);
+  font: 600 22px/1.2 var(--display);
+  font-variant-ligatures: none;
 }
 
 .notice {
@@ -336,7 +400,7 @@ textarea {
   font-weight: 600;
 }
 
-.notice .answer {
+.notice .markdown {
   margin-top: 8px;
 }
 
@@ -344,28 +408,336 @@ textarea {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 3px solid var(--lamp-shade);
+  gap: 10px;
+  margin: 3px 17px 14px;
+  padding: 12px 14px;
   background: var(--well);
   overflow-wrap: anywhere;
 }
 
-pre {
+.permission header {
+  display: flex;
+  gap: 12px;
+}
+
+.permission pre {
   max-height: 160px;
+}
+
+.alert-mark {
+  flex: none;
+  width: 30px;
+  height: 34px;
+  background: var(--danger);
+  color: #fff;
+  font: 700 26px/34px var(--display);
+  text-align: center;
+}
+
+code,
+pre {
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  font-size: 13px;
+}
+
+pre {
   margin: 0;
   overflow: auto;
-  font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .composer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 3px solid var(--line);
+  background: var(--bar);
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  resize: none;
+}
+
+.composer .error {
+  width: 100%;
+}
+
+.markdown {
+  display: grid;
+  gap: 12px;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.markdown > *,
+.code {
+  min-width: 0;
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 6px 0 0;
+  font: 600 18px/1.25 var(--display);
+  font-variant-ligatures: none;
+}
+
+.markdown h1 {
+  font-size: 24px;
+}
+
+.markdown h2 {
+  font-size: 21px;
+}
+
+.markdown :is(ul, ol) {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.markdown ul {
+  list-style: square;
+}
+
+.markdown .contains-task-list {
+  padding-left: 4px;
+  list-style: none;
+}
+
+.markdown li + li,
+.markdown li > :is(p, ul, ol) + * {
+  margin-top: 4px;
+}
+
+.markdown a {
+  color: var(--code-name);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.markdown :not(pre) > code {
+  padding: 1px 5px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--key-shade);
+}
+
+.markdown blockquote {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--lamp);
+  background: var(--well);
+}
+
+.markdown hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 3px solid var(--key-shade);
+}
+
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  overflow-wrap: normal;
+}
+
+.markdown :is(th, td) {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--key-shade);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown th {
+  border-bottom: 3px solid var(--text);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.image-text {
+  padding: 1px 6px;
+  border: 1px dashed var(--soft);
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.code {
+  border: 2px solid var(--line);
+  background: var(--well);
+}
+
+.code figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 10px;
+  background: var(--bar);
+  font-size: 13px;
+}
+
+.code figcaption button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.code pre {
+  padding: 10px 12px;
+  line-height: 1.6;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-type,
+.hljs-meta {
+  color: var(--code-key);
+}
+
+.hljs-title,
+.hljs-name,
+.hljs-attr,
+.hljs-attribute,
+.hljs-section,
+.hljs-built_in,
+.hljs-property {
+  color: var(--code-name);
+}
+
+.hljs-string,
+.hljs-number,
+.hljs-regexp,
+.hljs-symbol,
+.hljs-addition {
+  color: var(--code-value);
+}
+
+.hljs-deletion {
+  color: var(--danger-text);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--soft);
+}
+
+.reader {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 22px;
+  min-width: 0;
+  padding: 19px;
+}
+
+.document-list {
+  align-self: start;
+  max-height: calc(100% - 6px);
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.document-list .window-title {
   flex: none;
 }
 
-.composer .button {
-  align-self: flex-end;
+.document-list ul {
+  margin: 0 -14px;
+}
+
+.document-list button {
+  display: grid;
+  width: 100%;
+  padding: 7px 14px 7px 20px;
+  border: 0;
+  background: none;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.document-list button:hover {
+  background: var(--bar);
+}
+
+.document-list button:focus-visible,
+.paper:focus-visible {
+  outline-offset: -3px;
+}
+
+.document-list [aria-current="true"],
+.document-list [aria-current="true"]:hover {
+  background: var(--well);
+  box-shadow: inset 6px 0 var(--lamp);
+}
+
+.paper {
+  padding: 40px 32px 60px;
+  background: var(--well);
+}
+
+.paper .markdown {
+  width: min(100%, 72ch);
+  max-width: none;
+  margin: 0 auto;
+  gap: 16px;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.paper .markdown h1 {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1.1;
+}
+
+.paper .markdown h2 {
+  margin-top: 16px;
+  font-size: 25px;
+}
+
+.paper .markdown h3 {
+  margin-top: 8px;
+  font-size: 20px;
+}
+
+.paper .markdown :not(pre) > code {
+  background: var(--window);
+}
+
+.paper .markdown blockquote {
+  padding: 14px 18px;
+  border: 0;
+  background: var(--lamp);
+  color: var(--on-lamp);
+  font-weight: 600;
+}
+
+.paper .markdown blockquote :is(a, code) {
+  background: none;
+  color: inherit;
+}
+
+.paper .markdown table {
+  font-size: 15px;
 }
 
 .hint {
@@ -632,7 +1004,9 @@ pre {
 }
 
 h1,
-h2 {
+h2,
+h3,
+h4 {
   text-wrap: balance;
   /* The "fi" of this font reads as an "A". */
   font-variant-ligatures: none;
@@ -1105,7 +1479,7 @@ dialog.window:not([open]) {
   margin: 0;
 }
 
-.agent-panel h2 {
+.panel-title h2 {
   font: inherit;
 }
 
@@ -1155,6 +1529,17 @@ dialog.window:not([open]) {
   width: 38px;
 }
 
+.context-share {
+  width: 8ch;
+  line-height: 1.2;
+}
+
+@media (max-width: 1100px) {
+  .context-share {
+    display: none;
+  }
+}
+
 .panel-actions {
   display: flex;
   align-self: flex-start;
@@ -1180,12 +1565,8 @@ dialog.window:not([open]) {
   line-height: 18px;
 }
 
-.agent-panel .conversation,
 .panel-form {
   padding: 14px;
-}
-
-.panel-form {
   overflow-y: auto;
 }
 

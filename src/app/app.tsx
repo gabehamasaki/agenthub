@@ -1,19 +1,24 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useLiveAgents } from "../features/agents/api/live-agents";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
+import { DocumentReader } from "../features/documents/components/document-reader";
 import { PlanMeters } from "../features/plans/components/plan-meters";
 import { type Project, useProjects } from "../features/projects/api/projects";
 import { NewProjectDialog } from "../features/projects/components/new-project-dialog";
 import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
-import { type Page, TeamView } from "./team-view";
+import { resolvePath } from "../utils/links";
+import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
+
+type Page = TeamPage | "documents";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "room", label: "Sala" },
   { id: "orgChart", label: "Organograma" },
+  { id: "documents", label: "Documentos" },
 ];
 
 function projectActivity(liveAgents: LiveAgent[]): Map<string, ProjectActivity> {
@@ -31,13 +36,31 @@ export function App() {
   const projects = useProjects();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [page, setPage] = useState<Page>("room");
+  const [panel, setPanel] = useState<string | null>(null);
+  const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
   const error = projects.error ?? liveAgents.error;
 
+  const projectPath = project?.path ?? "";
+  const openDocument = useCallback(
+    (path: string, folder = "") => {
+      setDocumentPath(resolvePath(path, folder, projectPath));
+      setPage("documents");
+    },
+    [projectPath],
+  );
+
+  function choose(projectId: string) {
+    if (projectId === project?.id) return;
+    setChosenId(projectId);
+    setPanel(null);
+    setDocumentPath(null);
+  }
+
   function open(created: Project) {
     setIsAdding(false);
-    setChosenId(created.id);
+    choose(created.id);
   }
 
   return (
@@ -46,7 +69,7 @@ export function App() {
         projects={projects.data ?? []}
         selectedId={project?.id ?? null}
         activity={projectActivity(liveAgents.data ?? [])}
-        onSelect={setChosenId}
+        onSelect={choose}
         onAdd={() => setIsAdding(true)}
       />
       <header className="top-bar">
@@ -70,8 +93,25 @@ export function App() {
       </header>
       <div className="workspace">
         {error && <p className="error app-error">{error.message}</p>}
-        {project && (
-          <TeamView key={project.id} project={project} page={page} liveAgents={liveAgents.data ?? []} />
+        {project && page === "documents" && (
+          <DocumentReader
+            key={project.id}
+            projectId={project.id}
+            path={documentPath}
+            onOpen={setDocumentPath}
+            onFollow={openDocument}
+          />
+        )}
+        {project && page !== "documents" && (
+          <TeamView
+            key={project.id}
+            project={project}
+            page={page}
+            liveAgents={liveAgents.data ?? []}
+            panel={panel}
+            onPanelChange={setPanel}
+            onOpenDocument={openDocument}
+          />
         )}
         {projects.data?.length === 0 && (
           <main className="stage-scroll">
