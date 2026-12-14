@@ -26,8 +26,8 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 ```
 
 - **Protocolo único (ACP).** `agy acp` é nativo. O Claude usa o adaptador npm `@agentclientprotocol/claude-agent-acp` (versão fixada, 0.117.1 hoje). No Rust, o crate `agent-client-protocol`, protocolo v1. Ele entrega texto em streaming, uso de ferramentas e pedidos de permissão sem interpretar terminal.
-- **Ferramentas do app (MCP).** Ao abrir ou retomar a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com o endereço local do app e um passe que identifica o guaxinim e o projeto. O processo só repassa bytes entre a CLI e o app, que responde. O passe vale só durante o turno. A delegação (`delegate_task`) entra na entrega 22.
-- **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as próprias ferramentas MCP, que não mexem em arquivos e cujo efeito o usuário revisa na tela.
+- **Ferramentas do app (MCP).** Ao abrir ou retomar a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com o endereço local do app e um passe que identifica o guaxinim e o projeto. O processo só repassa bytes entre a CLI e o app, que responde. O passe vale só durante o turno. `delegate_task` só aparece para quem tem alguém que responde a ele.
+- **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as próprias ferramentas MCP, que não mexem em arquivos. Por escolha do usuário, um projeto pode permitir tudo: o app responde "permitir uma vez" a cada pedido, então desligar vale no pedido seguinte. Pedidos com mais de uma opção de permitir são uma escolha e ainda vão ao usuário.
 
 ### Skills e prompts
 - Todo texto que o app manda aos agentes pode ser editado na tela **Prompts**: as skills (`onboarding`, `interview`, `hiring`, `readme`) e os textos fixos (quem é cada guaxinim, quem é o CEO, chat novo e nota de passagem). Os padrões vêm com o app, em `src-tauri/src/application/prompts/`; o banco guarda só o que o usuário mudou, e "Restaurar padrão" apaga a mudança.
@@ -102,11 +102,11 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 - Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
 
 ### Regras de domínio
-- `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
+- `Task`: `queued → running → (waiting → queued → running)* → done | failed | cancelled`.
 - Um agente executa uma tarefa por vez, em um projeto por vez (veja Foco entre projetos). A exceção é a espera por permissão: enquanto espera, ele pode fazer uma tarefa de outro projeto.
 - Só se delega a subordinado direto. No máximo 2 níveis abaixo da tarefa original.
 - `reports_to` não pode formar ciclo nem cruzar times.
-- Quem delegou fica `waiting`. Quando **todas** as subtarefas terminam, recebe os resultados (inclusive falhas) em um novo turno e conclui.
+- Quem delegou encerra o turno e fica `waiting`, livre para outras tarefas. Quando **todas** as subtarefas terminam, volta à fila e recebe os resultados (inclusive falhas) em um novo turno, onde conclui ou delega de novo.
 - Cancelar uma tarefa cancela as subtarefas.
 - Se o app fechar, tarefas `running`/`waiting` viram `failed` com motivo "interrompida"; o usuário pode reenviar.
 
@@ -131,7 +131,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto, com o modelo de cada candidato, e se ela pede um time novo), `edited_prompts`, `cli_models` (a última lista de modelos de cada CLI), `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto, com o modelo de cada candidato, e se ela pede um time novo), `edited_prompts`, `cli_models` (a última lista de modelos de cada CLI), `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. Uma tarefa delegada guarda a de origem, de onde sai quem delegou.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -188,7 +188,7 @@ agenthub/
 19. **Preparação e modelos guardados.** Na primeira abertura, antes do CEO, o usuário conecta pelo menos um plano (Claude Code ou Antigravity) e escolhe se quer as vozes. A CLI que faltar é instalada por um botão, sem administrador: o Antigravity pelo instalador oficial do Google, e o adaptador do Claude pelo npm, com um Node só do app na pasta de dados (cerca de 600 MB). Quem usa uma CLI só vê apenas ela no topo, e o CEO já nasce nela. As listas de modelos ficam no banco e aparecem na hora; o app pergunta às CLIs uma vez a cada abertura e só troca a lista que mudou.
 20. **Prédio da empresa.** Um escritório só para todos os projetos: cada projeto é uma área de baias, e reunião, descanso, refeitório, sala do CEO e salas dos diretores são de todos. Cada guaxinim vai ao lugar que combina com o que está fazendo. Começa pela arte no Noct, para aprovação.
 21. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
-22. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+22. **Delegação.** Regras do organograma e retorno dos resultados (pronto, na 1.2.0). Falta o guaxinim andar até o colega.
 23. **Quadro de tarefas.** Épicos, histórias e tasks, com documentos como PRD e TDD, criados e puxados pelos agentes. A decidir: se o card é o próprio trabalho da fila ou um planejamento acima dela.
 24. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
 25. **Hub de skills e conectores.** O AgentHub vira o lugar único das skills: mostra também as que já existem no Claude Code e no Antigravity, deixa o usuário adicionar novas (de um arquivo, de uma pasta ou de um catálogo, como um marketplace) e escolher quais cada guaxinim usa. Todas aparecem no `/` do chat e chegam aos agentes pelo `use_skill`. O mesmo vale para os conectores (MCP) das duas CLIs.
