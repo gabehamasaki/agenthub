@@ -54,6 +54,7 @@ const handlers = {
       return send({ id, error: { code: -32000, message: "Authentication required" } });
     }
     log(`new ${JSON.stringify(params.systemPrompt ?? params._meta)}`);
+    log(`started in ${process.cwd()}`);
     send({ id, result: { sessionId: "fresh" } });
   },
   "session/resume": ({ id, params }) => {

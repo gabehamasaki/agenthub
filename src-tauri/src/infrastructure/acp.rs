@@ -34,7 +34,9 @@ pub struct AcpRuntime {
 impl Default for AcpRuntime {
     fn default() -> Self {
         Self::new(
-            AcpAgentConfig::new("claude-agent-acp"),
+            // The process ends with the turn and would take background commands with it.
+            AcpAgentConfig::new("claude-agent-acp")
+                .env("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1"),
             AcpAgentConfig::new("agy").arg("acp"),
         )
     }
@@ -64,6 +66,10 @@ impl AgentRuntime for AcpRuntime {
             let program = config.command().display().to_string();
             return Err(RuntimeError::ProgramNotFound(program));
         }
+        let config = match request.provider {
+            Provider::Claude => config.clone(),
+            Provider::Antigravity => started_in(config, &request.directory),
+        };
 
         let updates = Arc::clone(&observer);
         let permissions = Arc::clone(&observer);
@@ -91,7 +97,7 @@ impl AgentRuntime for AcpRuntime {
                 on_receive_request!(),
             )
             .connect_with(
-                AcpAgent::new(config.clone()),
+                AcpAgent::new(config),
                 async move |connection: ConnectionTo<Agent>| {
                     tokio::select! {
                         () = cancel.cancelled() => Ok(TurnOutcome::Cancelled),
@@ -116,6 +122,17 @@ fn is_installed(program: &Path) -> bool {
     }
     env::var_os("PATH")
         .is_some_and(|path| env::split_paths(&path).any(|dir| dir.join(program).is_file()))
+}
+
+/// Antigravity describes files relative to the directory its process started in, not to the
+/// session's one. The ACP crate cannot set that directory, so `env` does it.
+fn started_in(config: &AcpAgentConfig, directory: &Path) -> AcpAgentConfig {
+    AcpAgentConfig::new("env")
+        .arg("-C")
+        .arg(directory.display().to_string())
+        .arg(config.command().display().to_string())
+        .args(config.arguments().to_vec())
+        .envs(config.environment().clone())
 }
 
 async fn open_session(

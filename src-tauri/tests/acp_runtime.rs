@@ -150,6 +150,8 @@ async fn sends_the_role_in_the_format_of_each_cli() {
             r#"new {"antigravity":{"systemPrompt":{"append":"You are Zeca"}}}"#,
         ]
     );
+    let directory = setup.directory.path().canonicalize().unwrap();
+    assert!(log.contains(&format!("started in {}", directory.display())));
 }
 
 #[tokio::test]
