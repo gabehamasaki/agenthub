@@ -21,15 +21,20 @@ Testado em 2026-12-14 com `claude-agent-acp` 0.117.1 (Claude Code 2.1.346) e `ag
 - **Opções de permissão variam.** O Claude oferece `allow_always` em alguns casos; o Antigravity só ofereceu `allow_once` e `reject_once`. A tela deve mostrar as opções recebidas.
 - **Títulos de ferramenta** podem faltar em `tool_call_update`. Guardar o último título por `toolCallId`.
 - **Notificações extras** (`quota/status_update`, `auth/status_update`) devem ser ignoradas sem erro.
+- **Uso de contexto.** Os dois mandam `usage_update` com `used` e `size`. O Antigravity envia `used: 0` primeiro; ignorar.
+- **Um processo por turno.** Abrir o processo e retomar a sessão leva de 1 a 1,5 s. Como o processo morre no fim do turno, comandos em segundo plano morreriam junto: o Claude roda com `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, e aí executa em primeiro plano.
+- **Pasta do processo.** O Antigravity descreve arquivos relativos à pasta onde o processo nasceu, não ao `cwd` da sessão. Iniciar o processo na pasta do projeto.
+- **Sessão inexistente** ao retomar: erro `-32002` no Claude e `-32603` no Antigravity.
 - **Visitantes.** Sessões abertas pelo adaptador aparecem em `claude agents --json` como `interactive`. Filtrar pelo `sessionId`.
 
 ## Cuidados
 
+- No modo `default`, o Claude Code executa sem perguntar os comandos que considera inofensivos (ex.: `sleep`). Comandos que alteram arquivos geram pedido.
 - O Antigravity grava arquivos em `/tmp` sem pedir permissão. Não usar `/tmp` como pasta de projeto nem para testar permissões.
 - Regras de permissão que o usuário já salvou em cada CLI continuam valendo: o que está liberado lá não gera pedido no app.
 - O primeiro turno do Claude carregou cerca de 62 mil tokens de contexto antes de qualquer trabalho. Cada agente Claude novo paga esse custo.
 
 ## Não verificado
 
-- Como o uso pelo adaptador é cobrado na conta Claude.
+- Como o uso pelo adaptador é cobrado na conta Claude. Indício: ele informa as janelas de 5 horas e semanal do plano, o que sugere uso da assinatura.
 - Formato do pedido de permissão do Claude para ferramentas MCP no modo `default`.

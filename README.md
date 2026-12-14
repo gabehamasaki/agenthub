@@ -4,6 +4,13 @@ Escritório isométrico onde cada projeto é uma sala e cada agente de CLI (Clau
 
 App desktop em Rust (Tauri) + React. O desenho completo está em [docs/design.md](docs/design.md).
 
+## Agentes
+
+O app usa as CLIs já instaladas e logadas na sua máquina:
+
+- **Claude Code**: precisa também do adaptador, `npm install -g @agentclientprotocol/claude-agent-acp@0.117.1`
+- **Antigravity**: o comando `agy` no PATH
+
 ## Desenvolvimento
 
 Requer Rust, Node, pnpm e as [bibliotecas do Tauri](https://tauri.app/start/prerequisites/).

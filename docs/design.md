@@ -66,28 +66,12 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `projects`, `agents` (name, role_title, instructions, outfit, provider, project_id, reports_to), `tasks` (assignee_id, created_by_agent_id, parent_id, title, description, status, result), `messages`. Datas em UTC. A atividade ao vivo do agente fica só em memória.
+**SQLite:** `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A entrega 7 acrescenta quem delegou e a tarefa de origem.
 
-### Assinaturas principais
-```rust
-// domain
-impl Task {
-    fn assign_by_user(project: ProjectId, assignee: &Agent, title: String, description: String) -> Task;
-    fn delegate(&self, from: &Agent, to: &Agent, title: String, description: String) -> Result<Task, DelegationError>;
-    fn finish_turn(&mut self, open_children: usize, output: String) -> Result<(), TaskError>; // waiting ou done
-}
-impl Agent { fn change_manager(&mut self, manager: Option<AgentId>, team: &[Agent]) -> Result<(), TeamError>; }
-
-// application/ports.rs
-trait AgentRuntime {
-    async fn start_turn(&self, agent: &Agent, cwd: &Path, prompt: String) -> Result<TurnOutcome, RuntimeError>;
-    async fn cancel_turn(&self, agent: AgentId) -> Result<(), RuntimeError>;
-    async fn answer_permission(&self, request: PermissionRequestId, option_id: String) -> Result<(), RuntimeError>;
-}
-enum AgentActivity { Idle, Thinking, UsingTool { title: String }, AwaitingPermission, Failed { reason: String } }
-```
-**Comandos Tauri:** `create_project`, `list_projects`, `create_agent`, `update_agent`, `list_agents`, `assign_task`, `cancel_task`, `list_tasks`, `list_messages`, `answer_permission`, `list_visitors`.
-**Eventos:** `agent-activity`, `message-chunk`, `permission-requested`, `task-changed`.
+### Execução de um turno
+- `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
+- A porta `AgentRuntime` tem um único método, `run_turn(request, cancel, observer)`. `AcpRuntime` abre um processo por turno e retoma a sessão gravada; cancelar ou fechar o app encerra o grupo de processos.
+- A tela carrega as listas por comandos (`src-tauri/src/presentation/commands.rs`) e as mantém atualizadas por três eventos, cada um com o item inteiro: `task-changed`, `entry-changed` e `agent-changed`.
 
 ## Tela e arte
 
