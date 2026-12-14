@@ -105,14 +105,14 @@ fn parse_outfit(value: &str) -> Option<Outfit> {
     }
 }
 
-fn provider_text(provider: Provider) -> &'static str {
+pub(super) fn provider_text(provider: Provider) -> &'static str {
     match provider {
         Provider::Claude => "claude",
         Provider::Antigravity => "antigravity",
     }
 }
 
-fn parse_provider(value: &str) -> Option<Provider> {
+pub(super) fn parse_provider(value: &str) -> Option<Provider> {
     match value {
         "claude" => Some(Provider::Claude),
         "antigravity" => Some(Provider::Antigravity),

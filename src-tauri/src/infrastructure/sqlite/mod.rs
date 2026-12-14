@@ -1,5 +1,8 @@
 mod agent_repository;
+mod chat_repository;
+mod conversation_repository;
 mod project_repository;
+mod task_repository;
 
 use std::{
     path::Path,
@@ -11,7 +14,10 @@ use uuid::Uuid;
 
 use crate::domain::repositories::RepositoryError;
 
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_projects_and_agents.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_projects_and_agents.sql"),
+    include_str!("migrations/0002_tasks_and_conversations.sql"),
+];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;
 
@@ -33,6 +39,9 @@ impl SqliteDatabase {
     pub fn open(path: &Path) -> Result<Self, OpenDatabaseError> {
         let mut connection = Connection::open(path)?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        // Streamed text is saved chunk by chunk, so commits must not wait for the disk.
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
         migrate(&mut connection)?;
         Ok(Self {
             connection: Mutex::new(connection),
