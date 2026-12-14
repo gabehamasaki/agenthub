@@ -38,6 +38,12 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - **Se a nota falhar,** o chat continua o mesmo e a troca é tentada de novo após a próxima tarefa concluída.
 - **Na tela:** um anel mostra quanto do limite foi usado, e a conversa marca o começo do chat novo, com a nota visível.
 
+### Times
+- O time tem os agentes e o organograma, e trabalha em um ou mais projetos. Cada projeto tem um time.
+- Tarefas, chat e notas são do par projeto + agente (`Seat`), para não misturar projetos.
+- Só se troca o time de um projeto sem tarefas abertas nele. As conversas do time anterior ficam guardadas.
+- O app sugere o nome de cada guaxinim, sem repetir no time; o usuário pode mudar.
+
 ### Planos e login
 - O painel Planos mostra os limites de 5 horas e semanal de cada CLI. É lido ao abrir o app, ao fim de cada tarefa e por botão.
 - Cada CLI aparece como ela mesma conta: Claude em % usado, Antigravity em % disponível.
@@ -45,9 +51,9 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
-- Um agente executa uma tarefa por vez; as demais ficam na fila.
+- Um agente executa uma tarefa por vez **em cada projeto**; as demais ficam na fila daquele projeto.
 - Só se delega a subordinado direto. No máximo 2 níveis abaixo da tarefa original.
-- `reports_to` não pode formar ciclo nem cruzar projetos.
+- `reports_to` não pode formar ciclo nem cruzar times.
 - Quem delegou fica `waiting`. Quando **todas** as subtarefas terminam, recebe os resultados (inclusive falhas) em um novo turno e conclui.
 - Cancelar uma tarefa cancela as subtarefas.
 - Se o app fechar, tarefas `running`/`waiting` viram `failed` com motivo "interrompida"; o usuário pode reenviar.
@@ -72,7 +78,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A entrega 8 acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A entrega 10 acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -105,10 +111,12 @@ agenthub/
 3. **Executar tarefas.** Runtime ACP, fila por agente, conversa em streaming, permissões, cancelamento. *Já utilizável, sem a sala.*
 4. **Harness de contexto.** Medição por sessão, limite por agente, nota de passagem e troca de sessão.
 5. **Planos e login.** Limites de 5 horas e semanal de cada CLI, e login pelo app.
-6. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
-7. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
-8. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-9. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+6. **Time compartilhado.** Um time em vários projetos, trabalhando em paralelo, com nomes sugeridos pelo app.
+7. **Onboarding.** Um agente lê o projeto e propõe o time; o usuário revisa antes de criar.
+8. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
+9. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
+10. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+11. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
@@ -122,7 +130,7 @@ sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential cur
 | `agy acp` não aceitar MCP injetado ou não pedir permissão (não verificado) | Testado na entrega 1, antes de construir em cima |
 | Login ou cobrança do Claude diferentes pelo adaptador (não verificado) | Conferido na entrega 1 |
 | Dois agentes editarem o mesmo arquivo | Aceito na v1; resolvido com worktree depois |
-| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 7; sala pequena e sprites pré-carregados |
+| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 9; sala pequena e sprites pré-carregados |
 | Delegação gastar muitos tokens | Limite de 2 níveis, uma tarefa por agente, cancelamento em cascata |
 
 ## Verificação
