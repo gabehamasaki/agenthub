@@ -32,7 +32,7 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 
 - **O agente é permanente; a sessão da CLI é descartável.** O histórico completo fica no SQLite do app, então trocar de sessão não apaga nada para o usuário.
-- **Limite por agente**, em tokens absolutos: 120 mil por padrão, mínimo de 80 mil. Uma porcentagem não serve, porque a janela do Claude pode ser de 1 milhão, e um chat novo dele já começa com 41 a 62 mil.
+- **Limite automático**, sem campo na tela: 80% da janela que a CLI informa para o modelo, até o teto de 400 mil tokens. Os 20% deixam espaço para a nota antes de a CLI resumir o chat sozinha. O teto existe porque cada turno relê o chat inteiro, e a janela do Claude pode ser de 1 milhão.
 - **Quando troca:** depois de uma tarefa concluída, antes da próxima da fila, se o chat passou do limite. Nunca no meio de uma tarefa, então uma tarefa longa pode ultrapassá-lo.
 - **Como troca:** o agente escreve uma nota de passagem, sem poder pedir permissões; o app a salva como entrada `handoff` da conversa e esquece a sessão. O próximo turno abre uma nova com cargo + última nota. A nota acompanha o agente também na troca de CLI.
 - **Se a nota falhar,** o chat continua o mesmo e a troca é tentada de novo após a próxima tarefa concluída.
@@ -45,7 +45,8 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - O app sugere o nome de cada guaxinim, sem repetir no time; o usuário pode mudar.
 
 ### Onboarding
-- Com a sala vazia, um agente lê o projeto e propõe de 2 a 5 guaxinins. O usuário edita, remove e só então cria. O time entra inteiro ou não entra.
+- Na primeira abertura, o usuário cria o CEO, como um personagem: escolhe o nome e quem o executa. Só depois vem a primeira sala.
+- Com a sala só com o CEO, um agente lê o projeto e propõe de 2 a 5 guaxinins. O usuário edita, remove e só então cria. O time entra inteiro ou não entra.
 - O app manda a lista de arquivos junto do pedido e nega toda permissão durante a leitura.
 - A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Resposta inválida vira erro; nada é corrigido em silêncio.
 
@@ -57,8 +58,12 @@ Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um p
 - As salas dos outros projetos mostram onde ele está focado. Uma permissão pendente aparece em todas elas.
 - A verificar: se as CLIs aguentam uma permissão parada por muito tempo.
 
-### CEO (entrega 14, proposta)
-- O primeiro guaxinim é o CEO da empresa: não responde a ninguém e cuida de todos os projetos. Ele substitui a leitura que propõe um time inteiro (onboarding). O usuário escolhe CLI, modelo e esforço dele.
+### CEO
+- O primeiro guaxinim é o CEO da empresa, um só e fora dos times. Aparece em todas as salas e aceita tarefas em qualquer projeto, com conversa separada em cada um.
+- O cargo é sempre CEO e ele responde ao usuário. Quem não tem gestor no time responde a ele. Começa de terno; nome, roupa, instruções e quem o executa podem mudar no Perfil.
+
+### O que o CEO vai fazer (entrega 14, proposta)
+- Substitui a leitura que propõe um time inteiro (onboarding).
 - **Entender o projeto primeiro.** O CEO lê a pasta e o pedido e define tipo, escopo e tags (ex.: jogo, loja, API). O usuário vê essa leitura e pode corrigi-la. Cargos e jeito de trabalhar partem dela: um jogo não recebe um time de software empresarial.
 - **Contratar.** Pede pela ferramenta `request_hire` (time, cargo, instruções, CLI, modelo, esforço e motivo). Nada é criado antes de o usuário aprovar; ele pode editar o pedido ou recusar com um motivo.
 - **Criar times.** Pode propor mais de um, por produto ou por projeto, com a mesma aprovação.
@@ -73,6 +78,7 @@ Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um p
 - O login é o da própria CLI: o app abre o link, recebe o código e o repassa. As credenciais ficam só na CLI.
 
 ### Modelo e esforço
+- Um campo só, "Executado por": a CLI abre os modelos ao lado, e o modelo abre os esforços.
 - Cada guaxinim usa o padrão da CLI ou um modelo escolhido; só um modelo escolhido pode ter esforço. As listas vêm da CLI, uma vez por abertura do app, e cada modelo traz os próprios níveis.
 - A escolha é aplicada em todo turno, inclusive no da nota de passagem, e não troca o chat.
 - Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
@@ -107,7 +113,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A entrega 10 acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -155,14 +161,15 @@ agenthub/
 10. **Nova estrutura e temas.** Projetos, páginas, time, planos e painel no visual aprovado, claro e escuro.
 11. **Chat e leitor de Markdown.** Respostas formatadas, código colorido, ações agrupadas, leitor de arquivos `.md`.
 12. **Modelo e esforço por guaxinim.** Listas lidas da CLI; os níveis de esforço dependem do modelo escolhido.
-13. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
+13. **Criação do CEO.** Primeira tela como criação de personagem, seletor único de CLI, modelo e esforço, e limite de contexto automático.
 14. **CEO e foco.** Servidor MCP do app, leitura do projeto com tags, README, contratações e times com aprovação, e um projeto por vez para cada guaxinim.
-15. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
-16. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-17. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
-18. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim, e skills próprias do harness.
-19. **Pesquisador.** Pesquisa na internet com relatório e fontes.
-20. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+15. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
+16. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
+17. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+18. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
+19. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim, e skills próprias do harness.
+20. **Pesquisador.** Pesquisa na internet com relatório e fontes.
+21. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
