@@ -72,7 +72,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A entrega 7 acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A entrega 8 acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -104,10 +104,11 @@ agenthub/
 2. **Base do app.** 2a: domínio de projetos e agentes com testes, SQLite e casos de uso. 2b: Tauri + React-TS e telas de cadastro com cargo e gestor. As regras de `Task` entram na entrega 3, junto de quem as usa.
 3. **Executar tarefas.** Runtime ACP, fila por agente, conversa em streaming, permissões, cancelamento. *Já utilizável, sem a sala.*
 4. **Harness de contexto.** Medição por sessão, limite por agente, nota de passagem e troca de sessão.
-5. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
-6. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
-7. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-8. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+5. **Planos e login.** Limites de 5 horas e semanal de cada CLI, e login pelo app.
+6. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
+7. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
+8. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+9. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
@@ -121,7 +122,7 @@ sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential cur
 | `agy acp` não aceitar MCP injetado ou não pedir permissão (não verificado) | Testado na entrega 1, antes de construir em cima |
 | Login ou cobrança do Claude diferentes pelo adaptador (não verificado) | Conferido na entrega 1 |
 | Dois agentes editarem o mesmo arquivo | Aceito na v1; resolvido com worktree depois |
-| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 6; sala pequena e sprites pré-carregados |
+| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 7; sala pequena e sprites pré-carregados |
 | Delegação gastar muitos tokens | Limite de 2 níveis, uma tarefa por agente, cancelamento em cascata |
 
 ## Verificação
