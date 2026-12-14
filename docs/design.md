@@ -77,6 +77,15 @@ Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um p
 ### O que o CEO ainda vai fazer
 - **Escolher modelo e esforço** na proposta. Hoje ela traz só a CLI, porque listar os modelos do Claude leva cerca de 9 s; o usuário escolhe ao revisar.
 
+### Voz
+Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que cada recurso é usado, depois de o usuário aceitar e ver o tamanho. O download vai para um arquivo `.part` e só vale se o tamanho bater.
+
+- **Ditar.** O botão Ditar do chat grava pelo microfone da própria tela, a 16 kHz, até o usuário clicar em Parar. O Whisper (modelo `base`, 148 MB) transcreve e o texto entra na caixa, onde o cursor estava, para o usuário revisar antes de enviar. No Linux, o app liga o microfone do WebKit e libera só pedidos de áudio.
+- **Ouvir.** Cada resposta terminada tem um botão Ouvir. O app tira código e formatação do Markdown, e o Piper lê o texto (cerca de 0,4 s por frase). Uma resposta toca por vez.
+- **Uma voz por guaxinim.** O Piper tem quatro vozes em português, todas masculinas (Cadu, Faber, Jeff e Edresson, de 63 MB cada). Com variações de tom, viram oito vozes. Para mudar o tom sem mudar o ritmo, o Piper lê mais devagar e o app toca o áudio mais rápido, na mesma proporção. Sem escolha no Perfil, cada guaxinim recebe uma voz fixa, tirada do seu id.
+- O motor do Piper é a versão 2023.11.14-2, e as vozes ficam fixadas na versão v1.0.0, a última que ele lê. As vozes mais novas do repositório pedem o Piper novo.
+- A verificar: o som real no WSLg. Nos testes, o servidor de som do WSLg estava travado; o ditado foi testado com a fala do Piper no lugar do microfone, e a reprodução, pelo fim do áudio.
+
 ### README do projeto
 - A página Documentos abre o README. Sem README, oferece pedir ao CEO, que segue a skill `readme`. Gravar o arquivo pede permissão ao usuário, como qualquer edição.
 
@@ -121,7 +130,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents`, `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto e se ela pede um time novo), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto e se ela pede um time novo), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -172,7 +181,7 @@ agenthub/
 13. **Criação do CEO.** Primeira tela como criação de personagem, seletor único de CLI, modelo e esforço, e limite de contexto automático.
 14. **Ferramentas e skills do app.** Inclui, no chat, `/` para skills e `@` para arquivos. Servidor MCP próprio, onboarding pelo CEO com tipo, escopo e tags, contratações com aprovação, README pedido ao CEO e tela para editar todos os prompts.
 15. **Foco e mais times.** Um projeto por vez para cada guaxinim, com o status nas outras salas, e o CEO propondo um time próprio para um projeto.
-16. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
+16. **Voz.** Ditar mensagens (Whisper) e ouvir respostas (Piper), processado na máquina do usuário. Cada guaxinim tem sua voz.
 17. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
 18. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
 19. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
@@ -183,7 +192,7 @@ agenthub/
 
 Comando da entrega 1:
 ```bash
-sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev cmake
 ```
 
 ## Riscos
