@@ -5,14 +5,14 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, PlanLimitDto, ProjectDto,
-        ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto,
+        NewMemberInput, PlanLimitDto, ProjectDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
 };
 use crate::{
-    application::{self, ports::PlanAccounts, task_runner::TaskRunner},
+    application::{self, ports::PlanAccounts, task_runner::TaskRunner, team_scout::TeamScout},
     domain::{
         agent::AgentId,
         agent_name,
@@ -29,6 +29,7 @@ use crate::{
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
+pub type OfficeScout = TeamScout<AcpRuntime, CliPlans>;
 
 fn seat(project_id: Uuid, agent_id: Uuid) -> Seat {
     Seat {
@@ -118,7 +119,7 @@ pub fn create_agent(
         &**database,
         &**database,
         TeamId(team_id),
-        agent.try_into()?,
+        agent.profile.try_into()?,
         manager,
     )?;
     Ok(created.into())
@@ -134,10 +135,46 @@ pub fn update_agent(
     let updated = application::update_agent::update_agent(
         &**database,
         AgentId(agent_id),
-        agent.try_into()?,
+        agent.profile.try_into()?,
         manager,
     )?;
     Ok(updated.into())
+}
+
+#[tauri::command]
+pub async fn propose_team(
+    database: State<'_, Arc<SqliteDatabase>>,
+    scout: State<'_, OfficeScout>,
+    project_id: Uuid,
+    provider: ProviderDto,
+) -> Result<Vec<CandidateDto>, CommandError> {
+    let candidates = scout
+        .propose_team(&**database, ProjectId(project_id), provider.into())
+        .await?;
+    Ok(candidates.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn cancel_team_proposal(scout: State<'_, OfficeScout>, project_id: Uuid) {
+    scout.cancel(ProjectId(project_id));
+}
+
+#[tauri::command(async)]
+pub fn hire_team(
+    database: State<'_, Arc<SqliteDatabase>>,
+    team_id: Uuid,
+    members: Vec<NewMemberInput>,
+) -> Result<(), CommandError> {
+    let members = members
+        .into_iter()
+        .map(TryInto::try_into)
+        .collect::<Result<_, _>>()?;
+    Ok(application::hire_team::hire_team(
+        &**database,
+        &**database,
+        TeamId(team_id),
+        members,
+    )?)
 }
 
 #[tauri::command(async)]

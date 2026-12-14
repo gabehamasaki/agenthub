@@ -1,7 +1,10 @@
 pub mod change_team;
 pub mod create_agent;
 pub mod create_project;
+pub mod hire_team;
 pub mod ports;
+mod project_files;
 pub mod task_runner;
 pub mod team_choice;
+pub mod team_scout;
 pub mod update_agent;

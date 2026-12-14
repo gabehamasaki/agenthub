@@ -5,10 +5,10 @@ mod presentation;
 
 use std::sync::Arc;
 
-use application::task_runner::TaskRunner;
+use application::{task_runner::TaskRunner, team_scout::TeamScout};
 use infrastructure::{acp::AcpRuntime, plans::CliPlans, sqlite::SqliteDatabase};
 use presentation::{
-    commands::{self, OfficeRunner},
+    commands::{self, OfficeRunner, OfficeScout},
     events::TauriEvents,
 };
 use tauri::{AppHandle, Manager, RunEvent};
@@ -30,6 +30,7 @@ pub fn run() {
             app.manage(database);
             app.manage(Arc::new(runner));
             app.manage(CliPlans::default());
+            app.manage::<OfficeScout>(TeamScout::new(AcpRuntime::default(), CliPlans::default()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -41,6 +42,9 @@ pub fn run() {
             commands::list_agents,
             commands::create_agent,
             commands::update_agent,
+            commands::propose_team,
+            commands::cancel_team_proposal,
+            commands::hire_team,
             commands::list_tasks,
             commands::list_entries,
             commands::assign_task,
@@ -69,6 +73,7 @@ pub fn run() {
 async fn stop_agents_and_exit(app: AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
+    app.state::<OfficeScout>().shut_down().await;
     app.state::<CliPlans>().cancel_logins().await;
     app.exit(0);
 }

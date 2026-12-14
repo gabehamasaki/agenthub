@@ -11,8 +11,8 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{
-    AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission, PermissionKind,
-    PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
+    AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission, PermissionQuestion,
+    RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
 };
 use crate::domain::{
     agent::{Agent, Provider},
@@ -641,10 +641,6 @@ impl TurnObserver for HandoffListener {
     }
 
     async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
-        question
-            .options
-            .into_iter()
-            .find(|option| option.kind == PermissionKind::RejectOnce)
-            .map(|option| option.id)
+        question.reject_option()
     }
 }

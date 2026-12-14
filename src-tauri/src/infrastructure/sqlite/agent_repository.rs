@@ -1,4 +1,4 @@
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
@@ -10,33 +10,18 @@ use crate::domain::{
 
 impl AgentRepository for SqliteDatabase {
     fn save(&self, agent: &Agent) -> Result<(), RepositoryError> {
-        let profile = agent.profile();
-        self.connection().execute(
-            "INSERT INTO agents
-                 (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                  context_limit_tokens)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-             ON CONFLICT (id) DO UPDATE SET
-                 name = excluded.name,
-                 role_title = excluded.role_title,
-                 instructions = excluded.instructions,
-                 outfit = excluded.outfit,
-                 provider = excluded.provider,
-                 reports_to = excluded.reports_to,
-                 context_limit_tokens = excluded.context_limit_tokens",
-            params![
-                agent.id().0.to_string(),
-                agent.team_id().0.to_string(),
-                profile.name,
-                profile.role_title,
-                profile.instructions,
-                outfit_text(profile.outfit),
-                provider_text(profile.provider),
-                agent.reports_to().map(|id| id.0.to_string()),
-                profile.context_limit.tokens().cast_signed(),
-            ],
-        )?;
-        Ok(())
+        Ok(save_agent(&self.connection(), agent)?)
+    }
+
+    fn save_all(&self, agents: &[Agent]) -> Result<(), RepositoryError> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        // Someone may come before their manager in the list.
+        transaction.pragma_update(None, "defer_foreign_keys", true)?;
+        for agent in agents {
+            save_agent(&transaction, agent)?;
+        }
+        Ok(transaction.commit()?)
     }
 
     fn find(&self, id: AgentId) -> Result<Option<Agent>, RepositoryError> {
@@ -64,6 +49,36 @@ impl AgentRepository for SqliteDatabase {
             .collect::<Result<_, _>>()?;
         Ok(agents)
     }
+}
+
+fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
+    let profile = agent.profile();
+    connection.execute(
+        "INSERT INTO agents
+                 (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
+                  context_limit_tokens)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT (id) DO UPDATE SET
+                 name = excluded.name,
+                 role_title = excluded.role_title,
+                 instructions = excluded.instructions,
+                 outfit = excluded.outfit,
+                 provider = excluded.provider,
+                 reports_to = excluded.reports_to,
+                 context_limit_tokens = excluded.context_limit_tokens",
+        params![
+            agent.id().0.to_string(),
+            agent.team_id().0.to_string(),
+            profile.name,
+            profile.role_title,
+            profile.instructions,
+            outfit_text(profile.outfit),
+            provider_text(profile.provider),
+            agent.reports_to().map(|id| id.0.to_string()),
+            profile.context_limit.tokens().cast_signed(),
+        ],
+    )?;
+    Ok(())
 }
 
 fn read_agent(row: &Row) -> rusqlite::Result<Agent> {

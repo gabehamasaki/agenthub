@@ -26,6 +26,7 @@ pub struct ContextLimitTooLow;
 impl ContextLimit {
     /// New Claude chats were measured with up to 62 thousand tokens already in use.
     pub const MINIMUM: u64 = 80_000;
+    pub const DEFAULT: Self = Self(120_000);
 
     pub fn new(tokens: u64) -> Result<Self, ContextLimitTooLow> {
         if tokens < Self::MINIMUM {

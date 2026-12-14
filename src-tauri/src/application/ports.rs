@@ -76,6 +76,15 @@ pub struct PermissionQuestion {
     pub options: Vec<PermissionOption>,
 }
 
+impl PermissionQuestion {
+    pub fn reject_option(self) -> Option<String> {
+        self.options
+            .into_iter()
+            .find(|option| option.kind == PermissionKind::RejectOnce)
+            .map(|option| option.id)
+    }
+}
+
 pub trait TurnObserver: Send + Sync + 'static {
     fn on_update(&self, update: TurnUpdate);
     /// Resolves to the chosen option id, or `None` when the turn is cancelled.

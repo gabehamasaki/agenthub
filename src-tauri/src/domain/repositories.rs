@@ -31,6 +31,8 @@ pub trait TeamRepository {
 
 pub trait AgentRepository {
     fn save(&self, agent: &Agent) -> Result<(), RepositoryError>;
+    /// Saves every agent or none.
+    fn save_all(&self, agents: &[Agent]) -> Result<(), RepositoryError>;
     fn find(&self, id: AgentId) -> Result<Option<Agent>, RepositoryError>;
     /// Oldest first.
     fn list_by_team(&self, team_id: TeamId) -> Result<Vec<Agent>, RepositoryError>;

@@ -5,9 +5,11 @@ use crate::{
         change_team::ChangeTeamError,
         create_agent::CreateAgentError,
         create_project::CreateProjectError,
+        hire_team::HireTeamError,
         ports::{LoginError, RuntimeError},
         task_runner::TaskRunnerError,
         team_choice::TeamChoiceError,
+        team_scout::ProposeTeamError,
         update_agent::UpdateAgentError,
     },
     domain::{
@@ -146,5 +148,36 @@ impl From<LoginError> for CommandError {
             LoginError::Rejected => "loginRejected",
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<ProposeTeamError> for CommandError {
+    fn from(error: ProposeTeamError) -> Self {
+        let code = match error {
+            ProposeTeamError::ProjectNotFound => "projectNotFound",
+            ProposeTeamError::AlreadyScanning => "alreadyScanning",
+            ProposeTeamError::UnreadableDirectory(_) => "unreadableDirectory",
+            ProposeTeamError::Cancelled => "scanCancelled",
+            ProposeTeamError::LimitReached => "scanLimitReached",
+            ProposeTeamError::InvalidAnswer(_) => "invalidProposal",
+            ProposeTeamError::Runtime(error) => return error.into(),
+            ProposeTeamError::Repository(error) => return error.into(),
+        };
+        // The cause of a bad answer is not on screen, and it is the only clue to fix the prompt.
+        eprintln!("no team was proposed: {error}");
+        Self::new(code, &error)
+    }
+}
+
+impl From<HireTeamError> for CommandError {
+    fn from(error: HireTeamError) -> Self {
+        match error {
+            HireTeamError::Invalid(error) => error.into(),
+            HireTeamError::UnknownManager(_) | HireTeamError::RepeatedKey(_) => {
+                Self::new("invalidProposal", &error)
+            }
+            HireTeamError::TeamNotFound => Self::new("teamNotFound", &error),
+            HireTeamError::Repository(error) => error.into(),
+        }
     }
 }

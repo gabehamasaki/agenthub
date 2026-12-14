@@ -2,11 +2,15 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    application::ports::{
-        AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption, PlanLimit,
-        PlanWindow,
+    application::{
+        hire_team::NewMember,
+        ports::{
+            AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption,
+            PlanLimit, PlanWindow,
+        },
+        team_choice::TeamChoice,
+        team_scout::Candidate,
     },
-    application::team_choice::TeamChoice,
     domain::{
         agent::{Agent, AgentProfile, Outfit, Provider},
         chat::{ContextLimit, ContextLimitTooLow, ContextUsage},
@@ -79,11 +83,31 @@ pub enum OutfitDto {
     Designer,
 }
 
+impl From<Outfit> for OutfitDto {
+    fn from(outfit: Outfit) -> Self {
+        match outfit {
+            Outfit::Leader => Self::Leader,
+            Outfit::Dev => Self::Dev,
+            Outfit::Qa => Self::Qa,
+            Outfit::Designer => Self::Designer,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ProviderDto {
     Claude,
     Antigravity,
+}
+
+impl From<Provider> for ProviderDto {
+    fn from(provider: Provider) -> Self {
+        match provider {
+            Provider::Claude => Self::Claude,
+            Provider::Antigravity => Self::Antigravity,
+        }
+    }
 }
 
 impl From<ProviderDto> for Provider {
@@ -118,38 +142,94 @@ impl From<Agent> for AgentDto {
             name: profile.name,
             role_title: profile.role_title,
             instructions: profile.instructions,
-            outfit: match profile.outfit {
-                Outfit::Leader => OutfitDto::Leader,
-                Outfit::Dev => OutfitDto::Dev,
-                Outfit::Qa => OutfitDto::Qa,
-                Outfit::Designer => OutfitDto::Designer,
-            },
-            provider: match profile.provider {
-                Provider::Claude => ProviderDto::Claude,
-                Provider::Antigravity => ProviderDto::Antigravity,
-            },
+            outfit: profile.outfit.into(),
+            provider: profile.provider.into(),
             context_limit_tokens: profile.context_limit.tokens(),
             reports_to: agent.reports_to().map(|id| id.0),
         }
     }
 }
 
-#[derive(Deserialize)]
+/// Someone suggested for a team. `id` and `reports_to` are keys valid only within the suggestion.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AgentInput {
+pub struct CandidateDto {
+    id: String,
     name: String,
     role_title: String,
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
     context_limit_tokens: u64,
-    pub reports_to: Option<Uuid>,
+    reports_to: Option<String>,
+    reason: String,
 }
 
-impl TryFrom<AgentInput> for AgentProfile {
+impl From<Candidate> for CandidateDto {
+    fn from(candidate: Candidate) -> Self {
+        let NewMember {
+            key,
+            profile,
+            manager,
+        } = candidate.member;
+        Self {
+            id: key,
+            name: profile.name,
+            role_title: profile.role_title,
+            instructions: profile.instructions,
+            outfit: profile.outfit.into(),
+            provider: profile.provider.into(),
+            context_limit_tokens: profile.context_limit.tokens(),
+            reports_to: manager,
+            reason: candidate.reason,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewMemberInput {
+    id: String,
+    reports_to: Option<String>,
+    #[serde(flatten)]
+    profile: ProfileInput,
+}
+
+impl TryFrom<NewMemberInput> for NewMember {
     type Error = ContextLimitTooLow;
 
-    fn try_from(input: AgentInput) -> Result<Self, Self::Error> {
+    fn try_from(input: NewMemberInput) -> Result<Self, Self::Error> {
+        Ok(Self {
+            key: input.id,
+            profile: input.profile.try_into()?,
+            manager: input.reports_to,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentInput {
+    pub reports_to: Option<Uuid>,
+    #[serde(flatten)]
+    pub profile: ProfileInput,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileInput {
+    name: String,
+    role_title: String,
+    instructions: String,
+    outfit: OutfitDto,
+    provider: ProviderDto,
+    context_limit_tokens: u64,
+}
+
+impl TryFrom<ProfileInput> for AgentProfile {
+    type Error = ContextLimitTooLow;
+
+    fn try_from(input: ProfileInput) -> Result<Self, Self::Error> {
         Ok(Self {
             name: input.name,
             role_title: input.role_title,
