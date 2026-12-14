@@ -54,6 +54,11 @@ test("a path goes one tile at a time and avoids furniture and the seats of other
 test("whoever is free leaves the desk and never stands on furniture", () => {
   const visited = new Set<string>();
   const { plan } = run(5, 300, false, (actors) => {
+    const goals = actors.filter(({ path }) => path.length > 0).map(destinationOf);
+    for (const goal of goals) {
+      const near = goals.filter((other) => Math.hypot(other.x - goal.x, other.y - goal.y) < 2);
+      assert.equal(near.length, 1, "two of them going to the same spot");
+    }
     for (const { position, path } of actors) {
       if (path.length === 0) visited.add(`${position.x},${position.y}`);
     }

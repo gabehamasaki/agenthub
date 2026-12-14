@@ -94,7 +94,10 @@ agenthub/
 
 - **Centro:** a sala. **Direita:** conversa, tarefas e permissões do guaxinim selecionado. **Esquerda:** projetos e equipe. Textos em pt-BR.
 - **Comportamento:** ocioso passeia; trabalhando fica na mesa digitando; com permissão pendente mostra `!` e aceita clique; ao delegar, anda até o colega; visitante fica na entrada. O balão mostra a ação atual.
-- **CLI:** identificada pela cor da plaquinha de nome, desenhada no canvas. Assim não é preciso duplicar sprites.
+- **CLI:** identificada pela cor da plaquinha de nome. Assim não é preciso duplicar sprites.
+- **Sala:** uma mesa por guaxinim, e o tamanho acompanha o time. O canvas desenha só a arte; cada guaxinim tem por cima um botão HTML com plaquinha e balão, o que dá clique, teclado e texto nítido.
+- **Câmera:** quando a sala não cabe, ela rola até o guaxinim selecionado e o acompanha enquanto ele anda.
+- **Custo:** a sala é desenhada no máximo 12 vezes por segundo, e só quando algo muda. Com a opção de reduzir movimento do sistema, ninguém passeia nem se mexe.
 - **Sprites** (`@core/pixel`, tile 64×32, guaxinim ~48×64, arte original sem copiar Habbo):
   - Um guaxinim base com roupas: líder (terno), dev (moletom e fone), QA (jaleco e lupa), designer (boina) e visitante (mochila).
   - Duas direções (frente e costas, espelhadas para as outras duas); animações `idle`, `walk`, `work`.
@@ -135,7 +138,7 @@ sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential cur
 | `agy acp` não aceitar MCP injetado ou não pedir permissão (não verificado) | Testado na entrega 1, antes de construir em cima |
 | Login ou cobrança do Claude diferentes pelo adaptador (não verificado) | Conferido na entrega 1 |
 | Dois agentes editarem o mesmo arquivo | Aceito na v1; resolvido com worktree depois |
-| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 9; sala pequena e sprites pré-carregados |
+| Canvas lento no WebKitGTK/WSLg | Medido na entrega 9, sem placa de vídeo: 12% de um núcleo com 2 guaxinins, 34% com 5 e cerca de 50% com 12; perto de zero com o organograma aberto, após alguns segundos |
 | Delegação gastar muitos tokens | Limite de 2 níveis, uma tarefa por agente, cancelamento em cascata |
 
 ## Verificação

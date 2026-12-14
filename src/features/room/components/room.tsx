@@ -3,7 +3,7 @@ import { type Sprites, useSprites } from "../api/sprites";
 import type { RoomMember } from "../types/room-member";
 import { type Actor, destinationOf, seatActor, stepActor } from "../utils/actor";
 import { CHARACTER, drawBackground, drawScene, feetAt, getContext, poseCharacter, roomSize } from "../utils/draw-room";
-import { planRoom, type RoomPlan } from "../utils/room-plan";
+import { planRoom, type RoomPlan, type Tile } from "../utils/room-plan";
 
 interface RoomProps {
   members: RoomMember[];
@@ -39,21 +39,29 @@ function Office({ members, selectedId, onSelect, sprites }: RoomProps & { sprite
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const shownId = useRef<string | null>(null);
   const zoom = useZoom(viewport, size);
 
+  /** Whoever is selected is brought into view, and followed while walking. */
+  function follow(member: RoomMember, actor: Actor, feet: Tile) {
+    if (member.id !== selectedId || !viewport.current) return;
+    if (member.id === shownId.current && actor.motion !== "walk") return;
+    shownId.current = member.id;
+    const { clientWidth, clientHeight } = viewport.current;
+    const middle = feet.y - CHARACTER.height / 2;
+    viewport.current.scrollTo(feet.x * zoom - clientWidth / 2, middle * zoom - clientHeight / 2);
+  }
+
   useScene(canvas, sprites, plan, members, (actors) => {
+    if (!selectedId) shownId.current = null;
     actors.forEach((actor, index) => {
       const button = buttons.current.get(members[index].id);
       if (!button) return;
       const feet = feetAt(plan, actor.position);
+      follow(members[index], actor, feet);
       button.style.transform = `translate(${feet.x * zoom}px, ${feet.y * zoom}px) translate(-50%, -100%)`;
     });
   });
-
-  useEffect(() => {
-    if (!selectedId) return;
-    buttons.current.get(selectedId)?.scrollIntoView({ block: "center", inline: "center" });
-  }, [selectedId]);
 
   return (
     <div className="room" ref={viewport}>

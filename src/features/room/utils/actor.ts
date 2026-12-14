@@ -6,6 +6,8 @@ const HURRY_SPEED = 2.6;
 /** Seconds standing between two strolls. */
 const SHORTEST_PAUSE = 5;
 const LONGEST_PAUSE = 25;
+/** In tiles. Any closer, and one would stand in front of the other. */
+const PERSONAL_SPACE = 2;
 /** How much closer to the desk than the middle of the tile, so that the hands reach the laptop. */
 const DESK_REACH = 0.375;
 
@@ -72,7 +74,9 @@ export function stepActor(
 }
 
 function stroll(actor: Actor, { plan, taken, random }: Surroundings): Actor {
-  const options = freeTiles(plan).filter((tile) => !taken.some((other) => isSameTile(other, tile)));
+  const options = freeTiles(plan).filter(
+    (tile) => !taken.some((other) => Math.hypot(other.x - tile.x, other.y - tile.y) < PERSONAL_SPACE),
+  );
   const goal = options[Math.floor(random() * options.length)];
   const rested = { ...actor, motion: "idle" as const, pause: pauseLength(random) };
   if (!goal) return rested;
