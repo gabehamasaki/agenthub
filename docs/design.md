@@ -13,7 +13,7 @@ Hoje os agentes (Claude Code, Antigravity) rodam em terminais separados: não d�
 - Sessões do Claude abertas fora do app aparecem só para visualização.
 - Sprites feitos com o `noct-asset-forge`.
 
-**Fora da v1:** worktrees, OpenCode/Cursor/Gemini, orçamento em dólar, agendamentos, agentes contratando agentes, editor de sala, multiusuário, build para Windows (roda no WSL via WSLg).
+**Fora da v1:** worktrees, OpenCode/Cursor/Gemini, orçamento em dólar, agendamentos, agentes contratando agentes, editor de sala, multiusuário.
 
 ## Como funciona
 
@@ -188,7 +188,7 @@ agenthub/
 20. **Hub de skills e conectores.** O AgentHub vira o lugar único das skills: mostra também as que já existem no Claude Code e no Antigravity, deixa o usuário adicionar novas (de um arquivo, de uma pasta ou de um catálogo, como um marketplace) e escolher quais cada guaxinim usa. Todas aparecem no `/` do chat e chegam aos agentes pelo `use_skill`. O mesmo vale para os conectores (MCP) das duas CLIs.
 21. **Pesquisador.** Pesquisa na internet com relatório e fontes.
 22. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
-23. **Windows** (caminho a decidir). Hoje o app roda no WSL e aparece pelo WSLg. Opções: app nativo no Windows, com cada projeto rodando no Windows ou numa distro do WSL via `wsl.exe`; ou manter o app no WSL e permitir as CLIs do Windows. Requisito: sem demora perceptível.
+23. **Windows.** App nativo, com instalador NSIS (`-setup.exe`) feito no CI ao lado do `.deb`, e as CLIs instaladas no Windows. O `agenthub mcp` fala com o app por uma porta TCP local (127.0.0.1), protegida pelo passe de cada turno, no lugar do socket Unix. As CLIs são achadas no PATH com as extensões do `PATHEXT` (`claude-agent-acp.cmd`), e o Antigravity começa na pasta do projeto pelo `agenthub run-in`, que troca o `env -C`. O Piper usa o `.zip` do Windows, aberto pelo `tar` do sistema, e os programas abrem sem janela de console. A verificar: a interface no Windows, que o CI só compila, e projetos dentro de uma distro do WSL.
 
 Comando da entrega 1:
 ```bash

@@ -143,7 +143,11 @@ fn rejects_missing_and_repeated_directories() {
         Err(CreateProjectError::DirectoryInUse)
     ));
     assert!(matches!(
-        setup.create_project("Ghost", "/does/not/exist".into(), new_team("Fantasma")),
+        setup.create_project(
+            "Ghost",
+            setup.directory.path().join("ghost"),
+            new_team("Fantasma")
+        ),
         Err(CreateProjectError::DirectoryNotFound)
     ));
     // Refused projects must not leave their new teams behind.

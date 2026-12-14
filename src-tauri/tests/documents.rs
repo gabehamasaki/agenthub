@@ -1,4 +1,4 @@
-use std::{fs, os::unix::fs::symlink, path::Path};
+use std::{fs, path::Path};
 
 use agenthub_lib::{
     application::{
@@ -59,8 +59,12 @@ fn lists_and_reads_the_markdown_of_the_project() {
     ));
 }
 
+/// Windows needs special rights to create links.
+#[cfg(unix)]
 #[test]
 fn reads_nothing_else() {
+    use std::os::unix::fs::symlink;
+
     let setup = Setup::new();
     setup.write("secret.md", "secret");
     setup.write("shop/.env", "secret");

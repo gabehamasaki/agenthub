@@ -146,7 +146,8 @@ mod tests {
 
     #[test]
     fn trims_the_name() {
-        let project = create("  AgentHub ", "/work/agenthub").unwrap();
+        let path = std::env::temp_dir().join("agenthub");
+        let project = create("  AgentHub ", path.to_str().unwrap()).unwrap();
         assert_eq!(project.name(), "AgentHub");
     }
 

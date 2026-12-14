@@ -23,13 +23,10 @@ O plano completo, com as próximas entregas, está em [docs/design.md](docs/desi
 
 ## Instalar
 
-Baixe o `.deb` da [última versão](../../releases/latest) e instale:
+Baixe o instalador da [última versão](../../releases/latest):
 
-```bash
-sudo apt install ./AgentHub_*_amd64.deb
-```
-
-Por enquanto só há versão para Linux. No Windows, o app roda no WSL e aparece pelo WSLg.
+- **Linux**: o `.deb`, instalado com `sudo apt install ./AgentHub_*_amd64.deb`
+- **Windows**: o `AgentHub_*_x64-setup.exe`. Os agentes usam as CLIs instaladas no próprio Windows, não as do WSL.
 
 ## Agentes
 
@@ -58,4 +55,4 @@ Os dados ficam em `~/.local/share/dev.hamasaki.agenthub/agenthub.db`, e os model
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-O workflow [release](.github/workflows/release.yml) compila o app e cria a release como rascunho, com o `.deb` anexado. Revise e publique pelo GitHub. Se a tag não bater com a versão do app, o workflow para antes de compilar.
+O workflow [release](.github/workflows/release.yml) compila o app no Linux e no Windows e cria a release como rascunho, com o `.deb` e o `-setup.exe` anexados. Revise e publique pelo GitHub. Se a tag não bater com a versão do app, o workflow para antes de compilar. Para só compilar, sem release, rode o workflow pela aba Actions; os instaladores ficam nos artefatos da execução.

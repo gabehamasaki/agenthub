@@ -7,6 +7,8 @@ use std::{
 };
 
 use tokio::{io::AsyncWriteExt, process::Command};
+
+use super::process::windowless;
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
 use crate::{
@@ -43,6 +45,11 @@ impl VoicePart {
                 file: "ggml-base.bin",
                 bytes: 147_951_465,
             }],
+            VoicePart::Engine if cfg!(windows) => vec![Download {
+                url: "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip",
+                file: "piper.zip",
+                bytes: 22_477_236,
+            }],
             VoicePart::Engine => vec![Download {
                 url: "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz",
                 file: "piper.tar.gz",
@@ -70,6 +77,7 @@ impl VoicePart {
     fn marker(self) -> &'static str {
         match self {
             VoicePart::Dictation => "ggml-base.bin",
+            VoicePart::Engine if cfg!(windows) => "piper/piper.exe",
             VoicePart::Engine => "piper/piper",
             VoicePart::Speaker(speaker) => speaker_model(speaker).0.config_file,
         }
@@ -142,7 +150,7 @@ pub enum VoiceError {
     WrongSize(&'static str, u64, u64),
     #[error("the voice is not downloaded yet")]
     NotInstalled,
-    #[error("speech is only available on Linux for now")]
+    #[error("speech is only available on Linux and Windows for now")]
     Unsupported,
     #[error("nothing was heard")]
     NothingHeard,
@@ -190,7 +198,7 @@ impl VoiceKit {
     ) -> Result<(), VoiceError> {
         let _installing = self.installing.lock().await;
         let missing = self.missing(parts);
-        if missing.contains(&VoicePart::Engine) && !cfg!(target_os = "linux") {
+        if missing.contains(&VoicePart::Engine) && !cfg!(any(target_os = "linux", windows)) {
             return Err(VoiceError::Unsupported);
         }
         let total = missing
@@ -288,7 +296,7 @@ impl VoiceKit {
         let pitch = voice.pitch_percent();
         // A slower reading played faster sounds higher at the same pace, and the other way round.
         let length_scale = format!("{:.2}", f64::from(pitch) / 100.0);
-        let mut piper = Command::new(self.folder.join(VoicePart::Engine.marker()))
+        let mut piper = Command::from(windowless(self.folder.join(VoicePart::Engine.marker())))
             .arg("--model")
             .arg(self.folder.join(model.file))
             .args(["--length_scale", &length_scale, "--output_raw", "--quiet"])
@@ -366,10 +374,11 @@ fn fetch(download: &Download, folder: &Path, progress: impl Fn(u64)) -> Result<u
     Ok(received)
 }
 
+/// Windows 10 and later ship a `tar` that also opens zip files.
 fn unpack_engine(folder: &Path) -> Result<(), VoiceError> {
-    let archive = folder.join("piper.tar.gz");
-    let status = std::process::Command::new("tar")
-        .arg("-xzf")
+    let archive = folder.join(VoicePart::Engine.downloads()[0].file);
+    let status = windowless("tar")
+        .arg("-xf")
         .arg(&archive)
         .arg("-C")
         .arg(folder)

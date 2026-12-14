@@ -1,6 +1,9 @@
 //! Talks to a fake CLI (`tests/fixtures/fake-plan-cli.mjs`) over real pipes. Needs Node.
 
-use std::{fs, os::unix::fs::symlink, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use agenthub_lib::{
     application::ports::{LoginError, Model, PlanAccounts, PlanLimit, PlanWindow, RuntimeError},
@@ -13,11 +16,28 @@ fn setup(logged_out: bool) -> (TempDir, CliPlans) {
     let directory = tempfile::tempdir().unwrap();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-plan-cli.mjs");
     let program = directory.path().join("cli.mjs");
-    symlink(fixture, &program).unwrap();
+    // A link, since Linux may refuse to run a file that was just written.
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(fixture, program).unwrap();
+    #[cfg(windows)]
+    fs::copy(fixture, program).unwrap();
+    // Like the npm shims of the CLIs, found by the name without the extension.
+    // On Windows, `cargo test` may make PATH too long for `cmd` to find Node: run the test's
+    // executable directly.
+    let shim = "@node \"%~dp0cli.mjs\" %*\r\n";
+    fs::write(directory.path().join("cli.cmd"), shim).unwrap();
     if logged_out {
         fs::write(directory.path().join("logged-out"), "").unwrap();
     }
+    let program = cli(directory.path());
     (directory, CliPlans::new(program.clone(), program))
+}
+
+fn cli(directory: &Path) -> PathBuf {
+    match cfg!(windows) {
+        true => directory.join("cli"),
+        false => directory.join("cli.mjs"),
+    }
 }
 
 fn limit(group: Option<&str>, window: PlanWindow, used: f64, resets_at: Option<&str>) -> PlanLimit {
@@ -97,6 +117,7 @@ async fn reports_a_missing_cli() {
     ));
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn keeps_one_claude_open_and_replaces_it_when_it_dies() {
     let (directory, plans) = setup(false);
@@ -124,7 +145,7 @@ async fn keeps_one_claude_open_and_replaces_it_when_it_dies() {
 #[tokio::test]
 async fn lists_the_models_of_both_clis_with_their_efforts() {
     let (directory, _) = setup(false);
-    let program = directory.path().join("cli.mjs");
+    let program = cli(directory.path());
     let models = CliModels::new(program.clone(), program);
     let summary = async |provider| -> Vec<String> {
         let models = models.list(provider).await.unwrap();
@@ -144,6 +165,7 @@ async fn lists_the_models_of_both_clis_with_their_efforts() {
     );
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn an_unfinished_login_leaves_no_process_behind() {
     let (directory, plans) = setup(true);

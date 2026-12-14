@@ -2,6 +2,7 @@
 
 use std::{
     collections::HashMap,
+    io,
     path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
@@ -13,7 +14,6 @@ use agent_client_protocol::{
     schema::ProtocolVersion,
     v1::{ConnectionTo, schema as acp},
 };
-use rustix::process::{Pid, Signal, kill_process_group};
 use serde::Deserialize;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -23,7 +23,10 @@ use tokio::{
 };
 use tokio_util::task::AbortOnDropHandle;
 
-use super::acp::{is_installed, runtime_error};
+use super::{
+    acp::{find_program, runtime_error},
+    process::windowless,
+};
 use crate::{
     application::ports::{LoginError, PlanAccounts, PlanLimit, PlanWindow, RuntimeError},
     domain::agent::Provider,
@@ -98,14 +101,36 @@ struct LoginProcess(Child);
 impl Drop for LoginProcess {
     fn drop(&mut self) {
         // `id` is `None` once the process was waited for, so its number is never reused here.
-        let group = self.0.id().and_then(|id| Pid::from_raw(id.cast_signed()));
-        let Some(group) = group else {
+        let Some(id) = self.0.id() else {
             return;
         };
-        if let Err(error) = kill_process_group(group, Signal::KILL) {
+        if let Err(error) = end_process_tree(id) {
             eprintln!("could not end a login: {error}");
         }
     }
+}
+
+/// The login was started as the leader of its own process group.
+#[cfg(unix)]
+fn end_process_tree(id: u32) -> io::Result<()> {
+    use rustix::process::{Pid, Signal, kill_process_group};
+
+    let Some(group) = Pid::from_raw(id.cast_signed()) else {
+        return Ok(());
+    };
+    kill_process_group(group, Signal::KILL)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn end_process_tree(id: u32) -> io::Result<()> {
+    let status = windowless("taskkill")
+        .args(["/F", "/T", "/PID", &id.to_string()])
+        .status()?;
+    if !status.success() {
+        return Err(io::Error::other(format!("taskkill ended with {status}")));
+    }
+    Ok(())
 }
 
 impl Default for CliPlans {
@@ -148,15 +173,13 @@ impl CliPlans {
         Ok(quota.pools.into_iter().flat_map(claude_pool).collect())
     }
 
-    fn installed_program(&self, provider: Provider) -> Result<&PathBuf, RuntimeError> {
+    fn installed_program(&self, provider: Provider) -> Result<PathBuf, RuntimeError> {
         let program = match provider {
             Provider::Claude => &self.claude,
             Provider::Antigravity => &self.antigravity,
         };
-        if !is_installed(program) {
-            return Err(RuntimeError::ProgramNotFound(program.display().to_string()));
-        }
-        Ok(program)
+        find_program(program)
+            .ok_or_else(|| RuntimeError::ProgramNotFound(program.display().to_string()))
     }
 }
 
@@ -165,8 +188,8 @@ impl PlanAccounts for CliPlans {
         let program = self.installed_program(provider)?;
         let reading = async {
             match provider {
-                Provider::Claude => self.claude_limits(program).await,
-                Provider::Antigravity => antigravity_limits(program).await,
+                Provider::Claude => self.claude_limits(&program).await,
+                Provider::Antigravity => antigravity_limits(&program).await,
             }
         };
         timeout(READ_TIMEOUT, reading)
@@ -180,17 +203,17 @@ impl PlanAccounts for CliPlans {
             Provider::Claude => &["--cli", "auth", "login", "--claudeai"],
             Provider::Antigravity => &["acp", "--login"],
         };
-        let mut child = Command::new(program)
+        let mut command = Command::from(windowless(program));
+        command
             .args(arguments)
             // The app opens the link itself: the CLIs cannot find the browser on WSL.
             .env("BROWSER", "true")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0)
-            .spawn()
-            .map(LoginProcess)
-            .map_err(unexpected)?;
+            .stderr(Stdio::piped());
+        #[cfg(unix)]
+        command.process_group(0);
+        let mut child = command.spawn().map(LoginProcess).map_err(unexpected)?;
         let mut output = BufReader::new(child.0.stdout.take().expect("stdout is piped"));
         let link = timeout(LOGIN_LINK_TIMEOUT, read_link(&mut output))
             .await
@@ -339,7 +362,7 @@ struct AntigravityBucket {
 }
 
 async fn antigravity_limits(program: &PathBuf) -> Result<Vec<PlanLimit>, RuntimeError> {
-    let output = Command::new(program)
+    let output = Command::from(windowless(program))
         .args(["usage", "--json"])
         .stdin(Stdio::null())
         .kill_on_drop(true)

@@ -9,7 +9,10 @@ use agent_client_protocol::{
 };
 use tokio::{process::Command, time::timeout};
 
-use super::acp::{ConfigOptions, find_select, is_installed, runtime_error, set_option};
+use super::{
+    acp::{ConfigOptions, find_program, find_select, runtime_error, set_option},
+    process::windowless,
+};
 use crate::{
     application::ports::{Effort, Model, ModelCatalog, RuntimeError},
     domain::agent::Provider,
@@ -46,13 +49,13 @@ impl CliModels {
             Provider::Claude => &self.claude,
             Provider::Antigravity => &self.antigravity,
         };
-        if !is_installed(program) {
+        let Some(program) = find_program(program) else {
             return Err(RuntimeError::ProgramNotFound(program.display().to_string()));
-        }
+        };
         let listing = async {
             match provider {
-                Provider::Claude => claude_models(program).await,
-                Provider::Antigravity => antigravity_models(program).await,
+                Provider::Claude => claude_models(&program).await,
+                Provider::Antigravity => antigravity_models(&program).await,
             }
         };
         let models = timeout(TIMEOUT, listing)
@@ -135,7 +138,7 @@ fn choices(
 /// Opening a chat would leave an empty conversation in the user's history, so this reads the
 /// command made for people. It prints one line per model and level.
 async fn antigravity_models(program: &PathBuf) -> Result<Vec<Model>, RuntimeError> {
-    let output = Command::new(program)
+    let output = Command::from(windowless(program))
         .arg("models")
         .stdin(Stdio::null())
         .kill_on_drop(true)

@@ -84,7 +84,8 @@ impl Setup {
     ) -> (Result<TurnOutcome, RuntimeError>, Arc<Recorder>) {
         let recorder = Arc::new(recorder);
         let cancel = recorder.cancel_on_text.clone().unwrap_or_default();
-        let outcome = AcpRuntime::new(self.config.clone(), self.config.clone())
+        let launcher = env!("CARGO_BIN_EXE_agenthub").into();
+        let outcome = AcpRuntime::new(self.config.clone(), self.config.clone(), launcher)
             .run_turn(request, cancel, Arc::clone(&recorder))
             .await;
         (outcome, recorder)
@@ -164,7 +165,11 @@ async fn sends_the_role_in_the_format_of_each_cli() {
         ]
     );
     let directory = setup.directory.path().canonicalize().unwrap();
-    assert!(log.contains(&format!("started in {}", directory.display())));
+    let mut started_in = log
+        .lines()
+        .filter_map(|line| line.strip_prefix("started in "))
+        .map(|folder| Path::new(folder).canonicalize().unwrap());
+    assert!(started_in.any(|folder| folder == directory), "{log}");
 }
 
 #[tokio::test]

@@ -65,9 +65,8 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     let ceo = create_ceo(&*db, "Bento".into(), Provider::Claude, None).unwrap();
 
     let program = env!("CARGO_BIN_EXE_agenthub");
-    let door = HubDoor::new(directory.path().join("hub.sock"), program.into());
+    let (door, listener) = HubDoor::listen(program.into()).unwrap();
     let hub = Hub::new(db, CliPlans::default(), CliModels::default(), Silence);
-    let listener = door.listen().unwrap();
     tokio::spawn(hub_server::serve(listener, door.clone(), Arc::new(hub)));
 
     let log = directory.path().join("log");
@@ -75,7 +74,7 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     let fake = AcpAgentConfig::new("node")
         .arg(script.display().to_string())
         .env("FAKE_AGENT_LOG", log.display().to_string());
-    let runtime = AcpRuntime::new(fake.clone(), fake).with_hub(door);
+    let runtime = AcpRuntime::new(fake.clone(), fake, program.into()).with_hub(door);
     for session_id in [None, Some("old".to_owned())] {
         let request = TurnRequest {
             seat: Seat {
