@@ -44,6 +44,11 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - Só se troca o time de um projeto sem tarefas abertas nele. As conversas do time anterior ficam guardadas.
 - O app sugere o nome de cada guaxinim, sem repetir no time; o usuário pode mudar.
 
+### Onboarding
+- Com a sala vazia, um agente lê o projeto e propõe de 2 a 5 guaxinins. O usuário edita, remove e só então cria. O time entra inteiro ou não entra.
+- O app manda a lista de arquivos junto do pedido e nega toda permissão durante a leitura.
+- A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Resposta inválida vira erro; nada é corrigido em silêncio.
+
 ### Planos e login
 - O painel Planos mostra os limites de 5 horas e semanal de cada CLI. É lido ao abrir o app, ao fim de cada tarefa e por botão.
 - Cada CLI aparece como ela mesma conta: Claude em % usado, Antigravity em % disponível.
