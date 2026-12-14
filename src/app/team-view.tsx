@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAgents } from "../features/agents/api/agents";
+import { useContextUsage } from "../features/agents/api/context-usage";
 import { useLiveAgents } from "../features/agents/api/live-agents";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { OrgChart } from "../features/agents/components/org-chart";
@@ -12,9 +13,10 @@ export function TeamView({ projectId }: { projectId: string }) {
   useConversationEvents();
   const agents = useAgents(projectId);
   const liveAgents = useLiveAgents();
+  const contextUsage = useContextUsage();
   const [panel, setPanel] = useState<string | null>(null);
   const selected = agents.data?.find((agent) => agent.id === panel);
-  const error = agents.error ?? liveAgents.error;
+  const error = agents.error ?? liveAgents.error ?? contextUsage.error;
 
   return (
     <>
@@ -26,6 +28,7 @@ export function TeamView({ projectId }: { projectId: string }) {
         <OrgChart
           agents={agents.data ?? []}
           liveAgents={liveAgents.data ?? []}
+          contextUsage={contextUsage.data ?? []}
           selectedId={panel}
           onSelect={setPanel}
         />

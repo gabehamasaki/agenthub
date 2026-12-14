@@ -73,9 +73,16 @@ function EntryView({ entry, taskIsOpen }: { entry: Entry; taskIsOpen: boolean })
     case "chatLost":
       return (
         <p className="notice">
-          O chat anterior não pôde ser retomado. O guaxinim começou um novo e não lembra do que veio
-          antes.
+          O chat anterior não pôde ser retomado. O guaxinim começou um novo e só lembra da última nota
+          de passagem, se houver.
         </p>
+      );
+    case "handoff":
+      return (
+        <details className="notice">
+          <summary>Começou um chat novo. Ver a nota que ficou</summary>
+          <p className="answer">{entry.note}</p>
+        </details>
       );
   }
 }

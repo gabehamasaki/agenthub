@@ -168,6 +168,10 @@ textarea {
   font-weight: 600;
 }
 
+.form small {
+  font-weight: 400;
+}
+
 .form input,
 .form select,
 .form textarea {
@@ -293,6 +297,15 @@ textarea {
   background: var(--paper);
 }
 
+.notice summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.notice .answer {
+  margin-top: 8px;
+}
+
 .permission {
   display: flex;
   flex: none;
@@ -388,6 +401,8 @@ pre {
 .nameplate {
   --provider: var(--claude);
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
   min-width: 220px;
   max-width: 320px;
   padding: 8px 14px;
@@ -410,6 +425,29 @@ pre {
   font-size: 17px;
 }
 
+.nameplate > :not(.context-ring) {
+  grid-column: 1;
+}
+
+.context-ring {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 34px;
+}
+
+.context-ring circle {
+  fill: none;
+  stroke: var(--fur-shade);
+  stroke-width: 6;
+}
+
+.context-ring .used {
+  stroke: var(--ink);
+}
+
+.context-ring .over {
+  stroke: var(--danger);
+}
+
 .nameplate .activity {
   overflow: hidden;
   font-size: 13px;
@@ -418,7 +456,8 @@ pre {
 }
 
 .nameplate[data-activity="thinking"] .activity,
-.nameplate[data-activity="usingTool"] .activity {
+.nameplate[data-activity="usingTool"] .activity,
+.nameplate[data-activity="writingHandoff"] .activity {
   font-weight: 700;
 }
 

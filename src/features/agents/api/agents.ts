@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
 import type { Agent, AgentInput } from "../types/agent";
+import { contextUsageKey } from "./context-usage";
 
 const agentsKey = (projectId: string) => ["agents", projectId];
 
@@ -19,6 +20,11 @@ export function useSaveAgent(projectId: string, agentId?: string) {
       agentId
         ? callCommand<Agent>("update_agent", { agentId, agent })
         : callCommand<Agent>("create_agent", { projectId, agent }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
+        // Switching CLI leaves the current chat behind.
+        queryClient.invalidateQueries({ queryKey: contextUsageKey() }),
+      ]),
   });
 }

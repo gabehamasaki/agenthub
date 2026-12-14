@@ -1,9 +1,12 @@
 import { type Agent, PROVIDER_LABELS } from "../types/agent";
+import type { ContextUsage } from "../types/context-usage";
 import type { LiveAgent } from "../types/live-agent";
+import { ContextRing } from "./context-ring";
 
 interface OrgChartProps {
   agents: Agent[];
   liveAgents: LiveAgent[];
+  contextUsage: ContextUsage[];
   selectedId: string | null;
   onSelect: (agentId: string) => void;
   managerId?: string | null;
@@ -25,7 +28,7 @@ function describeActivity(live: LiveAgent | undefined): string {
 }
 
 export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
-  const { agents, liveAgents, selectedId, onSelect } = props;
+  const { agents, liveAgents, contextUsage, selectedId, onSelect } = props;
   const reports = agents.filter((agent) => agent.reportsTo === managerId);
   if (reports.length === 0) return null;
 
@@ -44,6 +47,10 @@ export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
               title={PROVIDER_LABELS[agent.provider]}
               onClick={() => onSelect(agent.id)}
             >
+              <ContextRing
+                usedTokens={contextUsage.find(({ id }) => id === agent.id)?.usedTokens ?? 0}
+                limitTokens={agent.contextLimitTokens}
+              />
               <strong>{agent.name}</strong>
               <span>{agent.roleTitle}</span>
               <span className="activity">{describeActivity(live)}</span>

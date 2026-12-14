@@ -15,4 +15,5 @@ export type Entry = { id: string; agentId: string; taskId: string } & (
   | { kind: "text"; text: string }
   | { kind: "tool"; title: string; status: "running" | "completed" | "failed" }
   | { kind: "chatLost" }
+  | { kind: "handoff"; note: string }
 );

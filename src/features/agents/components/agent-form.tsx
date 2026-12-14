@@ -106,6 +106,19 @@ export function AgentForm({ projectId, team, agent, onSaved }: AgentFormProps) {
           </select>
         </label>
         <label>
+          Limite de contexto, em mil tokens
+          <input
+            type="number"
+            step={10}
+            value={draft.contextLimitTokens / 1000 || ""}
+            onChange={(event) => {
+              const thousands = Math.max(0, Number(event.target.value));
+              change({ contextLimitTokens: Math.round(thousands * 1000) });
+            }}
+          />
+          <small>Ao passar do limite, o guaxinim anota o que importa e começa um chat novo.</small>
+        </label>
+        <label>
           Instruções
           <textarea
             rows={6}
