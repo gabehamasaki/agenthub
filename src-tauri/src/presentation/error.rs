@@ -2,15 +2,17 @@ use serde::Serialize;
 
 use crate::{
     application::{
+        change_team::ChangeTeamError,
         create_agent::CreateAgentError,
         create_project::CreateProjectError,
         ports::{LoginError, RuntimeError},
         task_runner::TaskRunnerError,
+        team_choice::TeamChoiceError,
         update_agent::UpdateAgentError,
     },
     domain::{
         agent::AgentError, chat::ContextLimitTooLow, project::ProjectError,
-        repositories::RepositoryError, task::TaskError,
+        repositories::RepositoryError, task::TaskError, team::TeamError,
     },
 };
 
@@ -41,7 +43,7 @@ impl From<AgentError> for CommandError {
         let code = match error {
             AgentError::BlankName => "blankAgentName",
             AgentError::BlankRoleTitle => "blankRoleTitle",
-            AgentError::ManagerOutsideProject => "managerOutsideProject",
+            AgentError::ManagerOutsideTeam => "managerOutsideTeam",
             AgentError::ReportingCycle => "reportingCycle",
         };
         Self::new(code, &error)
@@ -54,6 +56,28 @@ impl From<ContextLimitTooLow> for CommandError {
     }
 }
 
+impl From<TeamChoiceError> for CommandError {
+    fn from(error: TeamChoiceError) -> Self {
+        let code = match error {
+            TeamChoiceError::Invalid(TeamError::BlankName) => "blankTeamName",
+            TeamChoiceError::TeamNotFound => "teamNotFound",
+            TeamChoiceError::Repository(error) => return error.into(),
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<ChangeTeamError> for CommandError {
+    fn from(error: ChangeTeamError) -> Self {
+        match error {
+            ChangeTeamError::Team(error) => error.into(),
+            ChangeTeamError::ProjectNotFound => Self::new("projectNotFound", &error),
+            ChangeTeamError::TeamIsWorking => Self::new("teamIsWorking", &error),
+            ChangeTeamError::Repository(error) => error.into(),
+        }
+    }
+}
+
 impl From<CreateProjectError> for CommandError {
     fn from(error: CreateProjectError) -> Self {
         let code = match error {
@@ -61,6 +85,7 @@ impl From<CreateProjectError> for CommandError {
             CreateProjectError::Invalid(ProjectError::RelativePath) => "relativePath",
             CreateProjectError::DirectoryNotFound => "directoryNotFound",
             CreateProjectError::DirectoryInUse => "directoryInUse",
+            CreateProjectError::Team(error) => return error.into(),
             CreateProjectError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)
@@ -71,7 +96,7 @@ impl From<CreateAgentError> for CommandError {
     fn from(error: CreateAgentError) -> Self {
         match error {
             CreateAgentError::Invalid(error) => error.into(),
-            CreateAgentError::ProjectNotFound => Self::new("projectNotFound", &error),
+            CreateAgentError::TeamNotFound => Self::new("teamNotFound", &error),
             CreateAgentError::Repository(error) => error.into(),
         }
     }
@@ -93,6 +118,8 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::Invalid(TaskError::BlankDescription) => "blankDescription",
             TaskRunnerError::Invalid(TaskError::InvalidTransition) => "taskAlreadyFinished",
             TaskRunnerError::AgentNotFound => "agentNotFound",
+            TaskRunnerError::ProjectNotFound => "projectNotFound",
+            TaskRunnerError::AgentOutsideProject => "agentOutsideProject",
             TaskRunnerError::TaskNotFound => "taskNotFound",
             TaskRunnerError::PermissionNotFound => "permissionNotFound",
             TaskRunnerError::Repository(error) => return error.into(),

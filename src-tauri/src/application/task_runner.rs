@@ -15,7 +15,7 @@ use super::ports::{
     PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
 };
 use crate::domain::{
-    agent::{Agent, AgentId},
+    agent::{Agent, Provider},
     chat::Chat,
     conversation::{Entry, EntryContent, ToolStatus},
     project::Project,
@@ -23,6 +23,7 @@ use crate::domain::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
         RepositoryError, TaskRepository,
     },
+    seat::Seat,
     task::{Task, TaskError, TaskFailure, TaskId},
 };
 
@@ -66,6 +67,10 @@ pub enum TaskRunnerError {
     Invalid(#[from] TaskError),
     #[error("agent not found")]
     AgentNotFound,
+    #[error("project not found")]
+    ProjectNotFound,
+    #[error("agent does not belong to the project's team")]
+    AgentOutsideProject,
     #[error("task not found")]
     TaskNotFound,
     #[error("permission request was already answered or cancelled")]
@@ -74,13 +79,13 @@ pub enum TaskRunnerError {
     Repository(#[from] RepositoryError),
 }
 
-/// Gives each agent one task at a time, in the order they were assigned.
+/// Gives each agent one task at a time per project, in the order they were assigned.
 pub struct TaskRunner<S, R, E> {
     store: Arc<S>,
     runtime: R,
     events: E,
-    /// Agents that are working. An agent without a desk is idle.
-    desks: Mutex<HashMap<AgentId, Desk>>,
+    /// Seats where an agent is working. A seat without a desk is idle.
+    desks: Mutex<HashMap<Seat, Desk>>,
     next_permission_id: AtomicU64,
     closing: AtomicBool,
 }
@@ -102,9 +107,9 @@ impl Desk {
         }
     }
 
-    fn snapshot(&self, agent_id: AgentId) -> LiveAgent {
+    fn snapshot(&self, seat: Seat) -> LiveAgent {
         LiveAgent {
-            agent_id,
+            seat,
             activity: self.activity.clone(),
             permissions: self
                 .permissions
@@ -139,16 +144,20 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     /// Queues the task and wakes the agent up. Must be called inside a Tokio runtime.
     pub fn assign_task(
         self: &Arc<Self>,
-        agent_id: AgentId,
+        seat: Seat,
         description: &str,
     ) -> Result<Task, TaskRunnerError> {
-        if AgentRepository::find(&*self.store, agent_id)?.is_none() {
-            return Err(TaskRunnerError::AgentNotFound);
+        let agent = AgentRepository::find(&*self.store, seat.agent_id)?
+            .ok_or(TaskRunnerError::AgentNotFound)?;
+        let project = ProjectRepository::find(&*self.store, seat.project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        if agent.team_id() != project.team_id() {
+            return Err(TaskRunnerError::AgentOutsideProject);
         }
-        let task = Task::assign(agent_id, description)?;
+        let task = Task::assign(seat, description)?;
         self.save_task(&task)?;
-        if let Some(first) = self.take_next_task(agent_id, false)? {
-            tokio::spawn(Arc::clone(self).work_through_queue(agent_id, first));
+        if let Some(first) = self.take_next_task(seat, false)? {
+            tokio::spawn(Arc::clone(self).work_through_queue(seat, first));
         }
         Ok(task)
     }
@@ -171,13 +180,13 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
 
     pub fn answer_permission(
         &self,
-        agent_id: AgentId,
+        seat: Seat,
         permission_id: u64,
         option_id: String,
     ) -> Result<(), TaskRunnerError> {
         let mut desks = self.desks();
         let desk = desks
-            .get_mut(&agent_id)
+            .get_mut(&seat)
             .ok_or(TaskRunnerError::PermissionNotFound)?;
         let position = desk
             .permissions
@@ -189,7 +198,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             })
             .ok_or(TaskRunnerError::PermissionNotFound)?;
         let (_, reply) = desk.permissions.remove(position);
-        self.events.agent_changed(&desk.snapshot(agent_id));
+        self.events.agent_changed(&desk.snapshot(seat));
         reply
             .send(option_id)
             .map_err(|_| TaskRunnerError::PermissionNotFound)
@@ -198,7 +207,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     pub fn working_agents(&self) -> Vec<LiveAgent> {
         self.desks()
             .iter()
-            .map(|(agent_id, desk)| desk.snapshot(*agent_id))
+            .map(|(seat, desk)| desk.snapshot(*seat))
             .collect()
     }
 
@@ -214,15 +223,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         }
     }
 
-    async fn work_through_queue(self: Arc<Self>, agent_id: AgentId, first: Started) {
+    async fn work_through_queue(self: Arc<Self>, seat: Seat, first: Started) {
         let mut next = Some(first);
         while let Some(started) = next {
             let finished = self.work_on(started).await;
             next = finished
-                .and_then(|()| self.take_next_task(agent_id, true))
+                .and_then(|()| self.take_next_task(seat, true))
                 .unwrap_or_else(|error| {
-                    eprintln!("agent {} stopped working: {error}", agent_id.0);
-                    self.leave_desk(&mut self.desks(), agent_id);
+                    eprintln!("agent {} stopped working: {error}", seat.agent_id.0);
+                    self.leave_desk(&mut self.desks(), seat);
                     None
                 });
         }
@@ -232,44 +241,46 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     /// `at_desk` says whether the caller is the agent's own queue loop.
     fn take_next_task(
         &self,
-        agent_id: AgentId,
+        seat: Seat,
         at_desk: bool,
     ) -> Result<Option<Started>, TaskRunnerError> {
         let mut desks = self.desks();
-        if desks.contains_key(&agent_id) != at_desk {
+        if desks.contains_key(&seat) != at_desk {
             return Ok(None);
         }
         let next = match self.closing.load(Ordering::Relaxed) {
             true => None,
-            false => self.store.next_queued_task(agent_id)?,
+            false => self.store.next_queued_task(seat)?,
         };
         let Some(mut task) = next else {
-            self.leave_desk(&mut desks, agent_id);
+            self.leave_desk(&mut desks, seat);
             return Ok(None);
         };
         task.start()?;
         self.save_task(&task)?;
         let desk = Desk::new(task.id());
-        self.events.agent_changed(&desk.snapshot(agent_id));
+        self.events.agent_changed(&desk.snapshot(seat));
         let cancel = desk.cancel.clone();
-        desks.insert(agent_id, desk);
+        desks.insert(seat, desk);
         Ok(Some(Started { task, cancel }))
     }
 
     async fn work_on(self: &Arc<Self>, started: Started) -> Result<(), TaskRunnerError> {
         let Started { mut task, cancel } = started;
-        let agent = AgentRepository::find(&*self.store, task.assignee())?
+        let seat = task.seat();
+        let agent = AgentRepository::find(&*self.store, seat.agent_id)?
             .ok_or(TaskRunnerError::AgentNotFound)?;
-        let project = ProjectRepository::find(&*self.store, agent.project_id())?
-            .ok_or(TaskRunnerError::AgentNotFound)?;
+        let project = ProjectRepository::find(&*self.store, seat.project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
         let chat = self
             .store
-            .chat_of(agent.id())?
+            .chat_of(seat)?
             .filter(|chat| chat.provider == agent.profile().provider);
         let request = self.turn_request(&agent, &project, chat.as_ref(), task.description())?;
         let recorder = Arc::new(TurnRecorder {
             runner: Arc::clone(self),
-            agent: agent.clone(),
+            seat,
+            provider: agent.profile().provider,
             task_id: task.id(),
             cancel: cancel.clone(),
             notes: Mutex::new(Notes {
@@ -308,14 +319,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         task_id: TaskId,
         cancel: CancellationToken,
     ) -> Result<(), TaskRunnerError> {
+        let seat = Seat::of(agent, project);
         let full_chat = self
             .store
-            .chat_of(agent.id())?
+            .chat_of(seat)?
             .filter(|chat| chat.is_over(agent.profile().context_limit));
         let Some(chat) = full_chat else {
             return Ok(());
         };
-        self.show_activity(agent.id(), AgentActivity::WritingHandoff);
+        self.show_activity(seat, AgentActivity::WritingHandoff);
         let request = self.turn_request(agent, project, Some(&chat), HANDOFF_PROMPT)?;
         let listener = Arc::new(HandoffListener {
             session_id: chat.session_id,
@@ -337,9 +349,9 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
 
         let entry = Entry::new(task_id, EntryContent::Handoff(note));
         self.store.save_entry(&entry)?;
-        self.store.delete_chat(agent.id())?;
-        self.events.entry_changed(agent.id(), &entry);
-        self.events.context_changed(agent.id(), None);
+        self.store.delete_chat(seat)?;
+        self.events.entry_changed(seat, &entry);
+        self.events.context_changed(seat, None);
         Ok(())
     }
 
@@ -350,7 +362,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         chat: Option<&Chat>,
         prompt: &str,
     ) -> Result<TurnRequest, RepositoryError> {
-        let handoff = self.store.latest_handoff(agent.id())?;
+        let seat = Seat::of(agent, project);
+        let handoff = self.store.latest_handoff(seat)?;
         Ok(TurnRequest {
             provider: agent.profile().provider,
             directory: project.path().to_owned(),
@@ -366,28 +379,28 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(())
     }
 
-    fn leave_desk(&self, desks: &mut HashMap<AgentId, Desk>, agent_id: AgentId) {
-        desks.remove(&agent_id);
+    fn leave_desk(&self, desks: &mut HashMap<Seat, Desk>, seat: Seat) {
+        desks.remove(&seat);
         self.events.agent_changed(&LiveAgent {
-            agent_id,
+            seat,
             activity: AgentActivity::Idle,
             permissions: Vec::new(),
         });
     }
 
-    fn show_activity(&self, agent_id: AgentId, activity: AgentActivity) {
+    fn show_activity(&self, seat: Seat, activity: AgentActivity) {
         let mut desks = self.desks();
-        let Some(desk) = desks.get_mut(&agent_id) else {
+        let Some(desk) = desks.get_mut(&seat) else {
             return;
         };
         if desk.activity == activity {
             return;
         }
         desk.activity = activity;
-        self.events.agent_changed(&desk.snapshot(agent_id));
+        self.events.agent_changed(&desk.snapshot(seat));
     }
 
-    fn desks(&self) -> MutexGuard<'_, HashMap<AgentId, Desk>> {
+    fn desks(&self) -> MutexGuard<'_, HashMap<Seat, Desk>> {
         self.desks.lock().expect("a desk operation panicked")
     }
 }
@@ -429,7 +442,8 @@ impl From<RuntimeError> for TaskFailure {
 /// Saves what the agent says and does while a turn runs.
 struct TurnRecorder<S, R, E> {
     runner: Arc<TaskRunner<S, R, E>>,
-    agent: Agent,
+    seat: Seat,
+    provider: Provider,
     task_id: TaskId,
     cancel: CancellationToken,
     notes: Mutex<Notes>,
@@ -460,9 +474,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 };
                 chat.context = Some(usage);
                 self.runner.store.save_chat(chat)?;
-                self.runner
-                    .events
-                    .context_changed(self.agent.id(), chat.context);
+                self.runner.events.context_changed(self.seat, chat.context);
                 Ok(())
             }
         }
@@ -477,14 +489,14 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             return Ok(());
         }
         let chat = Chat {
-            agent_id: self.agent.id(),
-            provider: self.agent.profile().provider,
+            seat: self.seat,
+            provider: self.provider,
             session_id,
             context: None,
         };
         self.runner.store.save_chat(&chat)?;
         if notes.chat.replace(chat).is_some() {
-            self.runner.events.context_changed(self.agent.id(), None);
+            self.runner.events.context_changed(self.seat, None);
             self.save_entry(&Entry::new(self.task_id, EntryContent::ChatLost))?;
         }
         Ok(())
@@ -499,7 +511,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         }
         self.save_entry(entry)?;
         self.runner
-            .show_activity(self.agent.id(), AgentActivity::Thinking);
+            .show_activity(self.seat, AgentActivity::Thinking);
         Ok(())
     }
 
@@ -534,7 +546,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             ToolStatus::Completed | ToolStatus::Failed => AgentActivity::Thinking,
         };
         self.save_entry(entry)?;
-        self.runner.show_activity(self.agent.id(), activity);
+        self.runner.show_activity(self.seat, activity);
         Ok(())
     }
 
@@ -559,7 +571,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
 
     fn save_entry(&self, entry: &Entry) -> Result<(), RepositoryError> {
         self.runner.store.save_entry(entry)?;
-        self.runner.events.entry_changed(self.agent.id(), entry);
+        self.runner.events.entry_changed(self.seat, entry);
         Ok(())
     }
 
@@ -584,7 +596,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
         let (reply, answer) = oneshot::channel();
         {
             let mut desks = self.runner.desks();
-            let desk = desks.get_mut(&self.agent.id())?;
+            let desk = desks.get_mut(&self.seat)?;
             if desk.cancel.is_cancelled() {
                 return None;
             }
@@ -594,9 +606,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
                 .fetch_add(1, Ordering::Relaxed);
             desk.permissions
                 .push((PendingPermission { id, question }, reply));
-            self.runner
-                .events
-                .agent_changed(&desk.snapshot(self.agent.id()));
+            self.runner.events.agent_changed(&desk.snapshot(self.seat));
         }
         // Cancelling the task drops the sender.
         answer.await.ok()

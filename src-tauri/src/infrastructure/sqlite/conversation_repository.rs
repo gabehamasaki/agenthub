@@ -1,10 +1,10 @@
 use rusqlite::{OptionalExtension, Row, params};
 
-use super::{SqliteDatabase, invalid_column, parse_uuid};
+use super::{SqliteDatabase, invalid_column, parse_uuid, seat_params};
 use crate::domain::{
-    agent::AgentId,
     conversation::{Entry, EntryContent, EntryId, ToolStatus},
     repositories::{ConversationRepository, RepositoryError},
+    seat::Seat,
     task::TaskId,
 };
 
@@ -35,31 +35,31 @@ impl ConversationRepository for SqliteDatabase {
         Ok(())
     }
 
-    fn entries_of(&self, agent: AgentId) -> Result<Vec<Entry>, RepositoryError> {
+    fn entries_of(&self, seat: Seat) -> Result<Vec<Entry>, RepositoryError> {
         let connection = self.connection();
         let mut statement = connection.prepare(
             "SELECT entry.id, entry.task_id, entry.kind, entry.content, entry.tool_status
              FROM conversation_entries AS entry
              JOIN tasks AS task ON task.id = entry.task_id
-             WHERE task.assignee_id = ?1
+             WHERE task.project_id = ?1 AND task.assignee_id = ?2
              ORDER BY entry.rowid",
         )?;
         let entries = statement
-            .query_map([agent.0.to_string()], read_entry)?
+            .query_map(seat_params(seat), read_entry)?
             .collect::<Result<_, _>>()?;
         Ok(entries)
     }
 
-    fn latest_handoff(&self, agent: AgentId) -> Result<Option<String>, RepositoryError> {
+    fn latest_handoff(&self, seat: Seat) -> Result<Option<String>, RepositoryError> {
         Ok(self
             .connection()
             .query_row(
                 "SELECT entry.content
                  FROM conversation_entries AS entry
                  JOIN tasks AS task ON task.id = entry.task_id
-                 WHERE task.assignee_id = ?1 AND entry.kind = 'handoff'
+                 WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND entry.kind = 'handoff'
                  ORDER BY entry.rowid DESC LIMIT 1",
-                [agent.0.to_string()],
+                seat_params(seat),
                 |row| row.get(0),
             )
             .optional()?)

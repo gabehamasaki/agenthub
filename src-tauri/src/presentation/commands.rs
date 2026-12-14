@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::{
     dto::{
         AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, PlanLimitDto, ProjectDto,
-        ProviderDto, TaskDto,
+        ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
@@ -15,17 +15,27 @@ use crate::{
     application::{self, ports::PlanAccounts, task_runner::TaskRunner},
     domain::{
         agent::AgentId,
+        agent_name,
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            TaskRepository,
+            TaskRepository, TeamRepository,
         },
+        seat::Seat,
         task::TaskId,
+        team::TeamId,
     },
     infrastructure::{acp::AcpRuntime, plans::CliPlans, sqlite::SqliteDatabase},
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
+
+fn seat(project_id: Uuid, agent_id: Uuid) -> Seat {
+    Seat {
+        project_id: ProjectId(project_id),
+        agent_id: AgentId(agent_id),
+    }
+}
 
 #[tauri::command(async)]
 pub fn list_projects(
@@ -39,31 +49,75 @@ pub fn create_project(
     database: State<'_, Arc<SqliteDatabase>>,
     name: String,
     path: String,
+    team: TeamChoiceInput,
 ) -> Result<ProjectDto, CommandError> {
-    let project = application::create_project::create_project(&**database, &name, path.into())?;
+    let project = application::create_project::create_project(
+        &**database,
+        &**database,
+        &name,
+        path.into(),
+        team.into(),
+    )?;
     Ok(project.into())
+}
+
+#[tauri::command(async)]
+pub fn change_team(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    team: TeamChoiceInput,
+) -> Result<ProjectDto, CommandError> {
+    let project = application::change_team::change_team(
+        &**database,
+        &**database,
+        &**database,
+        ProjectId(project_id),
+        team.into(),
+    )?;
+    Ok(project.into())
+}
+
+#[tauri::command(async)]
+pub fn list_teams(database: State<'_, Arc<SqliteDatabase>>) -> Result<Vec<TeamDto>, CommandError> {
+    Ok(database.list_teams()?.into_iter().map(Into::into).collect())
+}
+
+/// `except` is the name on screen, so asking again always brings another one.
+#[tauri::command(async)]
+pub fn suggest_agent_name(
+    database: State<'_, Arc<SqliteDatabase>>,
+    team_id: Uuid,
+    except: String,
+) -> Result<String, CommandError> {
+    let team = database.list_by_team(TeamId(team_id))?;
+    let mut taken: Vec<&str> = team
+        .iter()
+        .map(|agent| agent.profile().name.as_str())
+        .collect();
+    taken.push(&except);
+    Ok(agent_name::suggest_name(&taken))
 }
 
 #[tauri::command(async)]
 pub fn list_agents(
     database: State<'_, Arc<SqliteDatabase>>,
-    project_id: Uuid,
+    team_id: Uuid,
 ) -> Result<Vec<AgentDto>, CommandError> {
-    let agents = database.list_by_project(ProjectId(project_id))?;
+    let agents = database.list_by_team(TeamId(team_id))?;
     Ok(agents.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]
 pub fn create_agent(
     database: State<'_, Arc<SqliteDatabase>>,
-    project_id: Uuid,
+    team_id: Uuid,
     agent: AgentInput,
 ) -> Result<AgentDto, CommandError> {
     let manager = agent.reports_to.map(AgentId);
     let created = application::create_agent::create_agent(
         &**database,
         &**database,
-        ProjectId(project_id),
+        TeamId(team_id),
         agent.try_into()?,
         manager,
     )?;
@@ -89,32 +143,35 @@ pub fn update_agent(
 #[tauri::command(async)]
 pub fn list_tasks(
     database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
     agent_id: Uuid,
 ) -> Result<Vec<TaskDto>, CommandError> {
-    let tasks = database.tasks_of(AgentId(agent_id))?;
+    let tasks = database.tasks_of(seat(project_id, agent_id))?;
     Ok(tasks.iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]
 pub fn list_entries(
     database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
     agent_id: Uuid,
 ) -> Result<Vec<EntryDto>, CommandError> {
-    let agent_id = AgentId(agent_id);
-    let entries = database.entries_of(agent_id)?;
+    let seat = seat(project_id, agent_id);
+    let entries = database.entries_of(seat)?;
     Ok(entries
         .iter()
-        .map(|entry| EntryDto::new(agent_id, entry))
+        .map(|entry| EntryDto::new(seat, entry))
         .collect())
 }
 
 #[tauri::command]
 pub async fn assign_task(
     runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
     agent_id: Uuid,
     description: String,
 ) -> Result<TaskDto, CommandError> {
-    let task = runner.assign_task(AgentId(agent_id), &description)?;
+    let task = runner.assign_task(seat(project_id, agent_id), &description)?;
     Ok((&task).into())
 }
 
@@ -138,18 +195,19 @@ pub fn list_context_usage(
     let chats = database.current_chats()?;
     Ok(chats
         .iter()
-        .map(|chat| ContextUsageDto::new(chat.agent_id, chat.context))
+        .map(|chat| ContextUsageDto::new(chat.seat, chat.context))
         .collect())
 }
 
 #[tauri::command(async)]
 pub fn answer_permission(
     runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
     agent_id: Uuid,
     permission_id: u64,
     option_id: String,
 ) -> Result<(), CommandError> {
-    Ok(runner.answer_permission(AgentId(agent_id), permission_id, option_id)?)
+    Ok(runner.answer_permission(seat(project_id, agent_id), permission_id, option_id)?)
 }
 
 #[tauri::command]

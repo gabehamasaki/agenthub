@@ -5,6 +5,7 @@ use std::{
 
 use agenthub_lib::{
     application::{
+        change_team::change_team,
         create_agent::create_agent,
         create_project::create_project,
         ports::{
@@ -12,13 +13,16 @@ use agenthub_lib::{
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
         },
         task_runner::{HANDOFF_PROMPT, TaskRunner, TaskRunnerError},
+        team_choice::TeamChoice,
         update_agent::update_agent,
     },
     domain::{
-        agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+        agent::{Agent, AgentProfile, Outfit, Provider},
         chat::{ContextLimit, ContextUsage},
         conversation::{Entry, EntryContent, ToolStatus},
+        project::Project,
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
+        seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
     },
     infrastructure::sqlite::SqliteDatabase,
@@ -183,8 +187,8 @@ struct RecordedEvents(
 
 impl OfficeEvents for RecordedEvents {
     fn task_changed(&self, _: &Task) {}
-    fn entry_changed(&self, _: AgentId, _: &Entry) {}
-    fn context_changed(&self, _: AgentId, context: Option<ContextUsage>) {
+    fn entry_changed(&self, _: Seat, _: &Entry) {}
+    fn context_changed(&self, _: Seat, context: Option<ContextUsage>) {
         self.1.lock().unwrap().push(context);
     }
     fn agent_changed(&self, agent: &LiveAgent) {
@@ -198,6 +202,8 @@ struct Office {
     runtime: ScriptedRuntime,
     events: RecordedEvents,
     runner: Arc<TaskRunner<SqliteDatabase, ScriptedRuntime, RecordedEvents>>,
+    project: Project,
+    other_project: Project,
     zeca: Agent,
     duda: Agent,
 }
@@ -217,8 +223,17 @@ impl Office {
     fn open() -> Self {
         let directory = tempfile::tempdir().unwrap();
         let db = Arc::new(SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap());
-        let project = create_project(&*db, "AgentHub", directory.path().into()).unwrap();
-        let hire = |name| create_agent(&*db, &*db, project.id(), profile(name), None).unwrap();
+        let open_project = |name: &str, team| {
+            let path = directory.path().join(name);
+            std::fs::create_dir(&path).unwrap();
+            create_project(&*db, &*db, name, path, team).unwrap()
+        };
+        let new_team = TeamChoice::New {
+            name: "Produto".into(),
+        };
+        let project = open_project("AgentHub", new_team);
+        let other_project = open_project("Shop", TeamChoice::Existing(project.team_id()));
+        let hire = |name| create_agent(&*db, &*db, project.team_id(), profile(name), None).unwrap();
         let (zeca, duda) = (hire("Zeca"), hire("Duda"));
         let runtime = ScriptedRuntime {
             requests: Arc::default(),
@@ -233,13 +248,22 @@ impl Office {
             runtime,
             events,
             runner: Arc::new(runner),
+            project,
+            other_project,
             zeca,
             duda,
         }
     }
 
+    fn seat(&self, agent: &Agent) -> Seat {
+        Seat::of(agent, &self.project)
+    }
+
     fn assign(&self, agent: &Agent, prompt: &str) -> TaskId {
-        self.runner.assign_task(agent.id(), prompt).unwrap().id()
+        self.runner
+            .assign_task(self.seat(agent), prompt)
+            .unwrap()
+            .id()
     }
 
     fn status(&self, id: TaskId) -> TaskStatus {
@@ -252,7 +276,7 @@ impl Office {
     }
 
     fn contents(&self, agent: &Agent) -> Vec<EntryContent> {
-        let entries = self.db.entries_of(agent.id()).unwrap();
+        let entries = self.db.entries_of(self.seat(agent)).unwrap();
         entries.into_iter().map(|entry| entry.content).collect()
     }
 
@@ -345,7 +369,11 @@ async fn continues_the_same_chat_with_the_role_of_the_agent() {
     assert_eq!(requests[1].1.as_deref(), Some("chat-1"));
     assert!(requests[0].2.contains("You are Zeca, Dev"));
     assert!(requests[0].2.contains("Escreva testes."));
-    let chat = office.db.chat_of(office.zeca.id()).unwrap().unwrap();
+    let chat = office
+        .db
+        .chat_of(office.seat(&office.zeca))
+        .unwrap()
+        .unwrap();
     assert_eq!(chat.context, Some(USAGE));
 }
 
@@ -359,7 +387,11 @@ async fn tells_the_user_when_the_previous_chat_is_lost() {
     let losses = office.contents(&office.zeca);
     let losses = losses.iter().filter(|c| **c == EntryContent::ChatLost);
     assert_eq!(losses.count(), 1);
-    let chat = office.db.chat_of(office.zeca.id()).unwrap().unwrap();
+    let chat = office
+        .db
+        .chat_of(office.seat(&office.zeca))
+        .unwrap()
+        .unwrap();
     assert_eq!(chat.session_id, "chat-2");
 }
 
@@ -397,7 +429,7 @@ async fn waits_for_the_answer_to_a_permission() {
     let answer = |option: &str| {
         office
             .runner
-            .answer_permission(office.zeca.id(), id, option.into())
+            .answer_permission(office.seat(&office.zeca), id, option.into())
     };
     assert!(matches!(
         answer("unknown"),
@@ -471,9 +503,9 @@ async fn a_crash_fails_the_task_and_the_queue_goes_on() {
 #[tokio::test]
 async fn tasks_left_by_a_previous_run_fail_as_interrupted() {
     let office = Office::open();
-    let mut running = Task::assign(office.zeca.id(), "running").unwrap();
+    let mut running = Task::assign(office.seat(&office.zeca), "running").unwrap();
     running.start().unwrap();
-    let queued = Task::assign(office.zeca.id(), "queued").unwrap();
+    let queued = Task::assign(office.seat(&office.zeca), "queued").unwrap();
     for task in [&running, &queued] {
         office.db.save_task(task).unwrap();
     }
@@ -566,14 +598,18 @@ async fn keeps_the_chat_when_the_note_fails_and_tries_again_later() {
 
         assert_eq!(office.status(task), TaskStatus::Done);
         assert_eq!(office.contents(&office.zeca), []);
-        let chat = office.db.chat_of(office.zeca.id()).unwrap().unwrap();
+        let chat = office
+            .db
+            .chat_of(office.seat(&office.zeca))
+            .unwrap()
+            .unwrap();
         assert_eq!(chat.session_id, "chat-1");
 
         *office.runtime.handoff.lock().unwrap() = Handoff::Write;
         office.assign(&office.zeca, "fill chat");
         office.until_idle().await;
         assert_eq!(office.contents(&office.zeca), [note()]);
-        assert_eq!(office.db.chat_of(office.zeca.id()).unwrap(), None);
+        assert_eq!(office.db.chat_of(office.seat(&office.zeca)).unwrap(), None);
     }
 }
 
@@ -617,5 +653,63 @@ async fn shutting_down_during_a_handoff_keeps_the_chat() {
     office.runner.shut_down().await;
 
     assert_eq!(office.status(task), TaskStatus::Done);
-    assert!(office.db.chat_of(office.zeca.id()).unwrap().is_some());
+    assert!(
+        office
+            .db
+            .chat_of(office.seat(&office.zeca))
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn one_agent_works_on_two_projects_at_once_without_mixing_them() {
+    let office = Office::open();
+    let here = office.seat(&office.zeca);
+    let there = Seat::of(&office.zeca, &office.other_project);
+    let waiting = office.assign(&office.zeca, "wait");
+    let assign_there = |prompt| office.runner.assign_task(there, prompt).unwrap().id();
+    let full = assign_there("fill chat");
+    let next = assign_there("next");
+    office
+        .until("the other project is done", || {
+            office.status(next) == TaskStatus::Done
+        })
+        .await;
+
+    assert_eq!(office.status(waiting), TaskStatus::Running);
+    assert_eq!(office.status(full), TaskStatus::Done);
+    let chat = office.db.chat_of(here).unwrap().unwrap();
+    assert_eq!((chat.seat, chat.context), (here, None));
+    assert_eq!(office.db.latest_handoff(here).unwrap(), None);
+    assert!(office.db.latest_handoff(there).unwrap().is_some());
+    assert_eq!(office.db.tasks_of(here).unwrap().len(), 1);
+
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+    office.assign(&office.zeca, "back here");
+    office.until_idle().await;
+    let requests = office.runtime.requests.lock().unwrap();
+    let role_for = |prompt: &str| &requests.iter().find(|turn| turn.0 == prompt).unwrap().2;
+    assert!(role_for("next").contains("project \"Shop\""));
+    assert!(role_for("next").ends_with("Falta o cupom."));
+    assert!(role_for("back here").contains("project \"AgentHub\""));
+    assert!(!role_for("back here").contains("Falta o cupom."));
+}
+
+#[tokio::test]
+async fn only_the_team_of_the_project_takes_its_tasks() {
+    let office = Office::open();
+    let db = &*office.db;
+    let design = TeamChoice::New {
+        name: "Design".into(),
+    };
+    change_team(db, db, db, office.project.id(), design).unwrap();
+
+    let seat = office.seat(&office.zeca);
+    assert!(matches!(
+        office.runner.assign_task(seat, "test it"),
+        Err(TaskRunnerError::AgentOutsideProject)
+    ));
+    assert_eq!(db.tasks_of(seat).unwrap(), []);
 }

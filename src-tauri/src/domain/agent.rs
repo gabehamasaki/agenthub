@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::{chat::ContextLimit, project::ProjectId};
+use super::{chat::ContextLimit, team::TeamId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgentId(pub Uuid);
@@ -33,7 +33,7 @@ pub struct AgentProfile {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
     id: AgentId,
-    project_id: ProjectId,
+    team_id: TeamId,
     profile: AgentProfile,
     reports_to: Option<AgentId>,
 }
@@ -44,8 +44,8 @@ pub enum AgentError {
     BlankName,
     #[error("agent role title cannot be blank")]
     BlankRoleTitle,
-    #[error("manager does not belong to the agent's project")]
-    ManagerOutsideProject,
+    #[error("manager does not belong to the agent's team")]
+    ManagerOutsideTeam,
     #[error("an agent cannot report to itself or to one of its reports")]
     ReportingCycle,
 }
@@ -66,10 +66,10 @@ impl AgentProfile {
 }
 
 impl Agent {
-    pub fn create(project_id: ProjectId, profile: AgentProfile) -> Result<Self, AgentError> {
+    pub fn create(team_id: TeamId, profile: AgentProfile) -> Result<Self, AgentError> {
         Ok(Self::restore(
             AgentId(Uuid::new_v4()),
-            project_id,
+            team_id,
             profile.validated()?,
             None,
         ))
@@ -78,13 +78,13 @@ impl Agent {
     /// Rebuilds an agent that was already validated when it was saved.
     pub fn restore(
         id: AgentId,
-        project_id: ProjectId,
+        team_id: TeamId,
         profile: AgentProfile,
         reports_to: Option<AgentId>,
     ) -> Self {
         Self {
             id,
-            project_id,
+            team_id,
             profile,
             reports_to,
         }
@@ -95,7 +95,7 @@ impl Agent {
         Ok(())
     }
 
-    /// `team` is every agent of the project; `None` puts the agent at the top of the org chart.
+    /// `team` is every agent of the team; `None` puts the agent at the top of the org chart.
     pub fn change_manager(
         &mut self,
         manager: Option<AgentId>,
@@ -108,8 +108,8 @@ impl Agent {
             }
             let superior = team
                 .iter()
-                .find(|agent| agent.id == id && agent.project_id == self.project_id)
-                .ok_or(AgentError::ManagerOutsideProject)?;
+                .find(|agent| agent.id == id && agent.team_id == self.team_id)
+                .ok_or(AgentError::ManagerOutsideTeam)?;
             next = superior.reports_to;
         }
         self.reports_to = manager;
@@ -120,8 +120,8 @@ impl Agent {
         self.id
     }
 
-    pub fn project_id(&self) -> ProjectId {
-        self.project_id
+    pub fn team_id(&self) -> TeamId {
+        self.team_id
     }
 
     pub fn profile(&self) -> &AgentProfile {
@@ -148,15 +148,15 @@ mod tests {
         }
     }
 
-    fn agent(project_id: ProjectId, name: &str) -> Agent {
-        Agent::create(project_id, profile(name)).unwrap()
+    fn agent(team_id: TeamId, name: &str) -> Agent {
+        Agent::create(team_id, profile(name)).unwrap()
     }
 
     #[test]
     fn rejects_blank_name_and_role() {
-        let project_id = ProjectId(Uuid::new_v4());
+        let team_id = TeamId(Uuid::new_v4());
         assert_eq!(
-            Agent::create(project_id, profile(" ")),
+            Agent::create(team_id, profile(" ")),
             Err(AgentError::BlankName)
         );
         let without_role = AgentProfile {
@@ -164,23 +164,23 @@ mod tests {
             ..profile("Zeca")
         };
         assert_eq!(
-            Agent::create(project_id, without_role),
+            Agent::create(team_id, without_role),
             Err(AgentError::BlankRoleTitle)
         );
     }
 
     #[test]
     fn invalid_profile_change_keeps_the_current_profile() {
-        let mut zeca = agent(ProjectId(Uuid::new_v4()), "Zeca");
+        let mut zeca = agent(TeamId(Uuid::new_v4()), "Zeca");
         assert!(zeca.change_profile(profile("")).is_err());
         assert_eq!(zeca.profile().name, "Zeca");
     }
 
     #[test]
     fn sets_and_clears_the_manager() {
-        let project_id = ProjectId(Uuid::new_v4());
-        let lead = agent(project_id, "Lead");
-        let mut dev = agent(project_id, "Dev");
+        let team_id = TeamId(Uuid::new_v4());
+        let lead = agent(team_id, "Lead");
+        let mut dev = agent(team_id, "Dev");
         let team = [lead.clone(), dev.clone()];
 
         dev.change_manager(Some(lead.id()), &team).unwrap();
@@ -192,10 +192,10 @@ mod tests {
 
     #[test]
     fn rejects_direct_and_indirect_cycles() {
-        let project_id = ProjectId(Uuid::new_v4());
-        let mut lead = agent(project_id, "Lead");
-        let mut dev = agent(project_id, "Dev");
-        let mut qa = agent(project_id, "QA");
+        let team_id = TeamId(Uuid::new_v4());
+        let mut lead = agent(team_id, "Lead");
+        let mut dev = agent(team_id, "Dev");
+        let mut qa = agent(team_id, "QA");
         dev.change_manager(Some(lead.id()), std::slice::from_ref(&lead))
             .unwrap();
         qa.change_manager(Some(dev.id()), &[lead.clone(), dev.clone()])
@@ -214,12 +214,12 @@ mod tests {
     }
 
     #[test]
-    fn rejects_manager_from_another_project() {
-        let outsider = agent(ProjectId(Uuid::new_v4()), "Outsider");
-        let mut dev = agent(ProjectId(Uuid::new_v4()), "Dev");
+    fn rejects_manager_from_another_team() {
+        let outsider = agent(TeamId(Uuid::new_v4()), "Outsider");
+        let mut dev = agent(TeamId(Uuid::new_v4()), "Dev");
         assert_eq!(
             dev.change_manager(Some(outsider.id()), &[outsider]),
-            Err(AgentError::ManagerOutsideProject)
+            Err(AgentError::ManagerOutsideTeam)
         );
     }
 }

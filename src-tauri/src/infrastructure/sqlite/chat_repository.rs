@@ -3,26 +3,30 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::{
     SqliteDatabase,
     agent_repository::{parse_provider, provider_text},
-    invalid_column, parse_uuid,
+    invalid_column, parse_uuid, seat_params,
 };
 use crate::domain::{
     agent::AgentId,
     chat::{Chat, ContextUsage},
+    project::ProjectId,
     repositories::{ChatRepository, RepositoryError},
+    seat::Seat,
 };
 
 impl ChatRepository for SqliteDatabase {
     fn save_chat(&self, chat: &Chat) -> Result<(), RepositoryError> {
         self.connection().execute(
-            "INSERT INTO agent_chats (agent_id, provider, session_id, used_tokens, window_tokens)
-             VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (agent_id) DO UPDATE SET
+            "INSERT INTO agent_chats 
+                 (project_id, agent_id, provider, session_id, used_tokens, window_tokens)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (project_id, agent_id) DO UPDATE SET
                  provider = excluded.provider,
                  session_id = excluded.session_id,
                  used_tokens = excluded.used_tokens,
                  window_tokens = excluded.window_tokens",
             params![
-                chat.agent_id.0.to_string(),
+                chat.seat.project_id.0.to_string(),
+                chat.seat.agent_id.0.to_string(),
                 provider_text(chat.provider),
                 chat.session_id,
                 chat.context
@@ -34,13 +38,13 @@ impl ChatRepository for SqliteDatabase {
         Ok(())
     }
 
-    fn chat_of(&self, agent: AgentId) -> Result<Option<Chat>, RepositoryError> {
+    fn chat_of(&self, seat: Seat) -> Result<Option<Chat>, RepositoryError> {
         Ok(self
             .connection()
             .query_row(
-                "SELECT agent_id, provider, session_id, used_tokens, window_tokens
-                 FROM agent_chats WHERE agent_id = ?1",
-                [agent.0.to_string()],
+                "SELECT project_id, agent_id, provider, session_id, used_tokens, window_tokens
+                 FROM agent_chats WHERE project_id = ?1 AND agent_id = ?2",
+                seat_params(seat),
                 read_chat,
             )
             .optional()?)
@@ -49,7 +53,7 @@ impl ChatRepository for SqliteDatabase {
     fn current_chats(&self) -> Result<Vec<Chat>, RepositoryError> {
         let connection = self.connection();
         let mut statement = connection.prepare(
-            "SELECT chat.agent_id, chat.provider, chat.session_id, chat.used_tokens,
+            "SELECT chat.project_id, chat.agent_id, chat.provider, chat.session_id, chat.used_tokens,
                     chat.window_tokens
              FROM agent_chats AS chat
              JOIN agents AS agent ON agent.id = chat.agent_id AND agent.provider = chat.provider",
@@ -60,25 +64,29 @@ impl ChatRepository for SqliteDatabase {
         Ok(chats)
     }
 
-    fn delete_chat(&self, agent: AgentId) -> Result<(), RepositoryError> {
+    fn delete_chat(&self, seat: Seat) -> Result<(), RepositoryError> {
         self.connection().execute(
-            "DELETE FROM agent_chats WHERE agent_id = ?1",
-            [agent.0.to_string()],
+            "DELETE FROM agent_chats WHERE project_id = ?1 AND agent_id = ?2",
+            seat_params(seat),
         )?;
         Ok(())
     }
 }
 
 fn read_chat(row: &Row) -> rusqlite::Result<Chat> {
-    let agent_id: String = row.get(0)?;
-    let provider: String = row.get(1)?;
-    let used: Option<i64> = row.get(3)?;
-    let window: Option<i64> = row.get(4)?;
+    let project_id: String = row.get(0)?;
+    let agent_id: String = row.get(1)?;
+    let provider: String = row.get(2)?;
+    let used: Option<i64> = row.get(4)?;
+    let window: Option<i64> = row.get(5)?;
     Ok(Chat {
-        agent_id: AgentId(parse_uuid(0, &agent_id)?),
+        seat: Seat {
+            project_id: ProjectId(parse_uuid(0, &project_id)?),
+            agent_id: AgentId(parse_uuid(1, &agent_id)?),
+        },
         provider: parse_provider(&provider)
-            .ok_or_else(|| invalid_column(1, format!("unknown provider: {provider}")))?,
-        session_id: row.get(2)?,
+            .ok_or_else(|| invalid_column(2, format!("unknown provider: {provider}")))?,
+        session_id: row.get(3)?,
         context: used.zip(window).map(|(used, window)| ContextUsage {
             used_tokens: used.cast_unsigned(),
             window_tokens: window.cast_unsigned(),

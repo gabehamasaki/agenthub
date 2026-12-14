@@ -3,9 +3,10 @@ use std::{future::Future, path::PathBuf, sync::Arc};
 use tokio_util::sync::CancellationToken;
 
 use crate::domain::{
-    agent::{AgentId, Provider},
+    agent::Provider,
     chat::ContextUsage,
     conversation::{Entry, ToolStatus},
+    seat::Seat,
     task::Task,
 };
 
@@ -111,20 +112,20 @@ pub struct PendingPermission {
     pub question: PermissionQuestion,
 }
 
-/// What an agent is doing right now.
+/// What an agent is doing right now in a project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveAgent {
-    pub agent_id: AgentId,
+    pub seat: Seat,
     pub activity: AgentActivity,
     pub permissions: Vec<PendingPermission>,
 }
 
 pub trait OfficeEvents: Send + Sync + 'static {
     fn task_changed(&self, task: &Task);
-    fn entry_changed(&self, agent_id: AgentId, entry: &Entry);
+    fn entry_changed(&self, seat: Seat, entry: &Entry);
     fn agent_changed(&self, agent: &LiveAgent);
-    /// `None` when the agent has no chat or the new one was not measured yet.
-    fn context_changed(&self, agent_id: AgentId, context: Option<ContextUsage>);
+    /// `None` when the seat has no chat or the new one was not measured yet.
+    fn context_changed(&self, seat: Seat, context: Option<ContextUsage>);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

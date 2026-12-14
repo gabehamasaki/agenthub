@@ -1,31 +1,31 @@
 use crate::domain::{
     agent::{Agent, AgentError, AgentId, AgentProfile},
-    project::ProjectId,
-    repositories::{AgentRepository, ProjectRepository, RepositoryError},
+    repositories::{AgentRepository, RepositoryError, TeamRepository},
+    team::TeamId,
 };
 
 #[derive(Debug, thiserror::Error)]
 pub enum CreateAgentError {
     #[error(transparent)]
     Invalid(#[from] AgentError),
-    #[error("project not found")]
-    ProjectNotFound,
+    #[error("team not found")]
+    TeamNotFound,
     #[error(transparent)]
     Repository(#[from] RepositoryError),
 }
 
 pub fn create_agent(
-    projects: &impl ProjectRepository,
+    teams: &impl TeamRepository,
     agents: &impl AgentRepository,
-    project_id: ProjectId,
+    team_id: TeamId,
     profile: AgentProfile,
     manager: Option<AgentId>,
 ) -> Result<Agent, CreateAgentError> {
-    if projects.find(project_id)?.is_none() {
-        return Err(CreateAgentError::ProjectNotFound);
+    if teams.find_team(team_id)?.is_none() {
+        return Err(CreateAgentError::TeamNotFound);
     }
-    let mut agent = Agent::create(project_id, profile)?;
-    agent.change_manager(manager, &agents.list_by_project(project_id)?)?;
+    let mut agent = Agent::create(team_id, profile)?;
+    agent.change_manager(manager, &agents.list_by_team(team_id)?)?;
     agents.save(&agent)?;
     Ok(agent)
 }

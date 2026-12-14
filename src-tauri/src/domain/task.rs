@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::agent::AgentId;
+use super::seat::Seat;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TaskId(pub Uuid);
@@ -30,7 +30,7 @@ pub enum TaskFailure {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     id: TaskId,
-    assignee: AgentId,
+    seat: Seat,
     description: String,
     status: TaskStatus,
 }
@@ -44,24 +44,24 @@ pub enum TaskError {
 }
 
 impl Task {
-    pub fn assign(assignee: AgentId, description: &str) -> Result<Self, TaskError> {
+    pub fn assign(seat: Seat, description: &str) -> Result<Self, TaskError> {
         let description = description.trim();
         if description.is_empty() {
             return Err(TaskError::BlankDescription);
         }
         Ok(Self::restore(
             TaskId(Uuid::new_v4()),
-            assignee,
+            seat,
             description.to_owned(),
             TaskStatus::Queued,
         ))
     }
 
     /// Rebuilds a task that was already validated when it was assigned.
-    pub fn restore(id: TaskId, assignee: AgentId, description: String, status: TaskStatus) -> Self {
+    pub fn restore(id: TaskId, seat: Seat, description: String, status: TaskStatus) -> Self {
         Self {
             id,
-            assignee,
+            seat,
             description,
             status,
         }
@@ -103,8 +103,8 @@ impl Task {
         self.id
     }
 
-    pub fn assignee(&self) -> AgentId {
-        self.assignee
+    pub fn seat(&self) -> Seat {
+        self.seat
     }
 
     pub fn description(&self) -> &str {
@@ -119,9 +119,17 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{agent::AgentId, project::ProjectId};
+
+    fn seat() -> Seat {
+        Seat {
+            project_id: ProjectId(Uuid::new_v4()),
+            agent_id: AgentId(Uuid::new_v4()),
+        }
+    }
 
     fn task() -> Task {
-        Task::assign(AgentId(Uuid::new_v4()), " Fix the build ").unwrap()
+        Task::assign(seat(), " Fix the build ").unwrap()
     }
 
     #[test]
@@ -130,7 +138,7 @@ mod tests {
         assert_eq!(task.description(), "Fix the build");
         assert_eq!(task.status(), &TaskStatus::Queued);
         assert_eq!(
-            Task::assign(AgentId(Uuid::new_v4()), " \n"),
+            Task::assign(seat(), " \n"),
             Err(TaskError::BlankDescription)
         );
     }

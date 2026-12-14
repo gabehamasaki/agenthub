@@ -6,12 +6,15 @@ use crate::{
         AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption, PlanLimit,
         PlanWindow,
     },
+    application::team_choice::TeamChoice,
     domain::{
-        agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+        agent::{Agent, AgentProfile, Outfit, Provider},
         chat::{ContextLimit, ContextLimitTooLow, ContextUsage},
         conversation::{Entry, EntryContent, ToolStatus},
         project::Project,
+        seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
+        team::{Team, TeamId},
     },
 };
 
@@ -19,6 +22,7 @@ use crate::{
 #[serde(rename_all = "camelCase")]
 pub struct ProjectDto {
     id: Uuid,
+    team_id: Uuid,
     name: String,
     path: String,
 }
@@ -27,8 +31,41 @@ impl From<Project> for ProjectDto {
     fn from(project: Project) -> Self {
         Self {
             id: project.id().0,
+            team_id: project.team_id().0,
             name: project.name().to_owned(),
             path: project.path().display().to_string(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamDto {
+    id: Uuid,
+    name: String,
+}
+
+impl From<Team> for TeamDto {
+    fn from(team: Team) -> Self {
+        Self {
+            id: team.id().0,
+            name: team.name().to_owned(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TeamChoiceInput {
+    Existing { id: Uuid },
+    New { name: String },
+}
+
+impl From<TeamChoiceInput> for TeamChoice {
+    fn from(choice: TeamChoiceInput) -> Self {
+        match choice {
+            TeamChoiceInput::Existing { id } => Self::Existing(TeamId(id)),
+            TeamChoiceInput::New { name } => Self::New { name },
         }
     }
 }
@@ -62,7 +99,7 @@ impl From<ProviderDto> for Provider {
 #[serde(rename_all = "camelCase")]
 pub struct AgentDto {
     id: Uuid,
-    project_id: Uuid,
+    team_id: Uuid,
     name: String,
     role_title: String,
     instructions: String,
@@ -77,7 +114,7 @@ impl From<Agent> for AgentDto {
         let profile = agent.profile().clone();
         Self {
             id: agent.id().0,
-            project_id: agent.project_id().0,
+            team_id: agent.team_id().0,
             name: profile.name,
             role_title: profile.role_title,
             instructions: profile.instructions,
@@ -133,6 +170,7 @@ impl TryFrom<AgentInput> for AgentProfile {
 #[serde(rename_all = "camelCase")]
 pub struct TaskDto {
     id: Uuid,
+    project_id: Uuid,
     assignee_id: Uuid,
     description: String,
     #[serde(flatten)]
@@ -164,7 +202,8 @@ impl From<&Task> for TaskDto {
     fn from(task: &Task) -> Self {
         Self {
             id: task.id().0,
-            assignee_id: task.assignee().0,
+            project_id: task.seat().project_id.0,
+            assignee_id: task.seat().agent_id.0,
             description: task.description().to_owned(),
             status: match task.status() {
                 TaskStatus::Queued => TaskStatusDto::Queued,
@@ -196,6 +235,7 @@ impl From<&TaskFailure> for TaskFailureDto {
 #[serde(rename_all = "camelCase")]
 pub struct EntryDto {
     id: Uuid,
+    project_id: Uuid,
     agent_id: Uuid,
     task_id: Uuid,
     #[serde(flatten)]
@@ -227,10 +267,11 @@ enum ToolStatusDto {
 }
 
 impl EntryDto {
-    pub fn new(agent_id: AgentId, entry: &Entry) -> Self {
+    pub fn new(seat: Seat, entry: &Entry) -> Self {
         Self {
             id: entry.id.0,
-            agent_id: agent_id.0,
+            project_id: seat.project_id.0,
+            agent_id: seat.agent_id.0,
             task_id: entry.task_id.0,
             content: match &entry.content {
                 EntryContent::Text(text) => EntryContentDto::Text { text: text.clone() },
@@ -252,7 +293,9 @@ impl EntryDto {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveAgentDto {
-    id: Uuid,
+    id: String,
+    project_id: Uuid,
+    agent_id: Uuid,
     activity: ActivityDto,
     permissions: Vec<PermissionDto>,
 }
@@ -295,7 +338,9 @@ enum PermissionKindDto {
 impl From<&LiveAgent> for LiveAgentDto {
     fn from(agent: &LiveAgent) -> Self {
         Self {
-            id: agent.agent_id.0,
+            id: seat_key(agent.seat),
+            project_id: agent.seat.project_id.0,
+            agent_id: agent.seat.agent_id.0,
             activity: match &agent.activity {
                 AgentActivity::Idle => ActivityDto::Idle,
                 AgentActivity::Thinking => ActivityDto::Thinking,
@@ -335,18 +380,26 @@ impl From<&PermissionOption> for PermissionOptionDto {
     }
 }
 
-/// `id` is the agent's.
+/// Identifies a seat in lists that cover every project.
+fn seat_key(seat: Seat) -> String {
+    format!("{}:{}", seat.project_id.0, seat.agent_id.0)
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContextUsageDto {
-    id: Uuid,
+    id: String,
+    project_id: Uuid,
+    agent_id: Uuid,
     used_tokens: Option<u64>,
 }
 
 impl ContextUsageDto {
-    pub fn new(agent_id: AgentId, context: Option<ContextUsage>) -> Self {
+    pub fn new(seat: Seat, context: Option<ContextUsage>) -> Self {
         Self {
-            id: agent_id.0,
+            id: seat_key(seat),
+            project_id: seat.project_id.0,
+            agent_id: seat.agent_id.0,
             used_tokens: context.map(|context| context.used_tokens),
         }
     }

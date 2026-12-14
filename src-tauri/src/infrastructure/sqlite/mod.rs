@@ -3,6 +3,7 @@ mod chat_repository;
 mod conversation_repository;
 mod project_repository;
 mod task_repository;
+mod team_repository;
 
 use std::{
     path::Path,
@@ -12,12 +13,13 @@ use std::{
 use rusqlite::{Connection, types::Type};
 use uuid::Uuid;
 
-use crate::domain::repositories::RepositoryError;
+use crate::domain::{repositories::RepositoryError, seat::Seat};
 
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_projects_and_agents.sql"),
     include_str!("migrations/0002_tasks_and_conversations.sql"),
     include_str!("migrations/0003_context_handoff.sql"),
+    include_str!("migrations/0004_shared_teams.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;
@@ -30,6 +32,8 @@ pub enum OpenDatabaseError {
         "database was created by a newer version of AgentHub (schema {found}, supported {supported})"
     )]
     NewerSchema { found: isize, supported: isize },
+    #[error("updating the database to schema {0} would break references between records")]
+    BrokenReferences(isize),
 }
 
 pub struct SqliteDatabase {
@@ -39,11 +43,13 @@ pub struct SqliteDatabase {
 impl SqliteDatabase {
     pub fn open(path: &Path) -> Result<Self, OpenDatabaseError> {
         let mut connection = Connection::open(path)?;
-        connection.pragma_update(None, "foreign_keys", true)?;
         // Streamed text is saved chunk by chunk, so commits must not wait for the disk.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
+        // Migrations rebuild tables that others refer to, so they check the references at the end.
+        connection.pragma_update(None, "foreign_keys", false)?;
         migrate(&mut connection)?;
+        connection.pragma_update(None, "foreign_keys", true)?;
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -70,6 +76,12 @@ fn migrate(connection: &mut Connection) -> Result<(), OpenDatabaseError> {
     {
         let transaction = connection.transaction()?;
         transaction.execute_batch(sql)?;
+        if transaction
+            .prepare("PRAGMA foreign_key_check")?
+            .exists([])?
+        {
+            return Err(OpenDatabaseError::BrokenReferences(version));
+        }
         transaction.pragma_update(None, "user_version", version)?;
         transaction.commit()?;
     }
@@ -80,6 +92,10 @@ impl From<rusqlite::Error> for RepositoryError {
     fn from(error: rusqlite::Error) -> Self {
         Self(Box::new(error))
     }
+}
+
+fn seat_params(seat: Seat) -> [String; 2] {
+    [seat.project_id.0.to_string(), seat.agent_id.0.to_string()]
 }
 
 fn parse_uuid(column: usize, value: &str) -> rusqlite::Result<Uuid> {
@@ -143,6 +159,82 @@ mod tests {
             )
             .unwrap();
         assert_eq!((contents.as_str(), limit), ("first,second", 120_000));
+    }
+
+    #[test]
+    fn shared_teams_migration_keeps_everything_of_each_project() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("agenthub.db");
+        let old = Connection::open(&path).unwrap();
+        for sql in &MIGRATIONS[..3] {
+            old.execute_batch(sql).unwrap();
+        }
+        old.pragma_update(None, "user_version", 3).unwrap();
+        old.execute_batch(
+            "INSERT INTO projects (id, name, path) VALUES ('p2', 'Loja', '/2'), ('p1', 'App', '/1');
+             INSERT INTO agents
+                 (id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+                  context_limit_tokens)
+             VALUES ('z', 'p2', 'Lia', 'Líder', 'x', 'leader', 'claude', NULL, 90000),
+                    ('a', 'p2', 'Zeca', 'Dev', '', 'dev', 'antigravity', 'z', 120000),
+                    ('m', 'p1', 'Duda', 'QA', '', 'qa', 'claude', NULL, 120000);
+             INSERT INTO tasks (id, assignee_id, description, status, failure_code, failure_detail)
+             VALUES ('t2', 'a', 'first', 'failed', 'unexpected', 'boom'),
+                    ('t1', 'm', 'second', 'done', NULL, NULL);
+             INSERT INTO conversation_entries (id, task_id, kind, content)
+             VALUES ('e', 't2', 'text', 'Pronto');
+             INSERT INTO agent_chats VALUES ('a', 'antigravity', 's', 10, 100);",
+        )
+        .unwrap();
+        drop(old);
+
+        let database = SqliteDatabase::open(&path).unwrap();
+        let connection = database.connection();
+        let rows = |sql: &str| -> Vec<String> {
+            let mut statement = connection.prepare(sql).unwrap();
+            let rows = statement.query_map([], |row| row.get(0)).unwrap();
+            rows.collect::<Result<_, _>>().unwrap()
+        };
+        assert_eq!(
+            rows(
+                "SELECT project.name || ':' || team.name FROM projects AS project
+                 JOIN teams AS team ON team.id = project.team_id ORDER BY project.rowid"
+            ),
+            ["Loja:Loja", "App:App"]
+        );
+        assert_eq!(
+            rows(
+                "SELECT concat_ws('|', team_id, name, reports_to, provider, context_limit_tokens)
+                 FROM agents ORDER BY rowid"
+            ),
+            [
+                "p2|Lia|claude|90000",
+                "p2|Zeca|z|antigravity|120000",
+                "p1|Duda|claude|120000"
+            ]
+        );
+        assert_eq!(
+            rows(
+                "SELECT concat_ws('|', project_id, assignee_id, description, failure_detail)
+                 FROM tasks ORDER BY rowid"
+            ),
+            ["p2|a|first|boom", "p1|m|second"]
+        );
+        assert_eq!(rows("SELECT content FROM conversation_entries"), ["Pronto"]);
+        assert_eq!(
+            rows(
+                "SELECT concat_ws('|', project_id, agent_id, session_id, used_tokens) FROM agent_chats"
+            ),
+            ["p2|a|s|10"]
+        );
+        let orphan = connection.execute(
+            "INSERT INTO projects (id, team_id, name, path) VALUES ('p3', 'nobody', 'X', '/3')",
+            [],
+        );
+        assert!(
+            orphan.is_err(),
+            "references must be enforced after migrating"
+        );
     }
 
     #[test]

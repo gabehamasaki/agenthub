@@ -1,20 +1,32 @@
 use agenthub_lib::{
-    application::{create_agent::create_agent, create_project::create_project},
+    application::{
+        create_agent::create_agent, create_project::create_project, team_choice::TeamChoice,
+    },
     domain::{
-        agent::{Agent, AgentProfile, Outfit, Provider},
+        agent::{AgentProfile, Outfit, Provider},
         chat::{Chat, ContextLimit, ContextUsage},
         conversation::{Entry, EntryContent, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
+        seat::Seat,
         task::{Task, TaskFailure},
     },
     infrastructure::sqlite::SqliteDatabase,
 };
 use tempfile::TempDir;
 
-fn setup() -> (TempDir, SqliteDatabase, Agent) {
+fn setup() -> (TempDir, SqliteDatabase, Seat) {
     let directory = tempfile::tempdir().unwrap();
     let db = SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap();
-    let project = create_project(&db, "AgentHub", directory.path().into()).unwrap();
+    let project = create_project(
+        &db,
+        &db,
+        "AgentHub",
+        directory.path().into(),
+        TeamChoice::New {
+            name: "Produto".into(),
+        },
+    )
+    .unwrap();
     let profile = AgentProfile {
         name: "Zeca".into(),
         role_title: "Dev".into(),
@@ -23,15 +35,16 @@ fn setup() -> (TempDir, SqliteDatabase, Agent) {
         provider: Provider::Claude,
         context_limit: ContextLimit::new(120_000).unwrap(),
     };
-    let agent = create_agent(&db, &db, project.id(), profile, None).unwrap();
-    (directory, db, agent)
+    let agent = create_agent(&db, &db, project.team_id(), profile, None).unwrap();
+    let seat = Seat::of(&agent, &project);
+    (directory, db, seat)
 }
 
 #[test]
 fn keeps_every_task_status_and_the_queue_order() {
-    let (_directory, db, agent) = setup();
+    let (_directory, db, seat) = setup();
     let mut tasks: Vec<Task> = (0..9)
-        .map(|n| Task::assign(agent.id(), &format!("task {n}")).unwrap())
+        .map(|n| Task::assign(seat, &format!("task {n}")).unwrap())
         .collect();
     tasks[0].start().unwrap();
     tasks[0].complete().unwrap();
@@ -51,18 +64,15 @@ fn keeps_every_task_status_and_the_queue_order() {
         db.save_task(task).unwrap();
     }
 
-    assert_eq!(db.tasks_of(agent.id()).unwrap(), tasks);
-    assert_eq!(
-        db.next_queued_task(agent.id()).unwrap().as_ref(),
-        tasks.last()
-    );
+    assert_eq!(db.tasks_of(seat).unwrap(), tasks);
+    assert_eq!(db.next_queued_task(seat).unwrap().as_ref(), tasks.last());
     assert_eq!(db.unfinished_tasks().unwrap(), tasks[8..]);
 }
 
 #[test]
 fn updating_an_entry_keeps_its_place_in_the_conversation() {
-    let (_directory, db, agent) = setup();
-    let task = Task::assign(agent.id(), "Fix the build").unwrap();
+    let (_directory, db, seat) = setup();
+    let task = Task::assign(seat, "Fix the build").unwrap();
     db.save_task(&task).unwrap();
     let tool = |status| EntryContent::Tool {
         title: "cargo build".into(),
@@ -79,14 +89,14 @@ fn updating_an_entry_keeps_its_place_in_the_conversation() {
     entries[1].content = tool(ToolStatus::Completed);
     db.save_entry(&entries[1]).unwrap();
 
-    assert_eq!(db.entries_of(agent.id()).unwrap(), entries);
+    assert_eq!(db.entries_of(seat).unwrap(), entries);
 }
 
 #[test]
 fn a_new_chat_replaces_the_previous_one() {
-    let (_directory, db, agent) = setup();
+    let (_directory, db, seat) = setup();
     let mut chat = Chat {
-        agent_id: agent.id(),
+        seat,
         provider: Provider::Claude,
         session_id: "first".into(),
         context: Some(ContextUsage {
@@ -95,19 +105,19 @@ fn a_new_chat_replaces_the_previous_one() {
         }),
     };
     db.save_chat(&chat).unwrap();
-    assert_eq!(db.chat_of(agent.id()).unwrap(), Some(chat.clone()));
+    assert_eq!(db.chat_of(seat).unwrap(), Some(chat.clone()));
 
     chat.session_id = "second".into();
     chat.context = None;
     db.save_chat(&chat).unwrap();
-    assert_eq!(db.chat_of(agent.id()).unwrap(), Some(chat));
+    assert_eq!(db.chat_of(seat).unwrap(), Some(chat));
 }
 
 #[test]
 fn finds_the_latest_handoff_of_each_agent() {
-    let (_directory, db, agent) = setup();
-    assert_eq!(db.latest_handoff(agent.id()).unwrap(), None);
-    let task = Task::assign(agent.id(), "Fix the build").unwrap();
+    let (_directory, db, seat) = setup();
+    assert_eq!(db.latest_handoff(seat).unwrap(), None);
+    let task = Task::assign(seat, "Fix the build").unwrap();
     db.save_task(&task).unwrap();
     for content in [
         EntryContent::Handoff("first".into()),
@@ -117,17 +127,14 @@ fn finds_the_latest_handoff_of_each_agent() {
         db.save_entry(&Entry::new(task.id(), content)).unwrap();
     }
 
-    assert_eq!(
-        db.latest_handoff(agent.id()).unwrap().as_deref(),
-        Some("second")
-    );
+    assert_eq!(db.latest_handoff(seat).unwrap().as_deref(), Some("second"));
 }
 
 #[test]
 fn current_chats_leave_out_a_cli_the_agent_no_longer_uses() {
-    let (_directory, db, agent) = setup();
+    let (_directory, db, seat) = setup();
     let mut chat = Chat {
-        agent_id: agent.id(),
+        seat,
         provider: Provider::Antigravity,
         session_id: "old".into(),
         context: None,
@@ -139,6 +146,6 @@ fn current_chats_leave_out_a_cli_the_agent_no_longer_uses() {
     db.save_chat(&chat).unwrap();
     assert_eq!(db.current_chats().unwrap(), [chat]);
 
-    db.delete_chat(agent.id()).unwrap();
+    db.delete_chat(seat).unwrap();
     assert_eq!(db.current_chats().unwrap(), []);
 }

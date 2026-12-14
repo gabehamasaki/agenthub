@@ -2,15 +2,20 @@ use std::path::PathBuf;
 
 use agenthub_lib::{
     application::{
+        change_team::{ChangeTeamError, change_team},
         create_agent::{CreateAgentError, create_agent},
         create_project::{CreateProjectError, create_project},
+        team_choice::{TeamChoice, TeamChoiceError},
         update_agent::{UpdateAgentError, update_agent},
     },
     domain::{
         agent::{AgentError, AgentId, AgentProfile, Outfit, Provider},
         chat::ContextLimit,
-        project::{Project, ProjectId},
-        repositories::{AgentRepository, ProjectRepository},
+        project::Project,
+        repositories::{AgentRepository, ProjectRepository, TaskRepository, TeamRepository},
+        seat::Seat,
+        task::Task,
+        team::TeamId,
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -46,8 +51,38 @@ impl Setup {
     }
 
     fn project(&self) -> Project {
-        create_project(&self.database, "AgentHub", self.directory.path().into()).unwrap()
+        self.create_project(
+            "AgentHub",
+            self.directory.path().into(),
+            new_team("Produto"),
+        )
+        .unwrap()
     }
+
+    fn create_project(
+        &self,
+        name: &str,
+        path: PathBuf,
+        team: TeamChoice,
+    ) -> Result<Project, CreateProjectError> {
+        create_project(&self.database, &self.database, name, path, team)
+    }
+
+    /// A second project in its own directory.
+    fn other_project(&self, team: TeamChoice) -> Project {
+        let path = self.directory.path().join("shop");
+        std::fs::create_dir(&path).unwrap();
+        self.create_project("Shop", path, team).unwrap()
+    }
+
+    fn change_team(&self, project: &Project, team: TeamChoice) -> Result<Project, ChangeTeamError> {
+        let db = &self.database;
+        change_team(db, db, db, project.id(), team)
+    }
+}
+
+fn new_team(name: &str) -> TeamChoice {
+    TeamChoice::New { name: name.into() }
 }
 
 fn profile(name: &str, outfit: Outfit, provider: Provider) -> AgentProfile {
@@ -79,7 +114,7 @@ fn projects_and_org_chart_survive_a_restart() {
         let agent = create_agent(
             db,
             db,
-            project.id(),
+            project.team_id(),
             profile(name, outfit, provider),
             manager,
         );
@@ -88,7 +123,10 @@ fn projects_and_org_chart_survive_a_restart() {
 
     let setup = setup.reopen();
     assert_eq!(setup.database.list().unwrap(), vec![project.clone()]);
-    assert_eq!(setup.database.list_by_project(project.id()).unwrap(), team);
+    assert_eq!(
+        setup.database.list_by_team(project.team_id()).unwrap(),
+        team
+    );
 }
 
 #[test]
@@ -96,28 +134,30 @@ fn rejects_missing_and_repeated_directories() {
     let setup = Setup::new();
     setup.project();
     assert!(matches!(
-        create_project(&setup.database, "Copy", setup.directory.path().into()),
+        setup.create_project("Copy", setup.directory.path().into(), new_team("Cópia")),
         Err(CreateProjectError::DirectoryInUse)
     ));
     assert!(matches!(
-        create_project(&setup.database, "Ghost", PathBuf::from("/does/not/exist")),
+        setup.create_project("Ghost", "/does/not/exist".into(), new_team("Fantasma")),
         Err(CreateProjectError::DirectoryNotFound)
     ));
+    // Refused projects must not leave their new teams behind.
+    assert_eq!(setup.database.list_teams().unwrap().len(), 1);
 }
 
 #[test]
-fn rejects_agents_for_unknown_projects_and_unknown_agents() {
+fn rejects_agents_for_unknown_teams_and_unknown_agents() {
     let setup = Setup::new();
     let dev = profile("Zeca", Outfit::Dev, Provider::Claude);
     assert!(matches!(
         create_agent(
             &setup.database,
             &setup.database,
-            ProjectId(Uuid::new_v4()),
+            TeamId(Uuid::new_v4()),
             dev.clone(),
             None
         ),
-        Err(CreateAgentError::ProjectNotFound)
+        Err(CreateAgentError::TeamNotFound)
     ));
     assert!(matches!(
         update_agent(&setup.database, AgentId(Uuid::new_v4()), dev, None),
@@ -131,9 +171,9 @@ fn a_rejected_update_changes_nothing() {
     let db = &setup.database;
     let project = setup.project();
     let lead_profile = profile("Lia", Outfit::Leader, Provider::Claude);
-    let lead = create_agent(db, db, project.id(), lead_profile, None).unwrap();
+    let lead = create_agent(db, db, project.team_id(), lead_profile, None).unwrap();
     let dev_profile = profile("Zeca", Outfit::Dev, Provider::Claude);
-    let dev = create_agent(db, db, project.id(), dev_profile, Some(lead.id())).unwrap();
+    let dev = create_agent(db, db, project.team_id(), dev_profile, Some(lead.id())).unwrap();
 
     let renamed = profile("Outro nome", Outfit::Leader, Provider::Claude);
     assert!(matches!(
@@ -141,4 +181,62 @@ fn a_rejected_update_changes_nothing() {
         Err(UpdateAgentError::Invalid(AgentError::ReportingCycle))
     ));
     assert_eq!(AgentRepository::find(db, lead.id()).unwrap(), Some(lead));
+}
+
+#[test]
+fn two_projects_share_the_same_team() {
+    let setup = Setup::new();
+    let first = setup.project();
+    let second = setup.other_project(TeamChoice::Existing(first.team_id()));
+
+    assert_eq!(second.team_id(), first.team_id());
+    let teams = setup.database.list_teams().unwrap();
+    assert_eq!(teams.len(), 1);
+    assert_eq!(teams[0].name(), "Produto");
+}
+
+#[test]
+fn rejects_unknown_and_unnamed_teams() {
+    let setup = Setup::new();
+    let path = || setup.directory.path().to_owned();
+    let unknown = TeamChoice::Existing(TeamId(Uuid::new_v4()));
+    assert!(matches!(
+        setup.create_project("AgentHub", path(), unknown),
+        Err(CreateProjectError::Team(TeamChoiceError::TeamNotFound))
+    ));
+    assert!(matches!(
+        setup.create_project("AgentHub", path(), new_team("  ")),
+        Err(CreateProjectError::Team(TeamChoiceError::Invalid(_)))
+    ));
+    assert_eq!(setup.database.list().unwrap(), []);
+}
+
+#[test]
+fn changes_the_team_only_when_no_task_is_open_in_that_project() {
+    let setup = Setup::new();
+    let db = &setup.database;
+    let project = setup.project();
+    let other = setup.other_project(TeamChoice::Existing(project.team_id()));
+    let dev = profile("Zeca", Outfit::Dev, Provider::Claude);
+    let zeca = create_agent(db, db, project.team_id(), dev, None).unwrap();
+    let mut task = Task::assign(Seat::of(&zeca, &project), "Fix the build").unwrap();
+    db.save_task(&task).unwrap();
+
+    assert!(matches!(
+        setup.change_team(&project, new_team("Design")),
+        Err(ChangeTeamError::TeamIsWorking)
+    ));
+    assert_eq!(db.list_teams().unwrap().len(), 1);
+    setup.change_team(&other, new_team("Design")).unwrap();
+
+    task.cancel().unwrap();
+    db.save_task(&task).unwrap();
+    let design = db.list_teams().unwrap()[1].clone();
+    setup
+        .change_team(&project, TeamChoice::Existing(design.id()))
+        .unwrap();
+    let saved = ProjectRepository::find(db, project.id()).unwrap().unwrap();
+    assert_eq!(saved.team_id(), design.id());
+    // The conversation waits for the team to come back.
+    assert_eq!(db.tasks_of(Seat::of(&zeca, &project)).unwrap(), [task]);
 }

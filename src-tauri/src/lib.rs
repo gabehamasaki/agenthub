@@ -35,6 +35,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::list_projects,
             commands::create_project,
+            commands::change_team,
+            commands::list_teams,
+            commands::suggest_agent_name,
             commands::list_agents,
             commands::create_agent,
             commands::update_agent,

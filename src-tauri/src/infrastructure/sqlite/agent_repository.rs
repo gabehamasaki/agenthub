@@ -4,8 +4,8 @@ use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
     chat::ContextLimit,
-    project::ProjectId,
     repositories::{AgentRepository, RepositoryError},
+    team::TeamId,
 };
 
 impl AgentRepository for SqliteDatabase {
@@ -13,7 +13,7 @@ impl AgentRepository for SqliteDatabase {
         let profile = agent.profile();
         self.connection().execute(
             "INSERT INTO agents
-                 (id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+                 (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
                   context_limit_tokens)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT (id) DO UPDATE SET
@@ -26,7 +26,7 @@ impl AgentRepository for SqliteDatabase {
                  context_limit_tokens = excluded.context_limit_tokens",
             params![
                 agent.id().0.to_string(),
-                agent.project_id().0.to_string(),
+                agent.team_id().0.to_string(),
                 profile.name,
                 profile.role_title,
                 profile.instructions,
@@ -43,7 +43,7 @@ impl AgentRepository for SqliteDatabase {
         Ok(self
             .connection()
             .query_row(
-                "SELECT id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+                "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
                         context_limit_tokens
                  FROM agents WHERE id = ?1",
                 [id.0.to_string()],
@@ -52,15 +52,15 @@ impl AgentRepository for SqliteDatabase {
             .optional()?)
     }
 
-    fn list_by_project(&self, project_id: ProjectId) -> Result<Vec<Agent>, RepositoryError> {
+    fn list_by_team(&self, team_id: TeamId) -> Result<Vec<Agent>, RepositoryError> {
         let connection = self.connection();
         let mut statement = connection.prepare(
-            "SELECT id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+            "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
                         context_limit_tokens
-             FROM agents WHERE project_id = ?1 ORDER BY created_at, rowid",
+             FROM agents WHERE team_id = ?1 ORDER BY created_at, rowid",
         )?;
         let agents = statement
-            .query_map([project_id.0.to_string()], read_agent)?
+            .query_map([team_id.0.to_string()], read_agent)?
             .collect::<Result<_, _>>()?;
         Ok(agents)
     }
@@ -68,7 +68,7 @@ impl AgentRepository for SqliteDatabase {
 
 fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let id: String = row.get(0)?;
-    let project_id: String = row.get(1)?;
+    let team_id: String = row.get(1)?;
     let outfit: String = row.get(5)?;
     let provider: String = row.get(6)?;
     let reports_to: Option<String> = row.get(7)?;
@@ -89,7 +89,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         .transpose()?;
     Ok(Agent::restore(
         AgentId(parse_uuid(0, &id)?),
-        ProjectId(parse_uuid(1, &project_id)?),
+        TeamId(parse_uuid(1, &team_id)?),
         profile,
         reports_to,
     ))

@@ -4,7 +4,7 @@ use tauri::{AppHandle, Emitter};
 use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, TaskDto};
 use crate::{
     application::ports::{LiveAgent, OfficeEvents},
-    domain::{agent::AgentId, chat::ContextUsage, conversation::Entry, task::Task},
+    domain::{chat::ContextUsage, conversation::Entry, seat::Seat, task::Task},
 };
 
 pub struct TauriEvents(pub AppHandle);
@@ -23,15 +23,15 @@ impl OfficeEvents for TauriEvents {
         self.emit("task-changed", TaskDto::from(task));
     }
 
-    fn entry_changed(&self, agent_id: AgentId, entry: &Entry) {
-        self.emit("entry-changed", EntryDto::new(agent_id, entry));
+    fn entry_changed(&self, seat: Seat, entry: &Entry) {
+        self.emit("entry-changed", EntryDto::new(seat, entry));
     }
 
     fn agent_changed(&self, agent: &LiveAgent) {
         self.emit("agent-changed", LiveAgentDto::from(agent));
     }
 
-    fn context_changed(&self, agent_id: AgentId, context: Option<ContextUsage>) {
-        self.emit("context-changed", ContextUsageDto::new(agent_id, context));
+    fn context_changed(&self, seat: Seat, context: Option<ContextUsage>) {
+        self.emit("context-changed", ContextUsageDto::new(seat, context));
     }
 }

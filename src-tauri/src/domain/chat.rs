@@ -1,9 +1,9 @@
-use super::agent::{AgentId, Provider};
+use super::{agent::Provider, seat::Seat};
 
-/// The CLI session that holds what an agent currently remembers.
+/// The CLI session that holds what an agent currently remembers about a project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chat {
-    pub agent_id: AgentId,
+    pub seat: Seat,
     pub provider: Provider,
     pub session_id: String,
     pub context: Option<ContextUsage>,
@@ -51,6 +51,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
+    use crate::domain::{agent::AgentId, project::ProjectId};
 
     #[test]
     fn rejects_a_limit_that_a_new_chat_could_already_exceed() {
@@ -62,7 +63,10 @@ mod tests {
     fn is_over_only_past_the_limit_and_once_measured() {
         let limit = ContextLimit::new(80_000).unwrap();
         let chat = |used: Option<u64>| Chat {
-            agent_id: AgentId(Uuid::new_v4()),
+            seat: Seat {
+                project_id: ProjectId(Uuid::new_v4()),
+                agent_id: AgentId(Uuid::new_v4()),
+            },
             provider: Provider::Claude,
             session_id: "chat".into(),
             context: used.map(|used_tokens| ContextUsage {

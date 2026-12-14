@@ -1,6 +1,9 @@
 pub mod agent;
+pub mod agent_name;
 pub mod chat;
 pub mod conversation;
 pub mod project;
 pub mod repositories;
+pub mod seat;
 pub mod task;
+pub mod team;

@@ -21,7 +21,7 @@ pub fn update_agent(
 ) -> Result<Agent, UpdateAgentError> {
     let mut agent = agents.find(id)?.ok_or(UpdateAgentError::AgentNotFound)?;
     agent.change_profile(profile)?;
-    agent.change_manager(manager, &agents.list_by_project(agent.project_id())?)?;
+    agent.change_manager(manager, &agents.list_by_team(agent.team_id())?)?;
     agents.save(&agent)?;
     Ok(agent)
 }
