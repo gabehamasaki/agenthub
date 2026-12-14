@@ -1,6 +1,8 @@
+import type { ContextUsage } from "../types/context-usage";
+
 interface ContextRingProps {
-  usedTokens: number;
-  limitTokens: number;
+  /** Absent before the agent opens the first chat. */
+  usage?: ContextUsage;
 }
 
 const RADIUS = 13;
@@ -8,12 +10,16 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const inThousands = (tokens: number) => Math.round(tokens / 1000);
 
-export function ContextRing({ usedTokens, limitTokens }: ContextRingProps) {
-  const share = usedTokens / limitTokens;
+/** From 0 to 1, or more when a long task went over the limit. */
+export const contextShare = (usage?: ContextUsage) =>
+  usage?.usedTokens && usage.limitTokens ? usage.usedTokens / usage.limitTokens : 0;
+
+export function ContextRing({ usage }: ContextRingProps) {
+  const share = contextShare(usage);
   const description =
-    usedTokens === 0
-      ? `Chat novo. Limite de ${inThousands(limitTokens)} mil tokens.`
-      : `Contexto: ${inThousands(usedTokens)} de ${inThousands(limitTokens)} mil tokens`;
+    !usage?.usedTokens || !usage.limitTokens
+      ? "Chat novo"
+      : `Contexto: ${inThousands(usage.usedTokens)} de ${inThousands(usage.limitTokens)} mil tokens`;
 
   return (
     <svg className="context-ring" viewBox="0 0 34 34" role="img" aria-label={description}>

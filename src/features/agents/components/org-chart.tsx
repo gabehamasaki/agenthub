@@ -34,10 +34,7 @@ export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
               title={PROVIDER_LABELS[agent.provider]}
               onClick={() => onSelect(agent.id)}
             >
-              <ContextRing
-                usedTokens={contextUsage.find(({ agentId }) => agentId === agent.id)?.usedTokens ?? 0}
-                limitTokens={agent.contextLimitTokens}
-              />
+              <ContextRing usage={contextUsage.find(({ agentId }) => agentId === agent.id)} />
               <strong>{agent.name}</strong>
               <span>{agent.roleTitle}</span>
               <span className="activity">{describeActivity(live)}</span>

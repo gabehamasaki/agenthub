@@ -1,4 +1,5 @@
 import { useAgents } from "../features/agents/api/agents";
+import { useCeo } from "../features/agents/api/ceo";
 import { useContextUsage } from "../features/agents/api/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { ContextRing } from "../features/agents/components/context-ring";
@@ -35,13 +36,14 @@ export function TeamView({
   onOpenDocument,
 }: TeamViewProps) {
   const agents = useAgents(project.teamId);
+  const ceo = useCeo();
   const contextUsage = useContextUsage();
-  const selected = agents.data?.find((agent) => agent.id === panel);
+  const everyone = ceo.data && agents.data ? [ceo.data, ...agents.data] : [];
+  const selected = everyone.find((agent) => agent.id === panel);
   const live = liveAgents.filter(({ projectId }) => projectId === project.id);
   const context = contextUsage.data?.filter(({ projectId }) => projectId === project.id) ?? [];
-  const members = (agents.data ?? []).map((agent): RoomMember => {
+  const members = everyone.map((agent): RoomMember => {
     const current = live.find(({ agentId }) => agentId === agent.id);
-    const usage = context.find(({ agentId }) => agentId === agent.id);
     return {
       id: agent.id,
       name: agent.name,
@@ -51,16 +53,22 @@ export function TeamView({
       isWorking: current !== undefined && current.activity.type !== "idle",
       isAsking: current !== undefined && current.permissions.length > 0,
       status: describeActivity(current),
-      badge: <ContextRing usedTokens={usage?.usedTokens ?? 0} limitTokens={agent.contextLimitTokens} />,
+      badge: <ContextRing usage={context.find(({ agentId }) => agentId === agent.id)} />,
     };
   });
-  const error = agents.error ?? contextUsage.error;
+  const error = ceo.error ?? agents.error ?? contextUsage.error;
 
-  const isEmpty = agents.data?.length === 0;
-  const isChartOpen = page === "orgChart" && !isEmpty;
+  // Whoever has no manager in the team answers to the CEO.
+  const chart = everyone.map((agent) =>
+    agent.teamId ? { ...agent, reportsTo: agent.reportsTo ?? ceo.data?.id ?? null } : agent,
+  );
 
   const onboarding = (
-    <TeamOnboarding projectId={project.id} teamId={project.teamId} isTeamEmpty={isEmpty} />
+    <TeamOnboarding
+      projectId={project.id}
+      teamId={project.teamId}
+      isOffered={agents.data?.length === 0 && panel === null}
+    />
   );
 
   function toggle(agentId: string) {
@@ -71,28 +79,25 @@ export function TeamView({
     <>
       <main className="stage">
         {error && <p className="error app-error">{error.message}</p>}
-        {(isEmpty || isChartOpen) && (
+        {page === "orgChart" && (
           <div className="stage-scroll">
-            {isEmpty && <h1 className="empty">A sala está vazia. Monte o time com um agente ou à mão.</h1>}
-            {isEmpty && onboarding}
-            {isChartOpen && (
-              <OrgChart
-                agents={agents.data ?? []}
-                liveAgents={live}
-                contextUsage={context}
-                selectedId={panel}
-                onSelect={setPanel}
-              />
-            )}
+            <OrgChart
+              agents={chart}
+              liveAgents={live}
+              contextUsage={context}
+              selectedId={panel}
+              onSelect={setPanel}
+            />
+            {onboarding}
           </div>
         )}
-        {agents.data && !isEmpty && <div className="stage-notice">{onboarding}</div>}
+        {page === "room" && <div className="stage-notice">{onboarding}</div>}
         {page === "room" && members.length > 0 && (
           <Room key={project.teamId} members={members} selectedId={panel} onSelect={setPanel} />
         )}
-        {agents.data && (
+        {everyone.length > 0 && (
           <TeamDock
-            agents={agents.data}
+            agents={everyone}
             liveAgents={live}
             selectedId={panel}
             onSelect={toggle}
@@ -125,7 +130,7 @@ export function TeamView({
           agent={selected}
           team={agents.data ?? []}
           live={live.find(({ agentId }) => agentId === selected.id)}
-          usedTokens={context.find(({ agentId }) => agentId === selected.id)?.usedTokens ?? 0}
+          usage={context.find(({ agentId }) => agentId === selected.id)}
           onOpenDocument={onOpenDocument}
           onClose={() => setPanel(null)}
         />

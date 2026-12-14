@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
+import { useCeo } from "../features/agents/api/ceo";
 import { useLiveAgents } from "../features/agents/api/live-agents";
+import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
 import { DocumentReader } from "../features/documents/components/document-reader";
@@ -34,13 +36,14 @@ export function App() {
   useConversationEvents();
   const liveAgents = useLiveAgents();
   const projects = useProjects();
+  const ceo = useCeo();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [page, setPage] = useState<Page>("room");
   const [panel, setPanel] = useState<string | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
-  const error = projects.error ?? liveAgents.error;
+  const error = projects.error ?? ceo.error ?? liveAgents.error;
 
   const projectPath = project?.path ?? "";
   const openDocument = useCallback(
@@ -61,6 +64,20 @@ export function App() {
   function open(created: Project) {
     setIsAdding(false);
     choose(created.id);
+  }
+
+  if (ceo.isPending) return null;
+  if (ceo.data === null) {
+    return (
+      <div className="office founding">
+        <header className="top-bar">
+          <p className="brand">AgentHub</p>
+          <PlanMeters />
+          <ThemeToggle />
+        </header>
+        <CeoCreation />
+      </div>
+    );
   }
 
   return (
@@ -117,7 +134,7 @@ export function App() {
           <main className="stage-scroll">
             <section className="window welcome">
               <h1 className="window-title">Abra sua primeira sala</h1>
-              <p>Cada projeto é uma pasta sua e vira uma sala para a equipe.</p>
+              <p>Cada projeto é uma pasta sua e vira uma sala, onde {ceo.data?.name ?? "o CEO"} já espera.</p>
               <ProjectForm onCreated={open} />
             </section>
           </main>

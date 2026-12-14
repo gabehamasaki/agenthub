@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
-import { ContextRing } from "../features/agents/components/context-ring";
+import { ContextRing, contextShare } from "../features/agents/components/context-ring";
 import { Face } from "../features/agents/components/face";
 import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/types/agent";
+import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { Conversation } from "../features/conversation/components/conversation";
 
@@ -17,7 +18,7 @@ interface AgentPanelProps {
   agent: Agent;
   team: Agent[];
   live?: LiveAgent;
-  usedTokens: number;
+  usage?: ContextUsage;
   onOpenDocument: (path: string) => void;
   onClose: () => void;
 }
@@ -27,7 +28,7 @@ export function AgentPanel({
   agent,
   team,
   live,
-  usedTokens,
+  usage,
   onOpenDocument,
   onClose,
 }: AgentPanelProps) {
@@ -45,9 +46,9 @@ export function AgentPanel({
           <p>{agent.roleTitle}</p>
           <small>{PROVIDER_LABELS[agent.provider]}</small>
         </div>
-        <ContextRing usedTokens={usedTokens} limitTokens={agent.contextLimitTokens} />
+        <ContextRing usage={usage} />
         <small className="context-share">
-          {Math.round((usedTokens / agent.contextLimitTokens) * 100)}% do contexto
+          {Math.round(contextShare(usage) * 100)}% do contexto
         </small>
         <div className="panel-actions">
           <button type="button" onClick={() => setIsWide(!isWide)}>

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useAnotherName, useSaveAgent, useSuggestedName } from "../api/agents";
+import { useSaveAgent, useSuggestedName } from "../api/agents";
 import type { Agent, AgentInput } from "../types/agent";
 import { AgentFields } from "./agent-fields";
+import { NameField } from "./name-field";
 
 interface AgentFormProps {
-  teamId: string;
+  /** `null` for the CEO. */
+  teamId: string | null;
   team: Agent[];
   agent?: Agent;
   onSaved?: (agent: Agent) => void;
@@ -19,14 +21,12 @@ const EMPTY_AGENT: Draft = {
   outfit: "dev",
   provider: "claude",
   model: null,
-  contextLimitTokens: 120_000,
   reportsTo: null,
 };
 
 export function AgentForm({ teamId, team, agent, onSaved }: AgentFormProps) {
   const saveAgent = useSaveAgent(teamId, agent?.id);
   const suggestedName = useSuggestedName(teamId, !agent);
-  const anotherName = useAnotherName(teamId);
   const [draft, setDraft] = useState<Draft>(agent ?? EMPTY_AGENT);
   const name = draft.name ?? suggestedName.data ?? "";
 
@@ -48,17 +48,9 @@ export function AgentForm({ teamId, team, agent, onSaved }: AgentFormProps) {
           value={{ ...draft, name }}
           team={team}
           onChange={change}
-          nameAction={
-            <button
-              type="button"
-              className="button"
-              disabled={anotherName.isPending}
-              onClick={() =>
-                anotherName.mutate(name, { onSuccess: (other) => change({ name: other }) })
-              }
-            >
-              Outro nome
-            </button>
+          isCeo={teamId === null}
+          nameField={
+            <NameField teamId={teamId} value={name} onChange={(other) => change({ name: other })} />
           }
         />
         {saveAgent.error && (

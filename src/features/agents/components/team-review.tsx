@@ -1,3 +1,4 @@
+import { useCeo } from "../api/ceo";
 import { useEditProposal, useHireTeam } from "../api/team-proposal";
 import { type AgentInput, PROVIDER_LABELS } from "../types/agent";
 import type { Candidate } from "../types/candidate";
@@ -10,6 +11,7 @@ interface TeamReviewProps {
 }
 
 export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
+  const ceo = useCeo();
   const proposal = useEditProposal(projectId);
   const hireTeam = useHireTeam(projectId, teamId);
 
@@ -51,7 +53,7 @@ export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
               </header>
               <p>{candidate.reason}</p>
               <small>
-                {PROVIDER_LABELS[candidate.provider]}, responde a {manager?.name ?? "você"}
+                {PROVIDER_LABELS[candidate.provider]}, responde a {manager?.name ?? ceo.data?.name ?? "CEO"}
               </small>
               <details>
                 <summary>Ver e editar</summary>

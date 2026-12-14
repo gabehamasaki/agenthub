@@ -198,7 +198,8 @@ textarea {
   gap: 12px;
 }
 
-.form label {
+.form label,
+.field {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -211,7 +212,8 @@ textarea {
 
 .form input,
 .form select,
-.form textarea {
+.form textarea,
+.runner-toggle {
   width: 100%;
   min-width: 0;
   padding: 7px 9px;
@@ -222,7 +224,8 @@ textarea {
 }
 
 /* The system draws its own list in gray, out of both palettes. */
-.form select {
+.form select,
+.runner-toggle {
   appearance: none;
   padding-right: 34px;
   background-image:
@@ -237,6 +240,62 @@ textarea {
 
 .form textarea {
   resize: vertical;
+}
+
+.runner-toggle {
+  text-align: left;
+  cursor: pointer;
+}
+
+.runner-columns {
+  display: flex;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-weight: 400;
+}
+
+.runner-columns > div {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 252px;
+  overflow-y: auto;
+}
+
+.runner-columns > div:nth-child(2) {
+  flex-grow: 1.35;
+}
+
+.runner-columns > div + div {
+  border-left: 2px solid var(--line);
+}
+
+.runner-columns button {
+  flex: none;
+  padding: 6px 9px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.runner-columns button:hover {
+  background: var(--bar);
+}
+
+.runner-columns button:focus-visible {
+  outline-offset: -3px;
+}
+
+.runner-columns button[aria-pressed="true"] {
+  background: var(--lamp);
+  color: var(--on-lamp);
+  font-weight: 600;
+}
+
+.runner-columns small {
+  padding: 6px 9px;
 }
 
 .field-row,
@@ -1028,6 +1087,124 @@ small {
     var(--sky);
 }
 
+.founding {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.brand {
+  align-self: center;
+  font: 600 24px/1.2 var(--display);
+}
+
+/* Sizes are in pixels of the art, multiplied by a whole number so that they stay square. */
+.character-creation {
+  --pixel: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+  min-height: 0;
+  padding: 24px 28px;
+  overflow: hidden;
+}
+
+.character-creation > .window {
+  flex: none;
+  width: 440px;
+  max-height: calc(100% - 6px);
+}
+
+@media (max-width: 1180px), (max-height: 760px) {
+  .character-creation {
+    --pixel: 4px;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 1060px) {
+  .character-creation {
+    --pixel: 3px;
+  }
+}
+
+.podium {
+  --provider: var(--claude);
+  position: relative;
+  flex: none;
+  width: calc(128 * var(--pixel));
+  padding-top: 36px;
+}
+
+.podium[data-provider="antigravity"] {
+  --provider: var(--antigravity);
+}
+
+.podium .plate {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: 100%;
+  padding: 4px 14px;
+  border: 3px solid var(--line);
+  border-left: 12px solid var(--provider);
+  background: var(--well);
+  transform: translateX(-50%);
+}
+
+.podium .plate strong {
+  overflow: hidden;
+  font: 600 26px/1.3 var(--display);
+  font-variant-ligatures: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Four floor tiles of the room. The feet of the raccoon, at row 73, stand in the middle. */
+.platform {
+  height: calc(64 * var(--pixel));
+  margin: calc(41 * var(--pixel)) 0 calc(5 * var(--pixel));
+  background-image: url("/sprites/room/floor.png"), url("/sprites/room/floor.png"),
+    url("/sprites/room/floor.png"), url("/sprites/room/floor.png");
+  background-position:
+    calc(32 * var(--pixel)) 0,
+    0 calc(16 * var(--pixel)),
+    calc(64 * var(--pixel)) calc(16 * var(--pixel)),
+    calc(32 * var(--pixel)) calc(32 * var(--pixel));
+  background-size: calc(64 * var(--pixel)) calc(32 * var(--pixel));
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  /* One shadow per pixel, or the corners would show a gap between the floor and its side. */
+  --side: drop-shadow(0 var(--pixel) 0 var(--line));
+  filter: var(--side) var(--side) var(--side) var(--side) var(--side);
+}
+
+.standing-raccoon {
+  position: absolute;
+  top: 36px;
+  left: calc(32 * var(--pixel));
+  width: calc(64 * var(--pixel));
+  height: calc(80 * var(--pixel));
+  background: url("/sprites/characters/leader.png") 0 0 / calc(1536 * var(--pixel)) 100% no-repeat;
+  image-rendering: pixelated;
+  animation: breathe 1.33s steps(4) infinite;
+}
+
+/* The four poses of whoever stands still, at the start of the strip. */
+@keyframes breathe {
+  to {
+    background-position-x: calc(-256 * var(--pixel));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .standing-raccoon {
+    animation: none;
+  }
+}
+
 .project-rail {
   grid-row: 1 / 3;
   display: flex;
@@ -1325,12 +1502,6 @@ dialog.window:not([open]) {
   z-index: 2;
   max-height: calc(100% - 140px);
   overflow: auto;
-}
-
-.empty {
-  max-width: 24ch;
-  margin: 0;
-  font: 600 28px/1.25 var(--display);
 }
 
 .onboarding {

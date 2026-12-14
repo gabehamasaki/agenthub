@@ -1,12 +1,7 @@
 import type { ReactNode } from "react";
-import {
-  type AgentInput,
-  OUTFIT_LABELS,
-  type Outfit,
-  PROVIDER_LABELS,
-  type Provider,
-} from "../types/agent";
-import { ModelFields } from "./model-fields";
+import { useCeo } from "../api/ceo";
+import { type AgentInput, OUTFIT_LABELS, type Outfit } from "../types/agent";
+import { RunnerPicker } from "./runner-picker";
 
 interface Member {
   id: string;
@@ -20,8 +15,10 @@ interface AgentFieldsProps {
   agentId?: string;
   value: AgentInput;
   team: Member[];
-  /** Shown next to the name. */
-  nameAction?: ReactNode;
+  /** Takes the place of the plain name field. */
+  nameField?: ReactNode;
+  /** The role and who the CEO reports to never change. */
+  isCeo?: boolean;
   onChange: (values: Partial<AgentInput>) => void;
 }
 
@@ -32,60 +29,47 @@ function reportsToAgent(candidate: Member, agentId: string, team: Member[]): boo
   return manager !== undefined && reportsToAgent(manager, agentId, team);
 }
 
-export function AgentFields({ agentId, value, team, nameAction, onChange }: AgentFieldsProps) {
+export function AgentFields({ agentId, value, team, nameField, isCeo, onChange }: AgentFieldsProps) {
+  const ceo = useCeo();
   const managers = agentId
     ? team.filter((member) => member.id !== agentId && !reportsToAgent(member, agentId, team))
     : team;
 
   return (
     <>
-      <label>
-        Nome
-        <span className="field-row">
+      {nameField ?? (
+        <label>
+          Nome
           <input value={value.name} onChange={(event) => onChange({ name: event.target.value })} />
-          {nameAction}
-        </span>
-      </label>
-      <label>
-        Cargo
-        <input
-          value={value.roleTitle}
-          onChange={(event) => onChange({ roleTitle: event.target.value })}
-          placeholder="Desenvolvedor backend"
-        />
-      </label>
-      <label>
-        Responde a
-        <select
-          value={value.reportsTo ?? ""}
-          onChange={(event) => onChange({ reportsTo: event.target.value || null })}
-        >
-          <option value="">Você</option>
-          {managers.map((manager) => (
-            <option key={manager.id} value={manager.id}>
-              {manager.name} ({manager.roleTitle})
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Executado por
-        <select
-          value={value.provider}
-          onChange={(event) => onChange({ provider: event.target.value as Provider, model: null })}
-        >
-          {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <ModelFields
-        provider={value.provider}
-        value={value.model}
-        onChange={(model) => onChange({ model })}
-      />
+        </label>
+      )}
+      {!isCeo && (
+        <>
+          <label>
+            Cargo
+            <input
+              value={value.roleTitle}
+              onChange={(event) => onChange({ roleTitle: event.target.value })}
+              placeholder="Desenvolvedor backend"
+            />
+          </label>
+          <label>
+            Responde a
+            <select
+              value={value.reportsTo ?? ""}
+              onChange={(event) => onChange({ reportsTo: event.target.value || null })}
+            >
+              <option value="">{ceo.data ? `${ceo.data.name} (CEO)` : "CEO"}</option>
+              {managers.map((manager) => (
+                <option key={manager.id} value={manager.id}>
+                  {manager.name} ({manager.roleTitle})
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      <RunnerPicker value={value} onChange={onChange} />
       <label>
         Roupa
         <select
@@ -98,19 +82,6 @@ export function AgentFields({ agentId, value, team, nameAction, onChange }: Agen
             </option>
           ))}
         </select>
-      </label>
-      <label>
-        Limite de contexto, em mil tokens
-        <input
-          type="number"
-          step={10}
-          value={value.contextLimitTokens / 1000 || ""}
-          onChange={(event) => {
-            const thousands = Math.max(0, Number(event.target.value));
-            onChange({ contextLimitTokens: Math.round(thousands * 1000) });
-          }}
-        />
-        <small>Ao passar do limite, o guaxinim anota o que importa e começa um chat novo.</small>
       </label>
       <label>
         Instruções

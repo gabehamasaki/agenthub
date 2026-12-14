@@ -15,13 +15,13 @@ export interface AgentInput {
   provider: Provider;
   /** `null` uses the model that the CLI is set to. */
   model: ModelChoice | null;
-  contextLimitTokens: number;
   reportsTo: string | null;
 }
 
 export interface Agent extends AgentInput {
   id: string;
-  teamId: string;
+  /** `null` for the CEO, who works on every project. */
+  teamId: string | null;
 }
 
 export const OUTFIT_LABELS: Record<Outfit, string> = {

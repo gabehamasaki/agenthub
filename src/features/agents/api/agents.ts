@@ -3,7 +3,8 @@ import { callCommand } from "../../../lib/tauri";
 import type { Agent, AgentInput } from "../types/agent";
 import { contextUsageKey } from "./context-usage";
 
-export const agentsKey = (teamId: string) => ["agents", teamId];
+/** Without a team, it is the key of the CEO. */
+export const agentsKey = (teamId: string | null) => ["agents", teamId];
 
 export function useAgents(teamId: string) {
   return useQuery({
@@ -13,7 +14,7 @@ export function useAgents(teamId: string) {
 }
 
 /** Creates the agent, or updates it when `agentId` is given. */
-export function useSaveAgent(teamId: string, agentId?: string) {
+export function useSaveAgent(teamId: string | null, agentId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (agent: AgentInput) =>
@@ -29,11 +30,11 @@ export function useSaveAgent(teamId: string, agentId?: string) {
   });
 }
 
-const suggestName = (teamId: string, except: string) =>
+const suggestName = (teamId: string | null, except: string) =>
   callCommand<string>("suggest_agent_name", { teamId, except });
 
 /** A name for a new agent. Forgotten when the form closes, so the next agent gets another one. */
-export function useSuggestedName(teamId: string, isNewAgent: boolean) {
+export function useSuggestedName(teamId: string | null, isNewAgent: boolean) {
   return useQuery({
     queryKey: ["suggested-name", teamId],
     queryFn: () => suggestName(teamId, ""),
@@ -43,6 +44,6 @@ export function useSuggestedName(teamId: string, isNewAgent: boolean) {
   });
 }
 
-export function useAnotherName(teamId: string) {
+export function useAnotherName(teamId: string | null) {
   return useMutation({ mutationFn: (current: string) => suggestName(teamId, current) });
 }

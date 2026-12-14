@@ -7,11 +7,12 @@ import { TeamReview } from "./team-review";
 interface TeamOnboardingProps {
   projectId: string;
   teamId: string;
-  isTeamEmpty: boolean;
+  /** A reading or a proposal already under way is always shown. */
+  isOffered: boolean;
 }
 
 /** An agent reads the project and suggests a team, which the user reviews before hiring. */
-export function TeamOnboarding({ projectId, teamId, isTeamEmpty }: TeamOnboardingProps) {
+export function TeamOnboarding({ projectId, teamId, isOffered }: TeamOnboardingProps) {
   const [provider, setProvider] = useState<Provider>("claude");
   const proposal = useTeamProposal(projectId, provider);
   const cancelProposal = useCancelProposal(projectId);
@@ -38,7 +39,7 @@ export function TeamOnboarding({ projectId, teamId, isTeamEmpty }: TeamOnboardin
       </section>
     );
   }
-  if (!isTeamEmpty) return null;
+  if (!isOffered) return null;
   return (
     <form
       className="form onboarding"
