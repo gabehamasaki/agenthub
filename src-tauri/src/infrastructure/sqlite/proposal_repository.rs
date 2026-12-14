@@ -92,6 +92,7 @@ fn read_candidate(row: &Row) -> rusqlite::Result<Candidate> {
                 outfit: read_outfit(row, 4)?,
                 provider: read_provider(row, 5)?,
                 model: None,
+                voice: None,
             },
             manager: row.get(6)?,
         },

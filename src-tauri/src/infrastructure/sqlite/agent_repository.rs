@@ -5,6 +5,7 @@ use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Outfit, Provider},
     repositories::{AgentRepository, RepositoryError},
     team::TeamId,
+    voice::Voice,
 };
 
 impl AgentRepository for SqliteDatabase {
@@ -28,7 +29,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort
+                        model, effort, voice
                  FROM agents WHERE id = ?1",
                 [id.0.to_string()],
                 read_agent,
@@ -41,7 +42,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort
+                        model, effort, voice
                  FROM agents WHERE team_id IS NULL",
                 [],
                 read_agent,
@@ -53,7 +54,7 @@ impl AgentRepository for SqliteDatabase {
         let connection = self.connection();
         let mut statement = connection.prepare(
             "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort
+                        model, effort, voice
              FROM agents WHERE team_id = ?1 ORDER BY created_at, rowid",
         )?;
         let agents = statement
@@ -68,8 +69,8 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO agents
                  (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                  model, effort)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                  model, effort, voice)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (id) DO UPDATE SET
                  name = excluded.name,
                  role_title = excluded.role_title,
@@ -78,7 +79,8 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                  provider = excluded.provider,
                  reports_to = excluded.reports_to,
                  model = excluded.model,
-                 effort = excluded.effort",
+                 effort = excluded.effort,
+                 voice = excluded.voice",
         params![
             agent.id().0.to_string(),
             agent.team_id().map(|id| id.0.to_string()),
@@ -93,6 +95,7 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                 .model
                 .as_ref()
                 .and_then(|choice| choice.effort.as_ref()),
+            profile.voice.map(voice_text),
         ],
     )?;
     Ok(())
@@ -104,6 +107,15 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let reports_to: Option<String> = row.get(7)?;
     let model: Option<String> = row.get(8)?;
     let effort: Option<String> = row.get(9)?;
+    let voice: Option<String> = row.get(10)?;
+    let voice = voice
+        .map(|voice| {
+            Voice::ALL
+                .into_iter()
+                .find(|known| voice_text(*known) == voice)
+                .ok_or_else(|| invalid_column(10, format!("unknown voice: {voice}")))
+        })
+        .transpose()?;
     let profile = AgentProfile {
         name: row.get(2)?,
         role_title: row.get(3)?,
@@ -111,6 +123,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         outfit: read_outfit(row, 5)?,
         provider: read_provider(row, 6)?,
         model: model.map(|model| ModelChoice { model, effort }),
+        voice,
     };
     let team_id = team_id
         .map(|id| parse_uuid(1, &id).map(TeamId))
@@ -124,6 +137,19 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         profile,
         reports_to,
     ))
+}
+
+fn voice_text(voice: Voice) -> &'static str {
+    match voice {
+        Voice::Cadu => "cadu",
+        Voice::CaduHigh => "cadu-high",
+        Voice::Faber => "faber",
+        Voice::FaberHigh => "faber-high",
+        Voice::Jeff => "jeff",
+        Voice::JeffLow => "jeff-low",
+        Voice::Edresson => "edresson",
+        Voice::EdressonHigh => "edresson-high",
+    }
 }
 
 pub(super) fn read_outfit(row: &Row, column: usize) -> rusqlite::Result<Outfit> {

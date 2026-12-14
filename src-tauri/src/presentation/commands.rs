@@ -1,13 +1,16 @@
 use std::{path::PathBuf, sync::Arc};
 
-use tauri::State;
+use tauri::{
+    AppHandle, Emitter, State,
+    ipc::{InvokeBody, Request, Response},
+};
 use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, ModelChoiceDto, ModelDto,
-        NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto, PromptDto, ProposalDto,
-        ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
+        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
+        PromptDto, ProposalDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
@@ -27,7 +30,13 @@ use crate::{
         task::TaskId,
         team::TeamId,
     },
-    infrastructure::{acp::AcpRuntime, models::CliModels, plans::CliPlans, sqlite::SqliteDatabase},
+    infrastructure::{
+        acp::AcpRuntime,
+        models::CliModels,
+        plans::CliPlans,
+        sqlite::SqliteDatabase,
+        voice::{DownloadProgress, VoiceKit, VoicePart},
+    },
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
@@ -387,4 +396,96 @@ pub async fn finish_login(
     code: String,
 ) -> Result<(), CommandError> {
     Ok(plans.finish_login(provider.into(), &code).await?)
+}
+
+/// Megabytes still to download before dictating, or `None` when it is ready.
+#[tauri::command]
+pub fn missing_dictation(voice: State<'_, Arc<VoiceKit>>) -> Option<u64> {
+    megabytes(&voice.missing(&[VoicePart::Dictation]))
+}
+
+/// Megabytes still to download before hearing the agent, or `None` when it is ready.
+#[tauri::command(async)]
+pub fn missing_speech(
+    database: State<'_, Arc<SqliteDatabase>>,
+    voice: State<'_, Arc<VoiceKit>>,
+    agent_id: Uuid,
+) -> Result<Option<u64>, CommandError> {
+    let parts = speech_parts(&database, agent_id)?;
+    Ok(megabytes(&voice.missing(&parts)))
+}
+
+#[tauri::command]
+pub async fn install_dictation(
+    app: AppHandle,
+    voice: State<'_, Arc<VoiceKit>>,
+) -> Result<(), CommandError> {
+    Ok(voice
+        .install(&[VoicePart::Dictation], report_download(app))
+        .await?)
+}
+
+#[tauri::command]
+pub async fn install_speech(
+    app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
+    voice: State<'_, Arc<VoiceKit>>,
+    agent_id: Uuid,
+) -> Result<(), CommandError> {
+    let parts = speech_parts(&database, agent_id)?;
+    Ok(voice.install(&parts, report_download(app)).await?)
+}
+
+/// The body is the recording: mono, 16 kHz, 32-bit floats in little endian.
+#[tauri::command]
+pub async fn transcribe(
+    voice: State<'_, Arc<VoiceKit>>,
+    request: Request<'_>,
+) -> Result<String, CommandError> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(CommandError::invalid_audio());
+    };
+    if bytes.len() % 4 != 0 {
+        return Err(CommandError::invalid_audio());
+    }
+    let audio = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|sample| f32::from_le_bytes(*sample))
+        .collect();
+    Ok(voice.transcribe(audio).await?)
+}
+
+/// Returns a WAV file in the agent's voice.
+#[tauri::command]
+pub async fn read_aloud(
+    database: State<'_, Arc<SqliteDatabase>>,
+    voice: State<'_, Arc<VoiceKit>>,
+    agent_id: Uuid,
+    text: String,
+) -> Result<Response, CommandError> {
+    let wav = application::read_aloud::read_aloud(&**database, &**voice, AgentId(agent_id), &text)
+        .await?;
+    Ok(Response::new(wav))
+}
+
+fn speech_parts(database: &SqliteDatabase, agent_id: Uuid) -> Result<[VoicePart; 2], CommandError> {
+    let agent = AgentRepository::find(database, AgentId(agent_id))?
+        .ok_or_else(CommandError::agent_not_found)?;
+    Ok(VoicePart::for_voice(agent.voice()))
+}
+
+fn megabytes(missing: &[VoicePart]) -> Option<u64> {
+    let total = missing.iter().map(|part| part.megabytes()).sum();
+    (total > 0).then_some(total)
+}
+
+fn report_download(app: AppHandle) -> impl Fn(DownloadProgress) + Send + Sync + 'static {
+    move |progress| {
+        let payload = DownloadProgressDto::from(progress);
+        if let Err(error) = app.emit("voice-download", payload) {
+            eprintln!("could not emit voice-download: {error}");
+        }
+    }
 }

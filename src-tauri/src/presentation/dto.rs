@@ -19,7 +19,9 @@ use crate::{
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
+        voice::Voice,
     },
+    infrastructure::voice::DownloadProgress,
 };
 
 #[derive(Clone, Serialize)]
@@ -83,6 +85,64 @@ impl From<TeamChoiceInput> for TeamChoice {
         match choice {
             TeamChoiceInput::Existing { id } => Self::Existing(TeamId(id)),
             TeamChoiceInput::New { name } => Self::New { name },
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+pub struct DownloadProgressDto {
+    received: u64,
+    total: u64,
+}
+
+impl From<DownloadProgress> for DownloadProgressDto {
+    fn from(progress: DownloadProgress) -> Self {
+        Self {
+            received: progress.received,
+            total: progress.total,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VoiceDto {
+    Cadu,
+    CaduHigh,
+    Faber,
+    FaberHigh,
+    Jeff,
+    JeffLow,
+    Edresson,
+    EdressonHigh,
+}
+
+impl From<Voice> for VoiceDto {
+    fn from(voice: Voice) -> Self {
+        match voice {
+            Voice::Cadu => Self::Cadu,
+            Voice::CaduHigh => Self::CaduHigh,
+            Voice::Faber => Self::Faber,
+            Voice::FaberHigh => Self::FaberHigh,
+            Voice::Jeff => Self::Jeff,
+            Voice::JeffLow => Self::JeffLow,
+            Voice::Edresson => Self::Edresson,
+            Voice::EdressonHigh => Self::EdressonHigh,
+        }
+    }
+}
+
+impl From<VoiceDto> for Voice {
+    fn from(voice: VoiceDto) -> Self {
+        match voice {
+            VoiceDto::Cadu => Self::Cadu,
+            VoiceDto::CaduHigh => Self::CaduHigh,
+            VoiceDto::Faber => Self::Faber,
+            VoiceDto::FaberHigh => Self::FaberHigh,
+            VoiceDto::Jeff => Self::Jeff,
+            VoiceDto::JeffLow => Self::JeffLow,
+            VoiceDto::Edresson => Self::Edresson,
+            VoiceDto::EdressonHigh => Self::EdressonHigh,
         }
     }
 }
@@ -195,6 +255,8 @@ pub struct AgentDto {
     outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
+    /// Always set: an agent without a chosen voice has one picked for it.
+    voice: VoiceDto,
     reports_to: Option<Uuid>,
 }
 
@@ -210,6 +272,7 @@ impl From<Agent> for AgentDto {
             outfit: profile.outfit.into(),
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
+            voice: agent.voice().into(),
             reports_to: agent.reports_to().map(|id| id.0),
         }
     }
@@ -303,6 +366,8 @@ pub struct ProfileInput {
     outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
+    /// Candidates proposed by the CEO have none.
+    voice: Option<VoiceDto>,
 }
 
 impl From<ProfileInput> for AgentProfile {
@@ -319,6 +384,7 @@ impl From<ProfileInput> for AgentProfile {
             },
             provider: input.provider.into(),
             model: input.model.map(Into::into),
+            voice: input.voice.map(Into::into),
         }
     }
 }

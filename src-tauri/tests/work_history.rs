@@ -34,6 +34,7 @@ fn setup() -> (TempDir, SqliteDatabase, Seat) {
         outfit: Outfit::Dev,
         provider: Provider::Claude,
         model: None,
+        voice: None,
     };
     let agent = create_agent(&db, &db, project.team_id(), profile, None).unwrap();
     let seat = Seat::of(&agent, &project);

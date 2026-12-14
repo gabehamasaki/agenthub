@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::{project::Project, team::TeamId};
+use super::{project::Project, team::TeamId, voice::Voice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgentId(pub Uuid);
@@ -37,6 +37,8 @@ pub struct AgentProfile {
     pub provider: Provider,
     /// `None` uses the model that the CLI is set to.
     pub model: Option<ModelChoice>,
+    /// `None` gives the agent a voice of its own, picked from its id.
+    pub voice: Option<Voice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +101,7 @@ impl Agent {
             outfit: Outfit::Leader,
             provider,
             model,
+            voice: None,
         };
         Ok(Self::restore(
             AgentId(Uuid::new_v4()),
@@ -121,6 +124,12 @@ impl Agent {
             profile,
             reports_to,
         }
+    }
+
+    pub fn voice(&self) -> Voice {
+        let voices = Voice::ALL;
+        let picked = usize::from(self.id.0.as_bytes()[0]) % voices.len();
+        self.profile.voice.unwrap_or(voices[picked])
     }
 
     /// The CEO may change everything but the role.
@@ -191,6 +200,7 @@ mod tests {
             outfit: Outfit::Dev,
             provider: Provider::Claude,
             model: None,
+            voice: None,
         }
     }
 
@@ -282,5 +292,23 @@ mod tests {
             dev.change_manager(Some(outsider.id()), &[outsider]),
             Err(AgentError::ManagerOutsideTeam)
         );
+    }
+
+    #[test]
+    fn each_agent_keeps_a_voice_until_one_is_chosen() {
+        let team = TeamId(Uuid::new_v4());
+        let voices: Vec<_> = (0..40)
+            .map(|_| Agent::create(team, profile("Zeca")).unwrap().voice())
+            .collect();
+        assert!(Voice::ALL.iter().all(|voice| voices.contains(voice)));
+
+        let mut agent = Agent::create(team, profile("Zeca")).unwrap();
+        assert_eq!(agent.voice(), agent.clone().voice());
+        let chosen = AgentProfile {
+            voice: Some(Voice::JeffLow),
+            ..profile("Zeca")
+        };
+        agent.change_profile(chosen).unwrap();
+        assert_eq!(agent.voice(), Voice::JeffLow);
     }
 }

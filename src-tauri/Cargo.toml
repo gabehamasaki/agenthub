@@ -18,7 +18,9 @@ tauri-plugin-opener = "2.7.3"
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["sync", "rt", "time", "macros", "process", "io-util", "net"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
+ureq = "3"
 uuid = { version = "1.29.3", features = ["serde", "v4"] }
+whisper-rs = "0.16"
 
 [dev-dependencies]
 tempfile = "3.27.0"
@@ -26,3 +28,10 @@ tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "sync", "
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1.0"
+
+# Whisper is too slow to dictate with when built without optimizations.
+[profile.dev.package.whisper-rs-sys]
+opt-level = 3

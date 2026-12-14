@@ -228,6 +228,7 @@ fn profile(name: &str) -> AgentProfile {
         outfit: Outfit::Dev,
         provider: Provider::Claude,
         model: None,
+        voice: None,
     }
 }
 

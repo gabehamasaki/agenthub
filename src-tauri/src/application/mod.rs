@@ -9,6 +9,7 @@ pub mod hub;
 pub mod ports;
 mod project_files;
 pub mod prompts;
+pub mod read_aloud;
 pub mod task_runner;
 pub mod team_choice;
 pub mod update_agent;

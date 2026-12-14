@@ -91,6 +91,7 @@ impl Office {
             outfit: Outfit::Dev,
             provider: Provider::Claude,
             model: None,
+            voice: None,
         };
         let zeca = create_agent(&*db, &*db, project.team_id(), profile, None).unwrap();
         let events = RecordedEvents::default();

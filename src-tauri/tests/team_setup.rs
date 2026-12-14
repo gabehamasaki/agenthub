@@ -16,6 +16,7 @@ use agenthub_lib::{
         seat::Seat,
         task::Task,
         team::TeamId,
+        voice::Voice,
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -96,6 +97,7 @@ fn profile(name: &str, outfit: Outfit, provider: Provider) -> AgentProfile {
             model: "opus".into(),
             effort: Some("high".into()),
         }),
+        voice: Some(Voice::JeffLow),
     }
 }
 

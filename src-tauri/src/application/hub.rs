@@ -486,6 +486,7 @@ fn read_candidates(
                     },
                     provider,
                     model: None,
+                    voice: None,
                 },
                 manager,
             },

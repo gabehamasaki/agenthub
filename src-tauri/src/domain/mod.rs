@@ -8,3 +8,4 @@ pub mod repositories;
 pub mod seat;
 pub mod task;
 pub mod team;
+pub mod voice;

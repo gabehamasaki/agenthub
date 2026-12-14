@@ -9,8 +9,9 @@ use crate::{
         describe_project::DescribeProjectError,
         documents::DocumentError,
         hire_team::HireTeamError,
-        ports::{LoginError, RuntimeError},
+        ports::{LoginError, RuntimeError, SpeechError},
         prompts::PromptError,
+        read_aloud::ReadAloudError,
         task_runner::TaskRunnerError,
         team_choice::TeamChoiceError,
         update_agent::UpdateAgentError,
@@ -22,6 +23,7 @@ use crate::{
         task::TaskError,
         team::TeamError,
     },
+    infrastructure::voice::VoiceError,
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -36,6 +38,43 @@ impl CommandError {
         Self {
             code,
             detail: error.to_string(),
+        }
+    }
+}
+
+impl CommandError {
+    pub fn invalid_audio() -> Self {
+        Self::new("invalidAudio", &"the recording is not 32-bit floats")
+    }
+
+    pub fn agent_not_found() -> Self {
+        Self::new("agentNotFound", &"agent not found")
+    }
+}
+
+impl From<VoiceError> for CommandError {
+    fn from(error: VoiceError) -> Self {
+        let code = match error {
+            VoiceError::Download(_) | VoiceError::WrongSize(..) => "voiceDownloadFailed",
+            VoiceError::NotInstalled => "voiceNotInstalled",
+            VoiceError::Unsupported => "voiceUnsupported",
+            VoiceError::NothingHeard => "nothingHeard",
+            VoiceError::Engine(_) | VoiceError::Io(_) => "voiceFailed",
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<ReadAloudError> for CommandError {
+    fn from(error: ReadAloudError) -> Self {
+        match error {
+            ReadAloudError::AgentNotFound => Self::new("agentNotFound", &error),
+            ReadAloudError::BlankText => Self::new("blankText", &error),
+            ReadAloudError::Speech(SpeechError::NotInstalled) => {
+                Self::new("voiceNotInstalled", &error)
+            }
+            ReadAloudError::Speech(SpeechError::Failed(_)) => Self::new("voiceFailed", &error),
+            ReadAloudError::Repository(error) => error.into(),
         }
     }
 }

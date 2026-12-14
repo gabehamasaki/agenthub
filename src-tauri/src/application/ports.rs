@@ -9,6 +9,7 @@ use crate::domain::{
     project::{Project, ProjectId},
     seat::Seat,
     task::Task,
+    voice::Voice,
 };
 
 pub struct TurnRequest {
@@ -203,4 +204,22 @@ pub trait PlanAccounts {
         provider: Provider,
         code: &str,
     ) -> impl Future<Output = Result<(), LoginError>> + Send;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SpeechError {
+    #[error("the voice is not downloaded yet")]
+    NotInstalled,
+    #[error("the voice could not read the text: {0}")]
+    Failed(String),
+}
+
+/// Reads text aloud on the user's machine.
+pub trait Speech {
+    /// Returns a WAV file.
+    fn read_aloud(
+        &self,
+        text: &str,
+        voice: Voice,
+    ) -> impl Future<Output = Result<Vec<u8>, SpeechError>> + Send;
 }

@@ -9,9 +9,11 @@ use application::{hub::Hub, task_runner::TaskRunner};
 use infrastructure::{
     acp::AcpRuntime,
     hub_server::{self, HubDoor},
+    microphone,
     models::CliModels,
     plans::CliPlans,
     sqlite::SqliteDatabase,
+    voice::VoiceKit,
 };
 use presentation::{
     commands::{self, OfficeRunner},
@@ -54,6 +56,8 @@ pub fn run() {
             app.manage(Arc::new(runner));
             app.manage(plans);
             app.manage(CliModels::default());
+            app.manage(Arc::new(VoiceKit::new(data_directory.join("voice"))));
+            microphone::allow_dictation(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -77,6 +81,12 @@ pub fn run() {
             commands::list_documents,
             commands::read_document,
             commands::find_project_files,
+            commands::missing_dictation,
+            commands::missing_speech,
+            commands::install_dictation,
+            commands::install_speech,
+            commands::transcribe,
+            commands::read_aloud,
             commands::list_tasks,
             commands::list_entries,
             commands::assign_task,
