@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { type Actor, destinationOf, seatActor, stepActor } from "./actor.ts";
 import { findPath, freeTiles, isSameTile, planRoom, type Tile } from "./room-plan.ts";
 
-const FRAME = 1 / 30;
+const FRAME = 1 / 12;
 
 function seeded(seed: number): () => number {
   let state = seed;
@@ -53,7 +53,7 @@ test("a path goes one tile at a time and avoids furniture and the seats of other
 
 test("whoever is free leaves the desk and never stands on furniture", () => {
   const visited = new Set<string>();
-  const { plan } = run(5, 120, false, (actors) => {
+  const { plan } = run(5, 300, false, (actors) => {
     for (const { position, path } of actors) {
       if (path.length === 0) visited.add(`${position.x},${position.y}`);
     }
@@ -65,13 +65,13 @@ test("whoever is free leaves the desk and never stands on furniture", () => {
 });
 
 test("whoever gets work interrupts the stroll and types at their own desk", () => {
-  const strolling = run(5, 7, false, () => {}).actors;
+  const strolling = run(5, 12, false, () => {}).actors;
   assert.ok(strolling.some(({ motion }) => motion === "walk"));
   let previous: Tile[] = strolling.map(({ position }) => position);
   const { plan, actors } = run(5, 15, true, (current) => {
     current.forEach(({ position }, index) => {
       const jump = Math.hypot(position.x - previous[index].x, position.y - previous[index].y);
-      assert.ok(jump < 0.2, "moved without walking");
+      assert.ok(jump < 0.3, "moved without walking");
     });
     previous = current.map(({ position }) => position);
   }, strolling);

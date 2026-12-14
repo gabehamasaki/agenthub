@@ -11,10 +11,10 @@ interface RoomProps {
   onSelect: (memberId: string) => void;
 }
 
-/** Enough for pixel art, and light on the processor of an app that stays open all day. */
-const FRAME_SECONDS = 1 / 20;
+/** Enough for pixel art. Without a video card, each frame costs over 1% of a processor core. */
+const FRAME_SECONDS = 1 / 12;
 /** After a pause, such as a hidden window, nobody jumps ahead. */
-const LONGEST_STEP_SECONDS = 0.1;
+const LONGEST_STEP_SECONDS = 0.2;
 /** The art is drawn small. Below twice its size, names and gestures are hard to make out. */
 const SMALLEST_ZOOM = 2;
 
@@ -134,8 +134,7 @@ function useScene(
   const pose = useEffectEvent((actors: Actor[], time: number) => {
     onMoved(actors);
     return actors.map((actor, index) =>
-      // Not everyone in step: each one is a little ahead of the previous.
-      poseCharacter(plan, members[index].outfit, actor, time + index * 0.4),
+      poseCharacter(plan, members[index].outfit, actor, time, index),
     );
   });
 

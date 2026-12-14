@@ -4,8 +4,8 @@ import { findPath, freeTiles, isSameTile, type RoomPlan, type Tile } from "./roo
 const STROLL_SPEED = 1.3;
 const HURRY_SPEED = 2.6;
 /** Seconds standing between two strolls. */
-const SHORTEST_PAUSE = 3;
-const LONGEST_PAUSE = 10;
+const SHORTEST_PAUSE = 5;
+const LONGEST_PAUSE = 25;
 /** How much closer to the desk than the middle of the tile, so that the hands reach the laptop. */
 const DESK_REACH = 0.375;
 

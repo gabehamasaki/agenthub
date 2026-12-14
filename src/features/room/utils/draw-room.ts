@@ -64,15 +64,19 @@ export interface Character {
   feet: Tile;
 }
 
-/** `time` is in seconds. */
+/**
+ * `time` is in seconds. `lead` is how many poses ahead of the others this character is: they
+ * differ, but still change at the same moment, so a quiet room is seldom drawn again.
+ */
 export function poseCharacter(
   plan: RoomPlan,
   outfit: CharacterOutfit,
   actor: Actor,
   time: number,
+  lead: number,
 ): Character {
   const first = MOTIONS.indexOf(actor.motion) + (actor.view === "back" ? MOTIONS.length : 0);
-  const step = Math.floor(time * FRAMES_PER_SECOND[actor.motion]) % FRAMES_PER_MOTION;
+  const step = (Math.floor(time * FRAMES_PER_SECOND[actor.motion]) + lead) % FRAMES_PER_MOTION;
   return {
     outfit,
     frame: first * FRAMES_PER_MOTION + step,
