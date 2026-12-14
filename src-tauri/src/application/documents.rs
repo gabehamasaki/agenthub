@@ -12,6 +12,8 @@ use crate::domain::{
 
 /// Rendering a bigger text would freeze the screen.
 const MAX_BYTES: u64 = 1024 * 1024;
+/// Enough for a list under the composer.
+const MAX_MATCHES: usize = 30;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DocumentError {
@@ -38,6 +40,22 @@ pub fn list_documents(
 ) -> Result<Vec<String>, DocumentError> {
     let project = find_project(projects, project_id)?;
     list_project_files(project.path(), is_markdown).map_err(DocumentError::UnreadableDirectory)
+}
+
+/// Files of any kind whose path contains `query`, ignoring case, the shortest paths first.
+pub fn find_files(
+    projects: &impl ProjectRepository,
+    project_id: ProjectId,
+    query: &str,
+) -> Result<Vec<String>, DocumentError> {
+    let project = find_project(projects, project_id)?;
+    let query = query.to_lowercase();
+    let matches = |path: &Path| path.to_string_lossy().to_lowercase().contains(&query);
+    let mut files =
+        list_project_files(project.path(), matches).map_err(DocumentError::UnreadableDirectory)?;
+    files.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+    files.truncate(MAX_MATCHES);
+    Ok(files)
 }
 
 /// `path` may come from a link an agent wrote, so it is not trusted to stay in the project.

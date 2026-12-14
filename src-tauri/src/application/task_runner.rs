@@ -16,7 +16,7 @@ use super::{
         AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
         PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
     },
-    prompts::{self, render},
+    prompts::{self, name_requested_skills, render},
 };
 use crate::domain::{
     agent::{Agent, Provider},
@@ -272,7 +272,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .store
             .chat_of(seat)?
             .filter(|chat| chat.provider == agent.profile().provider);
-        let request = self.turn_request(&agent, &project, chat.as_ref(), task.description())?;
+        let prompt = name_requested_skills(task.description(), agent.is_ceo());
+        let request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
         let recorder = Arc::new(TurnRecorder {
             runner: Arc::clone(self),
             seat,

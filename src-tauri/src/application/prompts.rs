@@ -137,6 +137,27 @@ pub fn reset_prompt(store: &impl PromptRepository, id: &str) -> Result<(), Repos
     store.forget_prompt(id)
 }
 
+/// The CLIs take a message that starts with "/" for one of their own commands, so the skills that
+/// the user names as `/name` are listed in a line before the message.
+pub fn name_requested_skills(text: &str, is_ceo: bool) -> String {
+    let named: Vec<_> = text
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix('/'))
+        .map(|word| word.trim_end_matches(|c: char| !c.is_alphanumeric()))
+        .collect();
+    let requested: Vec<_> = skills_for(is_ceo)
+        .filter(|skill| named.contains(&skill.id))
+        .map(|skill| skill.id)
+        .collect();
+    if requested.is_empty() {
+        return text.to_owned();
+    }
+    format!(
+        "Skills pedidas: {}. Leia cada uma com use_skill antes de começar.\n\n{text}",
+        requested.join(", ")
+    )
+}
+
 pub fn skills_for(is_ceo: bool) -> impl Iterator<Item = &'static Prompt> {
     PROMPTS.iter().filter(move |prompt| match prompt.kind {
         PromptKind::Base => false,
@@ -161,4 +182,25 @@ pub fn render(
         text = text.replace("\n\n\n", "\n\n");
     }
     Ok(text.trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_the_skills_that_the_agent_may_use() {
+        let text = "Escreva o /readme, depois /hiring. Pasta /tmp/x";
+        assert_eq!(
+            name_requested_skills(text, false),
+            format!(
+                "Skills pedidas: readme. Leia cada uma com use_skill antes de começar.\n\n{text}"
+            )
+        );
+        assert!(name_requested_skills(text, true).starts_with("Skills pedidas: hiring, readme."));
+        assert_eq!(
+            name_requested_skills("Sem skill: a/readme", true),
+            "Sem skill: a/readme"
+        );
+    }
 }

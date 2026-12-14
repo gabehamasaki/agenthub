@@ -76,6 +76,7 @@ pub fn run() {
             commands::reset_prompt,
             commands::list_documents,
             commands::read_document,
+            commands::find_project_files,
             commands::list_tasks,
             commands::list_entries,
             commands::assign_task,

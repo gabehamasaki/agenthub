@@ -255,6 +255,20 @@ pub fn list_documents(
 }
 
 #[tauri::command(async)]
+pub fn find_project_files(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    query: String,
+) -> Result<Vec<String>, CommandError> {
+    let project_id = ProjectId(project_id);
+    Ok(application::documents::find_files(
+        &**database,
+        project_id,
+        &query,
+    )?)
+}
+
+#[tauri::command(async)]
 pub fn read_document(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,

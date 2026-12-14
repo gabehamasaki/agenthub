@@ -3,7 +3,7 @@ use std::{fs, os::unix::fs::symlink, path::Path};
 use agenthub_lib::{
     application::{
         create_project::create_project,
-        documents::{DocumentError, list_documents, read_document},
+        documents::{DocumentError, find_files, list_documents, read_document},
         team_choice::TeamChoice,
     },
     domain::project::ProjectId,
@@ -88,4 +88,22 @@ fn reads_nothing_else() {
         setup.read("huge.md"),
         Err(DocumentError::TooLarge)
     ));
+}
+
+#[test]
+fn finds_any_file_by_part_of_its_path() {
+    let setup = Setup::new();
+    fs::create_dir_all(setup.directory.path().join("shop/src/cart")).unwrap();
+    for path in [
+        "shop/src/cart/total.ts",
+        "shop/src/Cart.tsx",
+        "shop/package.json",
+        "shop/docs/cart.md",
+    ] {
+        setup.write(path, "");
+    }
+    let found = find_files(&setup.database, setup.project_id, "CART").unwrap();
+    assert_eq!(found, ["docs/cart.md", "src/Cart.tsx", "src/cart/total.ts"]);
+    let all = find_files(&setup.database, setup.project_id, "").unwrap();
+    assert_eq!(all.len(), 4);
 }
