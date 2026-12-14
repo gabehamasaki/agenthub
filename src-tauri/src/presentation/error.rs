@@ -23,7 +23,7 @@ use crate::{
         task::TaskError,
         team::TeamError,
     },
-    infrastructure::voice::VoiceError,
+    infrastructure::{cli_installer::InstallError, voice::VoiceError},
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -188,6 +188,12 @@ impl From<RuntimeError> for CommandError {
             RuntimeError::Unexpected(_) => "cliFailure",
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<InstallError> for CommandError {
+    fn from(error: InstallError) -> Self {
+        Self::new("installFailed", &error)
     }
 }
 

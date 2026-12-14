@@ -1,6 +1,6 @@
 //! Lists the models of each CLI. See `docs/acp-findings.md`.
 
-use std::{env, path::PathBuf, process::Stdio, time::Duration};
+use std::{env, path::PathBuf, process::Stdio, sync::Arc, time::Duration};
 
 use agent_client_protocol::{
     AcpAgent, AcpAgentConfig, Agent, Client, Error,
@@ -12,6 +12,7 @@ use tokio::{process::Command, time::timeout};
 use super::{
     acp::{ConfigOptions, find_program, find_select, runtime_error, set_option},
     process::windowless,
+    sqlite::SqliteDatabase,
 };
 use crate::{
     application::ports::{Effort, Model, ModelCatalog, RuntimeError},
@@ -68,9 +69,45 @@ impl CliModels {
     }
 }
 
-impl ModelCatalog for CliModels {
+/// Answers with the list kept in the database, so the CLI is asked only once per launch.
+#[derive(Clone)]
+pub struct CachedModels {
+    cli: CliModels,
+    database: Arc<SqliteDatabase>,
+}
+
+impl CachedModels {
+    pub fn new(cli: CliModels, database: Arc<SqliteDatabase>) -> Self {
+        Self { cli, database }
+    }
+
+    /// Asks the CLI and keeps its list. Returns the list only when it changed.
+    pub async fn refresh(&self, provider: Provider) -> Result<Option<Vec<Model>>, RuntimeError> {
+        let models = self.cli.list(provider).await?;
+        if self.kept(provider)?.as_ref() == Some(&models) {
+            return Ok(None);
+        }
+        self.database
+            .keep_models(provider, &models)
+            .map_err(|error| RuntimeError::Unexpected(error.to_string()))?;
+        Ok(Some(models))
+    }
+
+    fn kept(&self, provider: Provider) -> Result<Option<Vec<Model>>, RuntimeError> {
+        self.database
+            .kept_models(provider)
+            .map_err(|error| RuntimeError::Unexpected(error.to_string()))
+    }
+}
+
+impl ModelCatalog for CachedModels {
     async fn list(&self, provider: Provider) -> Result<Vec<Model>, RuntimeError> {
-        CliModels::list(self, provider).await
+        if let Some(models) = self.kept(provider)? {
+            return Ok(models);
+        }
+        self.refresh(provider).await?;
+        self.kept(provider)?
+            .ok_or_else(|| RuntimeError::Unexpected("the CLI listed no models".into()))
     }
 }
 

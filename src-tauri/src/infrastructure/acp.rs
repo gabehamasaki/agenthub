@@ -6,7 +6,7 @@ use std::{
     ffi::OsString,
     io,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 
@@ -156,6 +156,13 @@ impl AgentRuntime for AcpRuntime {
     }
 }
 
+static INSTALL_FOLDERS: OnceLock<Vec<PathBuf>> = OnceLock::new();
+
+/// Where `find_program` looks after the `PATH`, which the app read before any CLI it installs.
+pub fn also_look_in(folders: Vec<PathBuf>) {
+    INSTALL_FOLDERS.get_or_init(|| folders);
+}
+
 /// The full path, since only a shell finds `agy.cmd` when asked for `agy` on Windows. There, the
 /// name without an extension is usually a script for the Unix-like shells.
 pub(super) fn find_program(program: &Path) -> Option<PathBuf> {
@@ -173,7 +180,9 @@ pub(super) fn find_program(program: &Path) -> Option<PathBuf> {
         names.push(program.into());
     }
     let folders = match program.components().count() {
-        1 => env::split_paths(&env::var_os("PATH")?).collect(),
+        1 => env::split_paths(&env::var_os("PATH")?)
+            .chain(INSTALL_FOLDERS.get().cloned().unwrap_or_default())
+            .collect(),
         _ => vec![PathBuf::new()],
     };
     folders

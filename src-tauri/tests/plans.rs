@@ -6,9 +6,15 @@ use std::{
 };
 
 use agenthub_lib::{
-    application::ports::{LoginError, Model, PlanAccounts, PlanLimit, PlanWindow, RuntimeError},
+    application::ports::{
+        LoginError, Model, ModelCatalog, PlanAccounts, PlanLimit, PlanWindow, RuntimeError,
+    },
     domain::agent::Provider,
-    infrastructure::{models::CliModels, plans::CliPlans},
+    infrastructure::{
+        models::{CachedModels, CliModels},
+        plans::CliPlans,
+        sqlite::SqliteDatabase,
+    },
 };
 use tempfile::TempDir;
 
@@ -163,6 +169,34 @@ async fn lists_the_models_of_both_clis_with_their_efforts() {
         summary(Provider::Antigravity).await,
         ["neon|Neon|low,high", "maestro|Maestro (Argon)|"]
     );
+}
+
+#[tokio::test]
+async fn keeps_the_models_and_asks_the_cli_again_only_to_see_changes() {
+    let (directory, _) = setup(false);
+    let program = cli(directory.path());
+    let db = std::sync::Arc::new(SqliteDatabase::open(&directory.path().join("db")).unwrap());
+    let models = CachedModels::new(CliModels::new(program.clone(), program), db.clone());
+    let ids = |models: Vec<Model>| -> Vec<String> { models.into_iter().map(|m| m.id).collect() };
+
+    let listed = ModelCatalog::list(&models, Provider::Claude).await.unwrap();
+    assert_eq!(ids(listed), ["opus", "haiku"]);
+    assert_eq!(models.refresh(Provider::Claude).await.unwrap(), None);
+
+    db.keep_models(Provider::Claude, &[]).unwrap();
+    let changed = models.refresh(Provider::Claude).await.unwrap().unwrap();
+    assert_eq!(ids(changed), ["opus", "haiku"]);
+
+    let missing = directory.path().join("no-such-cli");
+    let offline = CachedModels::new(CliModels::new(missing.clone(), missing), db);
+    let kept = ModelCatalog::list(&offline, Provider::Claude)
+        .await
+        .unwrap();
+    assert_eq!(ids(kept), ["opus", "haiku"]);
+    assert!(matches!(
+        ModelCatalog::list(&offline, Provider::Antigravity).await,
+        Err(RuntimeError::ProgramNotFound(_))
+    ));
 }
 
 #[cfg(unix)]

@@ -1,16 +1,18 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, TaskDto};
+use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, ProviderDto, TaskDto};
 use crate::{
     application::ports::{LiveAgent, OfficeEvents},
     domain::{
+        agent::Provider,
         chat::ContextUsage,
         conversation::Entry,
         project::{Project, ProjectId},
         seat::Seat,
         task::Task,
     },
+    infrastructure::models::CachedModels,
 };
 
 #[derive(Clone)]
@@ -48,5 +50,16 @@ impl OfficeEvents for TauriEvents {
 
     fn proposal_changed(&self, project_id: ProjectId) {
         self.emit("proposal-changed", project_id.0);
+    }
+}
+
+/// Asks each CLI for its models once per launch, and tells the screen only when a list changed.
+pub async fn refresh_models(events: TauriEvents, models: CachedModels) {
+    for provider in [Provider::Claude, Provider::Antigravity] {
+        match models.refresh(provider).await {
+            Ok(Some(_)) => events.emit("models-changed", ProviderDto::from(provider)),
+            Ok(None) => {}
+            Err(error) => eprintln!("could not list the models: {error}"),
+        }
     }
 }

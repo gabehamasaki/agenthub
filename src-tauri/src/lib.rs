@@ -7,10 +7,11 @@ use std::sync::Arc;
 
 use application::{hub::Hub, task_runner::TaskRunner};
 use infrastructure::{
-    acp::AcpRuntime,
+    acp::{self, AcpRuntime},
+    cli_installer::CliInstaller,
     hub_server::{self, HubDoor},
     microphone,
-    models::CliModels,
+    models::{CachedModels, CliModels},
     plans::CliPlans,
     sqlite::SqliteDatabase,
     voice::VoiceKit,
@@ -30,15 +31,22 @@ pub fn run() {
             std::fs::create_dir_all(&data_directory)?;
             let database = Arc::new(SqliteDatabase::open(&data_directory.join("agenthub.db"))?);
             let events = TauriEvents(app.handle().clone());
+            let installer = CliInstaller::new(data_directory.join("clis"));
+            acp::also_look_in(installer.program_folders());
             let plans = CliPlans::default();
+            let models = CachedModels::new(CliModels::default(), Arc::clone(&database));
             let program = std::env::current_exe()?;
             let (door, listener) = HubDoor::listen(program.clone())?;
             let hub = Hub::new(
                 Arc::clone(&database),
                 plans.clone(),
-                CliModels::default(),
+                models.clone(),
                 events.clone(),
             );
+            tauri::async_runtime::spawn(presentation::events::refresh_models(
+                events.clone(),
+                models.clone(),
+            ));
             let runner: OfficeRunner = TaskRunner::new(
                 Arc::clone(&database),
                 AcpRuntime::installed(program).with_hub(door.clone()),
@@ -53,7 +61,8 @@ pub fn run() {
             app.manage(database);
             app.manage(Arc::new(runner));
             app.manage(plans);
-            app.manage(CliModels::default());
+            app.manage(installer);
+            app.manage(models);
             app.manage(Arc::new(VoiceKit::new(data_directory.join("voice"))));
             microphone::allow_dictation(app)?;
             Ok(())
@@ -79,6 +88,8 @@ pub fn run() {
             commands::list_documents,
             commands::read_document,
             commands::find_project_files,
+            commands::missing_voices,
+            commands::install_voices,
             commands::missing_dictation,
             commands::missing_speech,
             commands::install_dictation,
@@ -94,6 +105,7 @@ pub fn run() {
             commands::answer_permission,
             commands::list_models,
             commands::list_plan_limits,
+            commands::install_cli,
             commands::start_login,
             commands::finish_login,
         ])

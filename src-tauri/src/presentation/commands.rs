@@ -9,14 +9,18 @@ use uuid::Uuid;
 use super::{
     dto::{
         AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
-        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
-        PromptDto, ProposalDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
+        ProjectDto, PromptDto, ProposalDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
 };
 use crate::{
-    application::{self, ports::PlanAccounts, task_runner::TaskRunner},
+    application::{
+        self,
+        ports::{ModelCatalog, PlanAccounts},
+        task_runner::TaskRunner,
+    },
     domain::{
         agent::AgentId,
         agent_name,
@@ -32,7 +36,8 @@ use crate::{
     },
     infrastructure::{
         acp::AcpRuntime,
-        models::CliModels,
+        cli_installer::CliInstaller,
+        models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
         voice::{DownloadProgress, VoiceKit, VoicePart},
@@ -365,10 +370,10 @@ pub fn answer_permission(
 
 #[tauri::command]
 pub async fn list_models(
-    models: State<'_, CliModels>,
+    models: State<'_, CachedModels>,
     provider: ProviderDto,
 ) -> Result<Vec<ModelDto>, CommandError> {
-    let models = models.list(provider.into()).await?;
+    let models = ModelCatalog::list(&*models, provider.into()).await?;
     Ok(models.into_iter().map(Into::into).collect())
 }
 
@@ -379,6 +384,14 @@ pub async fn list_plan_limits(
 ) -> Result<Vec<PlanLimitDto>, CommandError> {
     let limits = plans.limits(provider.into()).await?;
     Ok(limits.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command]
+pub async fn install_cli(
+    installer: State<'_, CliInstaller>,
+    provider: ProviderDto,
+) -> Result<(), CommandError> {
+    Ok(installer.install(provider.into()).await?)
 }
 
 #[tauri::command]
@@ -413,6 +426,32 @@ pub fn missing_speech(
 ) -> Result<Option<u64>, CommandError> {
     let parts = speech_parts(&database, agent_id)?;
     Ok(megabytes(&voice.missing(&parts)))
+}
+
+/// For the first launch, before the user needs them.
+#[tauri::command(async)]
+pub fn missing_voices(voice: State<'_, Arc<VoiceKit>>) -> MissingVoicesDto {
+    MissingVoicesDto {
+        dictation: megabytes(&voice.missing(&[VoicePart::Dictation])),
+        speech: megabytes(&voice.missing(&VoicePart::every_voice())),
+    }
+}
+
+#[tauri::command]
+pub async fn install_voices(
+    app: AppHandle,
+    voice: State<'_, Arc<VoiceKit>>,
+    dictation: bool,
+    speech: bool,
+) -> Result<(), CommandError> {
+    let mut parts = Vec::new();
+    if dictation {
+        parts.push(VoicePart::Dictation);
+    }
+    if speech {
+        parts.extend(VoicePart::every_voice());
+    }
+    Ok(voice.install(&parts, report_download(app)).await?)
 }
 
 #[tauri::command]

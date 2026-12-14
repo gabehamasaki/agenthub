@@ -25,7 +25,7 @@ use agenthub_lib::{
     infrastructure::{
         acp::AcpRuntime,
         hub_server::{self, HubDoor},
-        models::CliModels,
+        models::{CachedModels, CliModels},
         plans::CliPlans,
         sqlite::SqliteDatabase,
     },
@@ -66,7 +66,8 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
 
     let program = env!("CARGO_BIN_EXE_agenthub");
     let (door, listener) = HubDoor::listen(program.into()).unwrap();
-    let hub = Hub::new(db, CliPlans::default(), CliModels::default(), Silence);
+    let models = CachedModels::new(CliModels::default(), Arc::clone(&db));
+    let hub = Hub::new(db, CliPlans::default(), models, Silence);
     tokio::spawn(hub_server::serve(listener, door.clone(), Arc::new(hub)));
 
     let log = directory.path().join("log");

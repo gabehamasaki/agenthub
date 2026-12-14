@@ -89,6 +89,13 @@ impl From<TeamChoiceInput> for TeamChoice {
     }
 }
 
+/// Megabytes still to download for each feature, `None` when it is ready.
+#[derive(Serialize)]
+pub struct MissingVoicesDto {
+    pub dictation: Option<u64>,
+    pub speech: Option<u64>,
+}
+
 #[derive(Clone, Serialize)]
 pub struct DownloadProgressDto {
     received: u64,
@@ -167,7 +174,7 @@ impl From<Outfit> for OutfitDto {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ProviderDto {
     Claude,

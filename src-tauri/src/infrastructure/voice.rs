@@ -26,16 +26,22 @@ pub enum VoicePart {
     Speaker(Speaker),
 }
 
-struct Download {
-    url: &'static str,
-    file: &'static str,
+pub(super) struct Download {
+    pub url: &'static str,
+    pub file: &'static str,
     /// Checked after the download, so a changed or broken file is never used.
-    bytes: u64,
+    pub bytes: u64,
 }
 
 impl VoicePart {
     pub fn for_voice(voice: Voice) -> [VoicePart; 2] {
         [VoicePart::Engine, VoicePart::Speaker(voice.speaker())]
+    }
+
+    /// The engine and every speaker, so that each agent already has its voice.
+    pub fn every_voice() -> Vec<VoicePart> {
+        let speakers = Speaker::ALL.map(VoicePart::Speaker);
+        [VoicePart::Engine].into_iter().chain(speakers).collect()
     }
 
     fn downloads(self) -> Vec<Download> {
@@ -221,7 +227,7 @@ impl VoiceKit {
                     received += fetch(&download, &folder, report)?;
                 }
                 if part == VoicePart::Engine {
-                    unpack_engine(&folder)?;
+                    unpack(VoicePart::Engine.downloads()[0].file, &folder)?;
                 }
             }
             Ok(())
@@ -336,7 +342,11 @@ fn threads() -> i32 {
 }
 
 /// Writes to a `.part` file first, so an interrupted download is never taken as done.
-fn fetch(download: &Download, folder: &Path, progress: impl Fn(u64)) -> Result<u64, VoiceError> {
+pub(super) fn fetch(
+    download: &Download,
+    folder: &Path,
+    progress: impl Fn(u64),
+) -> Result<u64, VoiceError> {
     let target = folder.join(download.file);
     let partial = folder.join(format!("{}.part", download.file));
     let mut response = ureq::get(download.url)
@@ -375,8 +385,8 @@ fn fetch(download: &Download, folder: &Path, progress: impl Fn(u64)) -> Result<u
 }
 
 /// Windows 10 and later ship a `tar` that also opens zip files.
-fn unpack_engine(folder: &Path) -> Result<(), VoiceError> {
-    let archive = folder.join(VoicePart::Engine.downloads()[0].file);
+pub(super) fn unpack(file: &str, folder: &Path) -> Result<(), VoiceError> {
+    let archive = folder.join(file);
     let status = windowless("tar")
         .arg("-xf")
         .arg(&archive)
@@ -384,7 +394,7 @@ fn unpack_engine(folder: &Path) -> Result<(), VoiceError> {
         .arg(folder)
         .status()?;
     if !status.success() {
-        return Err(VoiceError::Engine("could not unpack Piper".into()));
+        return Err(VoiceError::Engine(format!("could not unpack {file}")));
     }
     fs::remove_file(archive)?;
     Ok(())

@@ -7,6 +7,15 @@ pub enum Speaker {
     Edresson,
 }
 
+impl Speaker {
+    pub const ALL: [Speaker; 4] = [
+        Speaker::Cadu,
+        Speaker::Faber,
+        Speaker::Jeff,
+        Speaker::Edresson,
+    ];
+}
+
 /// How an agent sounds: a speaker, raised or lowered so that raccoons do not all sound alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Voice {
