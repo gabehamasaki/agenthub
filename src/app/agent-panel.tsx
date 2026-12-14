@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
 import { ContextRing, contextShare } from "../features/agents/components/context-ring";
@@ -6,6 +7,7 @@ import { Face } from "../features/agents/components/face";
 import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/types/agent";
 import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
+import { useAllowEverything } from "../features/projects/api/projects";
 import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
 import { DictationButton } from "../features/voice/components/dictation-button";
@@ -38,7 +40,12 @@ export function AgentPanel({
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
   const prompts = usePrompts();
+  const ceo = useCeo();
+  const allowEverything = useAllowEverything(projectId);
   const isCeo = agent.teamId === null;
+  const permission = live?.permissions[0];
+  const nameOf = (agentId: string) =>
+    [ceo.data, ...team].find((member) => member?.id === agentId)?.name ?? "alguém que saiu do time";
   const skills = (prompts.data ?? [])
     .filter(({ isSkill, onlyCeo }) => isSkill && (isCeo || !onlyCeo))
     .map(({ id, description }) => ({ name: id, description }));
@@ -88,18 +95,35 @@ export function AgentPanel({
           avatar={<Face outfit={agent.outfit} />}
           onOpenDocument={onOpenDocument}
           skills={skills}
+          nameOf={nameOf}
           Dictation={DictationButton}
           listen={(text) => <ListenButton agentId={agent.id} agentName={agent.name} text={text} />}
         >
-          {live?.permissions.map((permission) => (
+          {live && permission && (
             <PermissionRequest
               key={permission.id}
               projectId={projectId}
               agentId={agent.id}
               agentName={agent.name}
               permission={permission}
-            />
-          ))}
+              othersWaiting={live.permissions.length - 1}
+            >
+              <button
+                type="button"
+                className="button"
+                title="Comandos e mudanças em arquivos passam a ser feitos sem perguntar. Desligue clicando no nome do projeto."
+                disabled={allowEverything.isPending}
+                onClick={() => allowEverything.mutate(true)}
+              >
+                Permitir tudo neste projeto
+              </button>
+              {allowEverything.error && (
+                <p className="error" role="alert">
+                  {allowEverything.error.message}
+                </p>
+              )}
+            </PermissionRequest>
+          )}
         </Conversation>
       )}
     </section>

@@ -177,6 +177,14 @@ impl Agent {
             .is_none_or(|team_id| team_id == project.team_id())
     }
 
+    /// Whoever has no manager in the team answers to the CEO.
+    pub fn answers_to(&self, superior: &Agent) -> bool {
+        match self.reports_to {
+            Some(manager) => manager == superior.id,
+            None => superior.is_ceo() && !self.is_ceo(),
+        }
+    }
+
     pub fn profile(&self) -> &AgentProfile {
         &self.profile
     }

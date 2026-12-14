@@ -15,7 +15,8 @@ Rodar vários agentes ao mesmo tempo, cada um no seu terminal, não deixa ver qu
 - **Salas e times.** Cada projeto é uma sala. Um time pode atender vários projetos, mas cada guaxinim trabalha em um por vez, e as outras salas mostram onde ele está.
 - **CEO e onboarding.** O primeiro guaxinim é o CEO. Ele lê o projeto, entrevista você ou parte do que você escreveu, e propõe o time, com a CLI, o modelo e o esforço de cada um. Você revisa antes de contratar.
 - **Conversa.** Respostas em Markdown, código colorido, ações agrupadas, `/` para skills e `@` para arquivos.
-- **Permissões.** Todo pedido do agente chega a você, com as opções que ele ofereceu. O app nunca liga os modos que pulam permissões.
+- **Permissões.** Todo pedido do agente chega a você, com as opções que ele ofereceu. Se preferir, dá para permitir tudo em um projeto: ali ninguém pergunta, até você desligar.
+- **Delegação.** O CEO e os líderes passam tarefas a quem responde a eles, esperam o resultado e conferem antes de responder.
 - **Contexto e planos.** Uso de contexto por guaxinim, troca de sessão com nota de passagem, e os limites de 5 horas e semanal de cada CLI.
 - **Voz.** Dite mensagens (Whisper) e ouça as respostas (Piper), cada guaxinim com sua voz. Tudo roda na sua máquina; os modelos são baixados na primeira vez, depois de você aceitar.
 

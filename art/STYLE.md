@@ -5,7 +5,7 @@ Isometric office where every character is a raccoon. Original art, inspired by t
 ## Summary of the theme
 
 - Fur is a cool gray that stands out from the blue floor; mask, paws and tail rings are dark; brow and muzzle are cream.
-- The outfit tells the role. Orange and blue stay out of the outfits: they identify the CLI in the app.
+- The outfit is a sitcom character, told by hair, clothes and one prop. Orange and blue stay out of the outfits: they identify the CLI in the app.
 - `lamp` yellow is the accent, used once per character at most.
 
 ## Specifications the theme cannot express

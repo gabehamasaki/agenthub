@@ -15,6 +15,8 @@ pub struct Project {
     path: PathBuf,
     /// `None` until the CEO or the user describes the project.
     brief: Option<ProjectBrief>,
+    /// The user trusts whoever works here: nobody asks for permission.
+    allows_everything: bool,
 }
 
 /// What the project is. The team and the way it works follow from it.
@@ -87,6 +89,7 @@ impl Project {
             name.to_owned(),
             path,
             None,
+            false,
         ))
     }
 
@@ -97,6 +100,7 @@ impl Project {
         name: String,
         path: PathBuf,
         brief: Option<ProjectBrief>,
+        allows_everything: bool,
     ) -> Self {
         Self {
             id,
@@ -104,6 +108,7 @@ impl Project {
             name,
             path,
             brief,
+            allows_everything,
         }
     }
 
@@ -113,6 +118,14 @@ impl Project {
 
     pub fn describe(&mut self, brief: ProjectBrief) {
         self.brief = Some(brief);
+    }
+
+    pub fn allow_everything(&mut self, allows: bool) {
+        self.allows_everything = allows;
+    }
+
+    pub fn allows_everything(&self) -> bool {
+        self.allows_everything
     }
 
     pub fn brief(&self) -> Option<&ProjectBrief> {

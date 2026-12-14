@@ -173,6 +173,9 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::AgentOutsideProject => "agentOutsideProject",
             TaskRunnerError::TaskNotFound => "taskNotFound",
             TaskRunnerError::PermissionNotFound => "permissionNotFound",
+            TaskRunnerError::NotWorking
+            | TaskRunnerError::NotSubordinate
+            | TaskRunnerError::TooManyDelegations => "delegationRefused",
             TaskRunnerError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)

@@ -14,6 +14,8 @@ interface ConversationProps {
   onOpenDocument: (path: string) => void;
   /** What the user may name with `/`. */
   skills: Skill[];
+  /** The name of whoever delegated a task to this agent. */
+  nameOf: (agentId: string) => string;
   /** A control that puts spoken words in the message. */
   Dictation?: ComponentType<{ onText: (text: string) => void }>;
   /** A control that reads an answer aloud. */
@@ -32,6 +34,7 @@ export function Conversation({
   avatar,
   onOpenDocument,
   skills,
+  nameOf,
   Dictation,
   listen,
   children,
@@ -69,6 +72,7 @@ export function Conversation({
           <TaskThread
             key={task.id}
             task={task}
+            delegator={task.delegatorId === null ? undefined : nameOf(task.delegatorId)}
             entries={entries.data?.filter((entry) => entry.taskId === task.id) ?? []}
             installHelp={installHelp}
             avatar={avatar}

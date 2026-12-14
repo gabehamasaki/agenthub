@@ -6,22 +6,30 @@ use crate::domain::{
     project::ProjectId,
     repositories::{RepositoryError, TaskRepository},
     seat::Seat,
-    task::{Task, TaskFailure, TaskId, TaskStatus},
+    task::{Origin, Task, TaskFailure, TaskId, TaskStatus},
 };
+
+const SELECT_TASKS: &str = "
+    SELECT task.id, task.project_id, task.assignee_id, task.description, task.status,
+           task.failure_code, task.failure_detail, origin.id, origin.assignee_id
+    FROM tasks AS task
+    LEFT JOIN tasks AS origin ON origin.id = task.delegated_from";
 
 impl TaskRepository for SqliteDatabase {
     fn save_task(&self, task: &Task) -> Result<(), RepositoryError> {
         let (status, failure) = match task.status() {
             TaskStatus::Queued => ("queued", None),
             TaskStatus::Running => ("running", None),
+            TaskStatus::Waiting => ("waiting", None),
             TaskStatus::Done => ("done", None),
             TaskStatus::Failed(failure) => ("failed", Some(failure)),
             TaskStatus::Cancelled => ("cancelled", None),
         };
         self.connection().execute(
-            "INSERT INTO tasks 
-                 (id, project_id, assignee_id, description, status, failure_code, failure_detail)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO tasks
+                 (id, project_id, assignee_id, description, status, failure_code, failure_detail,
+                  delegated_from)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT (id) DO UPDATE SET
                  status = excluded.status,
                  failure_code = excluded.failure_code,
@@ -34,6 +42,7 @@ impl TaskRepository for SqliteDatabase {
                 status,
                 failure.map(failure_code),
                 failure.and_then(failure_detail),
+                task.origin().map(|origin| origin.task_id.0.to_string()),
             ],
         )?;
         Ok(())
@@ -43,8 +52,7 @@ impl TaskRepository for SqliteDatabase {
         Ok(self
             .connection()
             .query_row(
-                "SELECT id, project_id, assignee_id, description, status, failure_code, failure_detail
-                 FROM tasks WHERE id = ?1",
+                &format!("{SELECT_TASKS} WHERE task.id = ?1"),
                 [id.0.to_string()],
                 read_task,
             )
@@ -53,10 +61,7 @@ impl TaskRepository for SqliteDatabase {
 
     fn tasks_of(&self, seat: Seat) -> Result<Vec<Task>, RepositoryError> {
         let connection = self.connection();
-        let mut statement = connection.prepare(
-            "SELECT id, project_id, assignee_id, description, status, failure_code, failure_detail
-             FROM tasks WHERE project_id = ?1 AND assignee_id = ?2 ORDER BY rowid",
-        )?;
+        let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.project_id = ?1 AND task.assignee_id = ?2 ORDER BY task.rowid"))?;
         let tasks = statement
             .query_map(seat_params(seat), read_task)?
             .collect::<Result<_, _>>()?;
@@ -65,22 +70,27 @@ impl TaskRepository for SqliteDatabase {
 
     fn queued_tasks_of(&self, agent_id: AgentId) -> Result<Vec<Task>, RepositoryError> {
         let connection = self.connection();
-        let mut statement = connection.prepare(
-            "SELECT id, project_id, assignee_id, description, status, failure_code, failure_detail
-             FROM tasks WHERE assignee_id = ?1 AND status = 'queued' ORDER BY rowid",
-        )?;
+        let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.assignee_id = ?1 AND task.status = 'queued' ORDER BY task.rowid"))?;
         let tasks = statement
             .query_map([agent_id.0.to_string()], read_task)?
             .collect::<Result<_, _>>()?;
         Ok(tasks)
     }
 
+    fn tasks_delegated_from(&self, id: TaskId) -> Result<Vec<Task>, RepositoryError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!(
+            "{SELECT_TASKS} WHERE task.delegated_from = ?1 ORDER BY task.rowid"
+        ))?;
+        let tasks = statement
+            .query_map([id.0.to_string()], read_task)?
+            .collect::<Result<_, _>>()?;
+        Ok(tasks)
+    }
+
     fn unfinished_tasks(&self) -> Result<Vec<Task>, RepositoryError> {
         let connection = self.connection();
-        let mut statement = connection.prepare(
-            "SELECT id, project_id, assignee_id, description, status, failure_code, failure_detail
-             FROM tasks WHERE status IN ('queued', 'running') ORDER BY rowid",
-        )?;
+        let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.status IN ('queued', 'running', 'waiting') ORDER BY task.rowid"))?;
         let tasks = statement
             .query_map([], read_task)?
             .collect::<Result<_, _>>()?;
@@ -96,17 +106,29 @@ fn read_task(row: &Row) -> rusqlite::Result<Task> {
     let status = match status.as_str() {
         "queued" => TaskStatus::Queued,
         "running" => TaskStatus::Running,
+        "waiting" => TaskStatus::Waiting,
         "done" => TaskStatus::Done,
         "failed" => TaskStatus::Failed(read_failure(row)?),
         "cancelled" => TaskStatus::Cancelled,
         _ => return Err(invalid_column(4, format!("unknown task status: {status}"))),
     };
+    let origin_id: Option<String> = row.get(7)?;
+    let origin = origin_id
+        .map(|id| -> rusqlite::Result<_> {
+            let delegator_id: String = row.get(8)?;
+            Ok(Origin {
+                task_id: TaskId(parse_uuid(7, &id)?),
+                delegator_id: AgentId(parse_uuid(8, &delegator_id)?),
+            })
+        })
+        .transpose()?;
     Ok(Task::restore(
         TaskId(parse_uuid(0, &id)?),
         Seat {
             project_id: ProjectId(parse_uuid(1, &project_id)?),
             agent_id: AgentId(parse_uuid(2, &agent_id)?),
         },
+        origin,
         row.get(3)?,
         status,
     ))

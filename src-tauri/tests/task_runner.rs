@@ -10,6 +10,7 @@ use agenthub_lib::{
         create_ceo::create_ceo,
         create_project::create_project,
         describe_project::describe_project,
+        hub::Delegation,
         ports::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -128,11 +129,13 @@ impl AgentRuntime for ScriptedRuntime {
             request.session_id.clone(),
             request.role_instructions,
         ));
+        // Delegated work comes after a line that tells who passed it on.
+        let script = request.prompt.rsplit("\n\n").next().unwrap_or_default();
         if is_handoff(&request.prompt) {
             let session_id = request.session_id.expect("a handoff needs a chat");
             return self.write_handoff(session_id, cancel, observer).await;
         }
-        let session_id = match request.prompt.as_str() {
+        let session_id = match script {
             "lose chat" => "chat-2".to_owned(),
             _ => request.session_id.unwrap_or("chat-1".into()),
         };
@@ -143,7 +146,7 @@ impl AgentRuntime for ScriptedRuntime {
             title: (status == ToolStatus::Running).then(|| "cargo test".into()),
             status: Some(status),
         };
-        match request.prompt.as_str() {
+        match script {
             "wait" => {
                 observer.on_update(tool(ToolStatus::Running));
                 tokio::select! {
@@ -166,7 +169,7 @@ impl AgentRuntime for ScriptedRuntime {
                     used_tokens: 400_001,
                     ..USAGE
                 }));
-                Ok(match request.prompt.as_str() {
+                Ok(match script {
                     "fill chat" => TurnOutcome::Completed,
                     _ => TurnOutcome::Refused,
                 })
@@ -808,4 +811,85 @@ async fn instructions_carry_the_description_and_the_users_edits() {
     assert!(default.contains("Escreva testes."));
     assert!(default.contains("- readme:") && !default.contains("- onboarding:"));
     assert_eq!(requests[1].2, "Aja como Zeca. {unknown}");
+}
+
+#[tokio::test]
+async fn the_ceo_passes_a_task_on_and_reads_the_result() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
+    let request = office.assign(&ceo, "wait");
+    let seat = office.seat(&ceo);
+    office
+        .until("the CEO starts", || !office.prompts().is_empty())
+        .await;
+    let stranger = office
+        .runner
+        .delegate_task(office.seat(&office.zeca), office.duda.id(), "x");
+    assert!(matches!(stranger, Err(TaskRunnerError::NotWorking)));
+    office
+        .runner
+        .delegate_task(seat, office.zeca.id(), "test it")
+        .unwrap();
+    office
+        .runner
+        .delegate_task(seat, office.duda.id(), "crash")
+        .unwrap();
+    office.runtime.gate.add_permits(1);
+    office
+        .until("the request is done", || {
+            office.status(request) == TaskStatus::Done
+        })
+        .await;
+
+    let results = office.prompts().last().unwrap().clone();
+    assert!(results.contains("Zeca (Dev) terminou"), "{results}");
+    assert!(results.contains("Passou."), "{results}");
+    assert!(results.contains("Duda (Dev) não conseguiu terminar"));
+    assert!(results.ends_with("responda a quem fez o pedido."));
+}
+
+#[tokio::test]
+async fn cancelling_a_task_cancels_what_was_passed_on() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
+    let request = office.assign(&ceo, "wait");
+    office
+        .until("the CEO starts", || !office.prompts().is_empty())
+        .await;
+    office
+        .runner
+        .delegate_task(office.seat(&ceo), office.zeca.id(), "ask")
+        .unwrap();
+    office.runtime.gate.add_permits(1);
+    office
+        .until("the CEO waits", || {
+            office.status(request) == TaskStatus::Waiting
+        })
+        .await;
+    office.runner.cancel_task(request).unwrap();
+    office.until_idle().await;
+
+    assert_eq!(office.status(request), TaskStatus::Cancelled);
+    let passed_on = office.db.tasks_delegated_from(request).unwrap();
+    assert_eq!(passed_on[0].status(), &TaskStatus::Cancelled);
+}
+
+#[tokio::test]
+async fn nobody_asks_where_the_user_allowed_everything() {
+    let office = Office::open();
+    let asking = office.assign(&office.zeca, "ask");
+    office
+        .until("it asks", || {
+            let live = office.runner.working_agents();
+            live.iter().any(|live| !live.permissions.is_empty())
+        })
+        .await;
+    let project = office.project.id();
+    office.runner.allow_everything(project, true).unwrap();
+    let next = office.assign(&office.zeca, "ask");
+    office.until_idle().await;
+    assert_eq!(office.status(asking), TaskStatus::Done);
+    assert_eq!(office.status(next), TaskStatus::Done);
+    let answer = EntryContent::Text("answer: yes".into());
+    assert_eq!(office.contents(&office.zeca), [answer.clone(), answer]);
 }

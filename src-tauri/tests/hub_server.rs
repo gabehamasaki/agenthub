@@ -7,15 +7,16 @@ use agenthub_lib::{
     application::{
         create_ceo::create_ceo,
         create_project::create_project,
-        hub::Hub,
+        hub::{Delegation, Hub},
         ports::{
             AgentRuntime, LiveAgent, OfficeEvents, PermissionQuestion, TurnObserver, TurnOutcome,
             TurnRequest, TurnUpdate,
         },
+        task_runner::TaskRunnerError,
         team_choice::TeamChoice,
     },
     domain::{
-        agent::Provider,
+        agent::{AgentId, Provider},
         chat::ContextUsage,
         conversation::Entry,
         project::{Project, ProjectId},
@@ -44,6 +45,12 @@ impl OfficeEvents for Silence {
     fn proposal_changed(&self, _: ProjectId) {}
 }
 
+impl Delegation for Silence {
+    fn delegate_task(&self, _: Seat, _: AgentId, _: &str) -> Result<(), TaskRunnerError> {
+        Ok(())
+    }
+}
+
 impl TurnObserver for Silence {
     fn on_update(&self, _: TurnUpdate) {}
     async fn ask_permission(&self, _: PermissionQuestion) -> Option<String> {
@@ -67,7 +74,7 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     let program = env!("CARGO_BIN_EXE_agenthub");
     let (door, listener) = HubDoor::listen(program.into()).unwrap();
     let models = CachedModels::new(CliModels::default(), Arc::clone(&db));
-    let hub = Hub::new(db, CliPlans::default(), models, Silence);
+    let hub = Hub::new(db, CliPlans::default(), models, Silence, Box::new(Silence));
     tokio::spawn(hub_server::serve(listener, door.clone(), Arc::new(hub)));
 
     let log = directory.path().join("log");

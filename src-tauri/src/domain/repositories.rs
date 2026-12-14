@@ -47,7 +47,9 @@ pub trait TaskRepository {
     fn tasks_of(&self, seat: Seat) -> Result<Vec<Task>, RepositoryError>;
     /// The agent's queued tasks in every project, oldest first.
     fn queued_tasks_of(&self, agent_id: AgentId) -> Result<Vec<Task>, RepositoryError>;
-    /// Every queued or running task, from all agents.
+    /// Oldest first.
+    fn tasks_delegated_from(&self, id: TaskId) -> Result<Vec<Task>, RepositoryError>;
+    /// Every task that is still open, from all agents.
     fn unfinished_tasks(&self) -> Result<Vec<Task>, RepositoryError>;
 }
 

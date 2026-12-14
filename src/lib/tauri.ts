@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   taskNotFound: "Essa tarefa não existe mais.",
   taskAlreadyFinished: "Essa tarefa já terminou.",
   permissionNotFound: "Esse pedido já foi respondido ou cancelado.",
+  delegationRefused: "Essa tarefa não pôde ser repassada.",
   programNotFound: "A CLI não está instalada.",
   installFailed: "A instalação não terminou. Confira a internet e tente de novo.",
   loginRequired: "Você não está logado nesta CLI.",

@@ -8,9 +8,11 @@ export type Task = {
   id: string;
   projectId: string;
   assigneeId: string;
+  /** `null` when the user assigned it. */
+  delegatorId: string | null;
   description: string;
 } & (
-  | { status: "queued" | "running" | "done" | "cancelled" }
+  | { status: "queued" | "running" | "waiting" | "done" | "cancelled" }
   | { status: "failed"; failure: TaskFailure }
 );
 

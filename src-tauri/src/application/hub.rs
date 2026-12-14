@@ -13,9 +13,10 @@ use super::{
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
     project_files::list_project_files,
     prompts::{render, skills_for},
+    task_runner::TaskRunnerError,
 };
 use crate::domain::{
-    agent::{Agent, AgentProfile, ModelChoice, Provider},
+    agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
     project::Project,
@@ -31,6 +32,7 @@ const LIST_FILES: &str = "list_files";
 const USE_SKILL: &str = "use_skill";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
+const DELEGATE_TASK: &str = "delegate_task";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -39,6 +41,7 @@ pub const TOOL_NAMES: &[&str] = &[
     USE_SKILL,
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
+    DELEGATE_TASK,
 ];
 
 pub struct HubTool {
@@ -73,25 +76,44 @@ impl<T> HubStore for T where
 {
 }
 
+/// Passes work to someone who answers to the agent of the seat.
+pub trait Delegation: Send + Sync {
+    fn delegate_task(
+        &self,
+        seat: Seat,
+        to: AgentId,
+        description: &str,
+    ) -> Result<(), TaskRunnerError>;
+}
+
 pub struct Hub<S, A, M, E> {
     store: Arc<S>,
     accounts: A,
     models: M,
     events: E,
+    delegation: Box<dyn Delegation>,
 }
 
 impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M, E> {
-    pub fn new(store: Arc<S>, accounts: A, models: M, events: E) -> Self {
+    pub fn new(
+        store: Arc<S>,
+        accounts: A,
+        models: M,
+        events: E,
+        delegation: Box<dyn Delegation>,
+    ) -> Self {
         Self {
             store,
             accounts,
             models,
             events,
+            delegation,
         }
     }
 
     pub fn tools(&self, seat: Seat) -> Result<Vec<HubTool>, HubError> {
-        let is_ceo = self.agent(seat)?.is_ceo();
+        let agent = self.agent(seat)?;
+        let is_ceo = agent.is_ceo();
         let mut tools = vec![
             HubTool {
                 name: VIEW_PROJECT,
@@ -129,6 +151,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         if is_ceo {
             tools.extend([describe_project_tool(), request_hire_tool()]);
         }
+        let reports = self.reports_of(&agent, &self.project(seat)?)?;
+        if !reports.is_empty() {
+            tools.push(delegate_task_tool(&reports));
+        }
         Ok(tools)
     }
 
@@ -139,6 +165,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             VIEW_PROJECT => self.view_project(&agent, &project).await,
             LIST_FILES => list_files(&project),
             USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
+            DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
             }
@@ -158,6 +185,37 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     fn project(&self, seat: Seat) -> Result<Project, HubError> {
         ProjectRepository::find(&*self.store, seat.project_id)?
             .ok_or_else(|| HubError::Refused("this project no longer exists".into()))
+    }
+
+    /// Who the agent may pass work to.
+    fn reports_of(&self, agent: &Agent, project: &Project) -> Result<Vec<Agent>, HubError> {
+        let mut team = self.store.list_by_team(project.team_id())?;
+        team.retain(|member| member.answers_to(agent));
+        Ok(team)
+    }
+
+    fn delegate_task(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: &DelegationInput,
+    ) -> Result<String, HubError> {
+        let reports = self.reports_of(agent, project)?;
+        let assignee = reports
+            .iter()
+            .find(|member| member.profile().name == input.to)
+            .ok_or_else(|| HubError::Refused(format!("{} does not report to you", input.to)))?;
+        self.delegation
+            .delegate_task(Seat::of(agent, project), assignee.id(), &input.task)
+            .map_err(|error| match error {
+                TaskRunnerError::Repository(error) => HubError::Repository(error),
+                error => HubError::Refused(error.to_string()),
+            })?;
+        Ok(format!(
+            "{} has the task. End your turn when you have nothing else to pass on: you get a \
+             message with the results once everyone finishes.",
+            input.to
+        ))
     }
 
     async fn view_project(&self, agent: &Agent, project: &Project) -> Result<String, HubError> {
@@ -337,6 +395,42 @@ pub(super) fn describe_skills(is_ceo: bool) -> String {
     lines.join("\n")
 }
 
+fn delegate_task_tool(reports: &[Agent]) -> HubTool {
+    let names: Vec<_> = reports.iter().map(|agent| &agent.profile().name).collect();
+    let people: Vec<_> = reports
+        .iter()
+        .map(|agent| {
+            format!(
+                "  - {}: {}",
+                agent.profile().name,
+                agent.profile().role_title
+            )
+        })
+        .collect();
+    HubTool {
+        name: DELEGATE_TASK,
+        description: format!(
+            "Passes work to someone who reports to you, who does it in this project and may pass \
+             parts on to their own team. Call it once for each task; different people work at the \
+             same time. Then end your turn: you get the results in a new message when everyone \
+             finishes. Never do meanwhile what you passed on. Who reports to you:\n{}",
+            people.join("\n")
+        ),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "to": { "type": "string", "enum": names },
+                "task": {
+                    "type": "string",
+                    "description": "What to do and how to know it is done. They do not see your \
+                                    conversation, so include everything they need",
+                },
+            },
+            "required": ["to", "task"],
+        }),
+    }
+}
+
 fn describe_project_tool() -> HubTool {
     HubTool {
         name: DESCRIBE_PROJECT,
@@ -423,6 +517,12 @@ fn request_hire_tool() -> HubTool {
 #[derive(Deserialize)]
 struct SkillInput {
     name: String,
+}
+
+#[derive(Deserialize)]
+struct DelegationInput {
+    to: String,
+    task: String,
 }
 
 #[derive(Deserialize)]

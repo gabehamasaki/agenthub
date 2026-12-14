@@ -6,16 +6,17 @@ use agenthub_lib::{
         create_ceo::create_ceo,
         create_project::create_project,
         hire_team::{HireTeamError, hire_team},
-        hub::{Hub, HubError, TOOL_NAMES},
+        hub::{Delegation, Hub, HubError, TOOL_NAMES},
         ports::{
             Effort, LiveAgent, LoginError, Model, ModelCatalog, OfficeEvents, PlanAccounts,
             PlanLimit, RuntimeError,
         },
         prompts::{PromptError, list_prompts, reset_prompt, save_prompt},
+        task_runner::TaskRunnerError,
         team_choice::TeamChoice,
     },
     domain::{
-        agent::{Agent, AgentError, AgentProfile, ModelChoice, Provider},
+        agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
         conversation::Entry,
         hiring::{Candidate, NewMember},
@@ -85,6 +86,13 @@ impl OfficeEvents for RecordedEvents {
     }
 }
 
+impl Delegation for RecordedEvents {
+    fn delegate_task(&self, _: Seat, _: AgentId, _: &str) -> Result<(), TaskRunnerError> {
+        self.0.lock().unwrap().push("delegation");
+        Ok(())
+    }
+}
+
 struct Office {
     directory: TempDir,
     db: Arc<SqliteDatabase>,
@@ -118,7 +126,13 @@ impl Office {
         let zeca = create_agent(&*db, &*db, project.team_id(), profile, None).unwrap();
         let events = RecordedEvents::default();
         let accounts = FakeAccounts { has_antigravity };
-        let hub = Hub::new(Arc::clone(&db), accounts, FakeModels, events.clone());
+        let hub = Hub::new(
+            Arc::clone(&db),
+            accounts,
+            FakeModels,
+            events.clone(),
+            Box::new(events.clone()),
+        );
         Self {
             directory,
             db,
@@ -203,6 +217,20 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             .unwrap()
             .contains("request_hire")
     );
+}
+
+#[tokio::test]
+async fn work_is_passed_only_to_who_reports_to_the_agent() {
+    let office = Office::open(true);
+    let task = json!({ "to": "Zeca", "task": "Rode os testes." });
+    let answer = office
+        .call(&office.ceo, "delegate_task", task.clone())
+        .await;
+    assert!(answer.unwrap().starts_with("Zeca has the task."));
+    refusal(office.call(&office.zeca, "delegate_task", task).await);
+    let stranger = json!({ "to": "Bento", "task": "Rode os testes." });
+    refusal(office.call(&office.ceo, "delegate_task", stranger).await);
+    assert_eq!(*office.events.0.lock().unwrap(), ["delegation"]);
 }
 
 #[tokio::test]
