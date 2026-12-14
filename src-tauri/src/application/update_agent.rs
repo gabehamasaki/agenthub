@@ -21,7 +21,11 @@ pub fn update_agent(
 ) -> Result<Agent, UpdateAgentError> {
     let mut agent = agents.find(id)?.ok_or(UpdateAgentError::AgentNotFound)?;
     agent.change_profile(profile)?;
-    agent.change_manager(manager, &agents.list_by_team(agent.team_id())?)?;
+    let team = match agent.team_id() {
+        Some(team_id) => agents.list_by_team(team_id)?,
+        None => Vec::new(),
+    };
+    agent.change_manager(manager, &team)?;
     agents.save(&agent)?;
     Ok(agent)
 }

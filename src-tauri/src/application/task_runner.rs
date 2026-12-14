@@ -151,7 +151,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .ok_or(TaskRunnerError::AgentNotFound)?;
         let project = ProjectRepository::find(&*self.store, seat.project_id)?
             .ok_or(TaskRunnerError::ProjectNotFound)?;
-        if agent.team_id() != project.team_id() {
+        if !agent.works_on(&project) {
             return Err(TaskRunnerError::AgentOutsideProject);
         }
         let task = Task::assign(seat, description)?;
@@ -320,10 +320,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         cancel: CancellationToken,
     ) -> Result<(), TaskRunnerError> {
         let seat = Seat::of(agent, project);
-        let full_chat = self
-            .store
-            .chat_of(seat)?
-            .filter(|chat| chat.is_over(agent.profile().context_limit));
+        let full_chat = self.store.chat_of(seat)?.filter(Chat::is_full);
         let Some(chat) = full_chat else {
             return Ok(());
         };
@@ -413,8 +410,12 @@ struct Started {
 
 fn role_instructions(agent: &Agent, project: &Project, handoff: Option<&str>) -> String {
     let profile = agent.profile();
+    let place = match agent.is_ceo() {
+        true => "company that owns",
+        false => "team working on",
+    };
     let role = format!(
-        "You are {}, {} of the team working on the project \"{}\".\n\n{}",
+        "You are {}, {} of the {place} the project \"{}\".\n\n{}",
         profile.name,
         profile.role_title,
         project.name(),

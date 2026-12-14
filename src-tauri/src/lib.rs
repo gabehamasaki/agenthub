@@ -41,6 +41,8 @@ pub fn run() {
             commands::change_team,
             commands::list_teams,
             commands::suggest_agent_name,
+            commands::find_ceo,
+            commands::create_ceo,
             commands::list_agents,
             commands::create_agent,
             commands::update_agent,

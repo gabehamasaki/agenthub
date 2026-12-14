@@ -4,6 +4,7 @@ use crate::{
     application::{
         change_team::ChangeTeamError,
         create_agent::CreateAgentError,
+        create_ceo::CreateCeoError,
         create_project::CreateProjectError,
         documents::DocumentError,
         hire_team::HireTeamError,
@@ -14,8 +15,8 @@ use crate::{
         update_agent::UpdateAgentError,
     },
     domain::{
-        agent::AgentError, chat::ContextLimitTooLow, project::ProjectError,
-        repositories::RepositoryError, task::TaskError, team::TeamError,
+        agent::AgentError, project::ProjectError, repositories::RepositoryError, task::TaskError,
+        team::TeamError,
     },
 };
 
@@ -50,12 +51,6 @@ impl From<AgentError> for CommandError {
             AgentError::ReportingCycle => "reportingCycle",
         };
         Self::new(code, &error)
-    }
-}
-
-impl From<ContextLimitTooLow> for CommandError {
-    fn from(error: ContextLimitTooLow) -> Self {
-        Self::new("contextLimitTooLow", &error)
     }
 }
 
@@ -101,6 +96,16 @@ impl From<CreateAgentError> for CommandError {
             CreateAgentError::Invalid(error) => error.into(),
             CreateAgentError::TeamNotFound => Self::new("teamNotFound", &error),
             CreateAgentError::Repository(error) => error.into(),
+        }
+    }
+}
+
+impl From<CreateCeoError> for CommandError {
+    fn from(error: CreateCeoError) -> Self {
+        match error {
+            CreateCeoError::Invalid(error) => error.into(),
+            CreateCeoError::AlreadyExists => Self::new("ceoAlreadyExists", &error),
+            CreateCeoError::Repository(error) => error.into(),
         }
     }
 }

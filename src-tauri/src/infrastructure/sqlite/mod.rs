@@ -22,6 +22,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0004_shared_teams.sql"),
     include_str!("migrations/0005_tool_kinds.sql"),
     include_str!("migrations/0006_agent_models.sql"),
+    include_str!("migrations/0007_ceo.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;
@@ -150,17 +151,16 @@ mod tests {
         drop(old);
 
         let database = SqliteDatabase::open(&path).unwrap();
-        let (contents, limit): (String, u32) = database
+        let contents: String = database
             .connection()
             .query_row(
-                "SELECT (SELECT group_concat(content) FROM
-                            (SELECT content FROM conversation_entries ORDER BY rowid)),
-                        (SELECT context_limit_tokens FROM agents)",
+                "SELECT group_concat(content)
+                 FROM (SELECT content FROM conversation_entries ORDER BY rowid)",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| row.get(0),
             )
             .unwrap();
-        assert_eq!((contents.as_str(), limit), ("first,second", 120_000));
+        assert_eq!(contents, "first,second");
     }
 
     #[test]
@@ -206,14 +206,10 @@ mod tests {
         );
         assert_eq!(
             rows(
-                "SELECT concat_ws('|', team_id, name, reports_to, provider, context_limit_tokens)
+                "SELECT concat_ws('|', team_id, name, reports_to, provider)
                  FROM agents ORDER BY rowid"
             ),
-            [
-                "p2|Lia|claude|90000",
-                "p2|Zeca|z|antigravity|120000",
-                "p1|Duda|claude|120000"
-            ]
+            ["p2|Lia|claude", "p2|Zeca|z|antigravity", "p1|Duda|claude"]
         );
         assert_eq!(
             rows(

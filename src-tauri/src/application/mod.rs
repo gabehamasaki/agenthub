@@ -1,5 +1,6 @@
 pub mod change_team;
 pub mod create_agent;
+pub mod create_ceo;
 pub mod create_project;
 pub mod documents;
 pub mod hire_team;

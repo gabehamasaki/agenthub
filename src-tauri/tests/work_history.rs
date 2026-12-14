@@ -4,7 +4,7 @@ use agenthub_lib::{
     },
     domain::{
         agent::{AgentProfile, Outfit, Provider},
-        chat::{Chat, ContextLimit, ContextUsage},
+        chat::{Chat, ContextUsage},
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
@@ -34,7 +34,6 @@ fn setup() -> (TempDir, SqliteDatabase, Seat) {
         outfit: Outfit::Dev,
         provider: Provider::Claude,
         model: None,
-        context_limit: ContextLimit::new(120_000).unwrap(),
     };
     let agent = create_agent(&db, &db, project.team_id(), profile, None).unwrap();
     let seat = Seat::of(&agent, &project);

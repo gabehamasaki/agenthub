@@ -7,6 +7,7 @@ use agenthub_lib::{
     application::{
         change_team::change_team,
         create_agent::create_agent,
+        create_ceo::create_ceo,
         create_project::create_project,
         ports::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
@@ -18,7 +19,7 @@ use agenthub_lib::{
     },
     domain::{
         agent::{Agent, AgentProfile, Outfit, Provider},
-        chat::{ContextLimit, ContextUsage},
+        chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         project::Project,
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
@@ -156,7 +157,7 @@ impl AgentRuntime for ScriptedRuntime {
             "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
             "fill chat" | "fill chat and refuse" => {
                 observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
-                    used_tokens: 120_001,
+                    used_tokens: 400_001,
                     ..USAGE
                 }));
                 Ok(match request.prompt.as_str() {
@@ -219,7 +220,6 @@ fn profile(name: &str) -> AgentProfile {
         outfit: Outfit::Dev,
         provider: Provider::Claude,
         model: None,
-        context_limit: ContextLimit::new(120_000).unwrap(),
     }
 }
 
@@ -417,6 +417,33 @@ async fn switching_cli_starts_a_new_chat() {
 }
 
 #[tokio::test]
+async fn the_ceo_works_on_projects_of_any_team() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Cacau".into(), Provider::Claude, None).unwrap();
+    let path = office._directory.path().join("Game");
+    std::fs::create_dir(&path).unwrap();
+    let team = TeamChoice::New {
+        name: "Jogos".into(),
+    };
+    let game = create_project(&*office.db, &*office.db, "Game", path, team).unwrap();
+
+    for project in [&office.project, &game] {
+        let seat = Seat::of(&ceo, project);
+        let task = office.runner.assign_task(seat, "test it").unwrap();
+        office.until_idle().await;
+        assert_eq!(office.status(task.id()), TaskStatus::Done);
+    }
+    let requests = office.runtime.requests.lock().unwrap();
+    assert!(requests[1].2.contains("You are Cacau, CEO of the company"));
+    assert!(matches!(
+        office
+            .runner
+            .assign_task(Seat::of(&office.zeca, &game), "x"),
+        Err(TaskRunnerError::AgentOutsideProject)
+    ));
+}
+
+#[tokio::test]
 async fn waits_for_the_answer_to_a_permission() {
     let office = Office::open();
     let task = office.assign(&office.zeca, "ask");
@@ -579,7 +606,7 @@ async fn a_full_chat_is_replaced_by_a_note_before_the_next_task() {
             .map(|context| context.map(|context| context.used_tokens))
             .collect()
     };
-    assert_eq!(usage, [Some(120_001), None, Some(48_399), Some(48_399)]);
+    assert_eq!(usage, [Some(400_001), None, Some(48_399), Some(48_399)]);
 }
 
 #[tokio::test]

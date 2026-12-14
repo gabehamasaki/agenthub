@@ -13,7 +13,7 @@ use crate::{
     },
     domain::{
         agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
-        chat::{ContextLimit, ContextLimitTooLow, ContextUsage},
+        chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         project::Project,
         seat::Seat,
@@ -120,7 +120,7 @@ impl From<ProviderDto> for Provider {
 }
 
 #[derive(Serialize, Deserialize)]
-struct ModelChoiceDto {
+pub struct ModelChoiceDto {
     id: String,
     effort: Option<String>,
 }
@@ -174,14 +174,14 @@ impl From<Model> for ModelDto {
 #[serde(rename_all = "camelCase")]
 pub struct AgentDto {
     id: Uuid,
-    team_id: Uuid,
+    /// Absent for the CEO.
+    team_id: Option<Uuid>,
     name: String,
     role_title: String,
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
-    context_limit_tokens: u64,
     reports_to: Option<Uuid>,
 }
 
@@ -190,14 +190,13 @@ impl From<Agent> for AgentDto {
         let profile = agent.profile().clone();
         Self {
             id: agent.id().0,
-            team_id: agent.team_id().0,
+            team_id: agent.team_id().map(|id| id.0),
             name: profile.name,
             role_title: profile.role_title,
             instructions: profile.instructions,
             outfit: profile.outfit.into(),
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
-            context_limit_tokens: profile.context_limit.tokens(),
             reports_to: agent.reports_to().map(|id| id.0),
         }
     }
@@ -214,7 +213,6 @@ pub struct CandidateDto {
     outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
-    context_limit_tokens: u64,
     reports_to: Option<String>,
     reason: String,
 }
@@ -234,7 +232,6 @@ impl From<Candidate> for CandidateDto {
             outfit: profile.outfit.into(),
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
-            context_limit_tokens: profile.context_limit.tokens(),
             reports_to: manager,
             reason: candidate.reason,
         }
@@ -250,15 +247,13 @@ pub struct NewMemberInput {
     profile: ProfileInput,
 }
 
-impl TryFrom<NewMemberInput> for NewMember {
-    type Error = ContextLimitTooLow;
-
-    fn try_from(input: NewMemberInput) -> Result<Self, Self::Error> {
-        Ok(Self {
+impl From<NewMemberInput> for NewMember {
+    fn from(input: NewMemberInput) -> Self {
+        Self {
             key: input.id,
-            profile: input.profile.try_into()?,
+            profile: input.profile.into(),
             manager: input.reports_to,
-        })
+        }
     }
 }
 
@@ -279,14 +274,11 @@ pub struct ProfileInput {
     outfit: OutfitDto,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
-    context_limit_tokens: u64,
 }
 
-impl TryFrom<ProfileInput> for AgentProfile {
-    type Error = ContextLimitTooLow;
-
-    fn try_from(input: ProfileInput) -> Result<Self, Self::Error> {
-        Ok(Self {
+impl From<ProfileInput> for AgentProfile {
+    fn from(input: ProfileInput) -> Self {
+        Self {
             name: input.name,
             role_title: input.role_title,
             instructions: input.instructions,
@@ -298,8 +290,7 @@ impl TryFrom<ProfileInput> for AgentProfile {
             },
             provider: input.provider.into(),
             model: input.model.map(Into::into),
-            context_limit: ContextLimit::new(input.context_limit_tokens)?,
-        })
+        }
     }
 }
 
@@ -568,6 +559,7 @@ pub struct ContextUsageDto {
     project_id: Uuid,
     agent_id: Uuid,
     used_tokens: Option<u64>,
+    limit_tokens: Option<u64>,
 }
 
 impl ContextUsageDto {
@@ -577,6 +569,7 @@ impl ContextUsageDto {
             project_id: seat.project_id.0,
             agent_id: seat.agent_id.0,
             used_tokens: context.map(|context| context.used_tokens),
+            limit_tokens: context.map(ContextUsage::limit_tokens),
         }
     }
 }

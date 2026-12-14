@@ -15,35 +15,21 @@ pub struct ContextUsage {
     pub window_tokens: u64,
 }
 
-/// How many tokens a chat may hold before the agent moves on to a new one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ContextLimit(u64);
+impl ContextUsage {
+    /// Every turn reads the whole chat again, so a bigger window is not filled to the end.
+    const HIGHEST_LIMIT: u64 = 400_000;
 
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
-#[error("context limit must be at least {} tokens", ContextLimit::MINIMUM)]
-pub struct ContextLimitTooLow;
-
-impl ContextLimit {
-    /// New Claude chats were measured with up to 62 thousand tokens already in use.
-    pub const MINIMUM: u64 = 80_000;
-    pub const DEFAULT: Self = Self(120_000);
-
-    pub fn new(tokens: u64) -> Result<Self, ContextLimitTooLow> {
-        if tokens < Self::MINIMUM {
-            return Err(ContextLimitTooLow);
-        }
-        Ok(Self(tokens))
-    }
-
-    pub fn tokens(self) -> u64 {
-        self.0
+    /// How many tokens the chat may hold before the agent moves on to a new one. It leaves a fifth
+    /// of the window free, or the CLI would summarize the chat before the agent wrote its note.
+    pub fn limit_tokens(self) -> u64 {
+        (self.window_tokens / 5 * 4).min(Self::HIGHEST_LIMIT)
     }
 }
 
 impl Chat {
-    pub fn is_over(&self, limit: ContextLimit) -> bool {
+    pub fn is_full(&self) -> bool {
         self.context
-            .is_some_and(|context| context.used_tokens > limit.0)
+            .is_some_and(|context| context.used_tokens > context.limit_tokens())
     }
 }
 
@@ -54,29 +40,31 @@ mod tests {
     use super::*;
     use crate::domain::{agent::AgentId, project::ProjectId};
 
-    #[test]
-    fn rejects_a_limit_that_a_new_chat_could_already_exceed() {
-        assert_eq!(ContextLimit::new(79_999), Err(ContextLimitTooLow));
-        assert_eq!(ContextLimit::new(80_000).unwrap().tokens(), 80_000);
-    }
-
-    #[test]
-    fn is_over_only_past_the_limit_and_once_measured() {
-        let limit = ContextLimit::new(80_000).unwrap();
-        let chat = |used: Option<u64>| Chat {
+    fn chat(context: Option<(u64, u64)>) -> Chat {
+        Chat {
             seat: Seat {
                 project_id: ProjectId(Uuid::new_v4()),
                 agent_id: AgentId(Uuid::new_v4()),
             },
             provider: Provider::Claude,
             session_id: "chat".into(),
-            context: used.map(|used_tokens| ContextUsage {
+            context: context.map(|(used_tokens, window_tokens)| ContextUsage {
                 used_tokens,
-                window_tokens: 1_000_000,
+                window_tokens,
             }),
-        };
-        assert!(!chat(None).is_over(limit));
-        assert!(!chat(Some(80_000)).is_over(limit));
-        assert!(chat(Some(80_001)).is_over(limit));
+        }
+    }
+
+    #[test]
+    fn the_limit_follows_the_window_up_to_a_ceiling() {
+        assert!(!chat(Some((160_000, 200_000))).is_full());
+        assert!(chat(Some((160_001, 200_000))).is_full());
+        assert!(!chat(Some((400_000, 1_000_000))).is_full());
+        assert!(chat(Some((400_001, 1_000_000))).is_full());
+    }
+
+    #[test]
+    fn a_chat_not_measured_yet_is_not_full() {
+        assert!(!chat(None).is_full());
     }
 }

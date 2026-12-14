@@ -5,8 +5,9 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto, ModelDto,
-        NewMemberInput, PlanLimitDto, ProjectDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto,
+        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectDto, ProviderDto, TaskDto,
+        TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
@@ -84,19 +85,48 @@ pub fn list_teams(database: State<'_, Arc<SqliteDatabase>>) -> Result<Vec<TeamDt
 }
 
 /// `except` is the name on screen, so asking again always brings another one.
+/// Without a team, the name is for the CEO.
 #[tauri::command(async)]
 pub fn suggest_agent_name(
     database: State<'_, Arc<SqliteDatabase>>,
-    team_id: Uuid,
+    team_id: Option<Uuid>,
     except: String,
 ) -> Result<String, CommandError> {
-    let team = database.list_by_team(TeamId(team_id))?;
+    let team = match team_id {
+        Some(team_id) => database.list_by_team(TeamId(team_id))?,
+        None => Vec::new(),
+    };
+    let ceo = database.find_ceo()?;
     let mut taken: Vec<&str> = team
         .iter()
+        .chain(&ceo)
         .map(|agent| agent.profile().name.as_str())
         .collect();
     taken.push(&except);
     Ok(agent_name::suggest_name(&taken))
+}
+
+#[tauri::command(async)]
+pub fn find_ceo(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<Option<AgentDto>, CommandError> {
+    Ok(database.find_ceo()?.map(Into::into))
+}
+
+#[tauri::command(async)]
+pub fn create_ceo(
+    database: State<'_, Arc<SqliteDatabase>>,
+    name: String,
+    provider: ProviderDto,
+    model: Option<ModelChoiceDto>,
+) -> Result<AgentDto, CommandError> {
+    let ceo = application::create_ceo::create_ceo(
+        &**database,
+        name,
+        provider.into(),
+        model.map(Into::into),
+    )?;
+    Ok(ceo.into())
 }
 
 #[tauri::command(async)]
@@ -119,7 +149,7 @@ pub fn create_agent(
         &**database,
         &**database,
         TeamId(team_id),
-        agent.profile.try_into()?,
+        agent.profile.into(),
         manager,
     )?;
     Ok(created.into())
@@ -135,7 +165,7 @@ pub fn update_agent(
     let updated = application::update_agent::update_agent(
         &**database,
         AgentId(agent_id),
-        agent.profile.try_into()?,
+        agent.profile.into(),
         manager,
     )?;
     Ok(updated.into())
@@ -165,15 +195,11 @@ pub fn hire_team(
     team_id: Uuid,
     members: Vec<NewMemberInput>,
 ) -> Result<(), CommandError> {
-    let members = members
-        .into_iter()
-        .map(TryInto::try_into)
-        .collect::<Result<_, _>>()?;
     Ok(application::hire_team::hire_team(
         &**database,
         &**database,
         TeamId(team_id),
-        members,
+        members.into_iter().map(Into::into).collect(),
     )?)
 }
 

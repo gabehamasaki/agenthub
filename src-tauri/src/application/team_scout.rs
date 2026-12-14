@@ -19,9 +19,8 @@ use super::{
 use crate::domain::{
     agent::{AgentProfile, Outfit, Provider},
     agent_name::suggest_name,
-    chat::ContextLimit,
     project::{Project, ProjectId},
-    repositories::{ProjectRepository, RepositoryError},
+    repositories::{AgentRepository, ProjectRepository, RepositoryError},
 };
 
 const ROLE: &str = "You set up teams of coding agents. You look at a software project and decide \
@@ -74,13 +73,13 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
     /// Saves nothing: the user reviews the candidates before hiring them.
     pub async fn propose_team(
         &self,
-        projects: &impl ProjectRepository,
+        store: &(impl ProjectRepository + AgentRepository),
         project_id: ProjectId,
         provider: Provider,
     ) -> Result<Vec<Candidate>, ProposeTeamError> {
-        let project = projects
-            .find(project_id)?
-            .ok_or(ProposeTeamError::ProjectNotFound)?;
+        let project =
+            ProjectRepository::find(store, project_id)?.ok_or(ProposeTeamError::ProjectNotFound)?;
+        let ceo_name = store.find_ceo()?.map(|ceo| ceo.profile().name.clone());
         let cancel = CancellationToken::new();
         {
             let mut scans = self.scans();
@@ -89,7 +88,7 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
             }
             scans.insert(project_id, cancel.clone());
         }
-        let candidates = self.scan(&project, provider, cancel).await;
+        let candidates = self.scan(&project, provider, ceo_name, cancel).await;
         self.scans().remove(&project_id);
         candidates
     }
@@ -114,6 +113,7 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
         &self,
         project: &Project,
         provider: Provider,
+        ceo_name: Option<String>,
         cancel: CancellationToken,
     ) -> Result<Vec<Candidate>, ProposeTeamError> {
         let providers = tokio::select! {
@@ -138,7 +138,9 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
             return Err(ProposeTeamError::Cancelled);
         }
         match outcome? {
-            TurnOutcome::Completed => read_candidates(&listener.answer(), project, &providers),
+            TurnOutcome::Completed => {
+                read_candidates(&listener.answer(), project, &providers, ceo_name)
+            }
             TurnOutcome::Cancelled => Err(ProposeTeamError::Cancelled),
             TurnOutcome::LimitReached => Err(ProposeTeamError::LimitReached),
             TurnOutcome::Refused => Err(ProposeTeamError::InvalidAnswer("it refused".into())),
@@ -241,6 +243,7 @@ fn read_candidates(
     answer: &str,
     project: &Project,
     providers: &[Provider],
+    ceo_name: Option<String>,
 ) -> Result<Vec<Candidate>, ProposeTeamError> {
     let invalid = |detail: String| ProposeTeamError::InvalidAnswer(detail);
     // Models sometimes wrap the JSON in a code fence or a sentence, even when told not to.
@@ -254,7 +257,7 @@ fn read_candidates(
         return Err(invalid("the team is empty".into()));
     }
 
-    let mut names: Vec<String> = Vec::new();
+    let mut names: Vec<String> = ceo_name.into_iter().collect();
     let mut candidates = Vec::new();
     for agent in answer.agents {
         let provider = providers
@@ -280,7 +283,6 @@ fn read_candidates(
                     },
                     provider,
                     model: None,
-                    context_limit: ContextLimit::DEFAULT,
                 },
                 manager: agent.reports_to,
             },

@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::{chat::ContextLimit, team::TeamId};
+use super::{project::Project, team::TeamId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgentId(pub Uuid);
@@ -37,16 +37,18 @@ pub struct AgentProfile {
     pub provider: Provider,
     /// `None` uses the model that the CLI is set to.
     pub model: Option<ModelChoice>,
-    pub context_limit: ContextLimit,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
     id: AgentId,
-    team_id: TeamId,
+    /// `None` for the CEO, who belongs to the company and works on every project.
+    team_id: Option<TeamId>,
     profile: AgentProfile,
     reports_to: Option<AgentId>,
 }
+
+const CEO_ROLE: &str = "CEO";
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AgentError {
@@ -79,7 +81,28 @@ impl Agent {
     pub fn create(team_id: TeamId, profile: AgentProfile) -> Result<Self, AgentError> {
         Ok(Self::restore(
             AgentId(Uuid::new_v4()),
-            team_id,
+            Some(team_id),
+            profile.validated()?,
+            None,
+        ))
+    }
+
+    pub fn ceo(
+        name: String,
+        provider: Provider,
+        model: Option<ModelChoice>,
+    ) -> Result<Self, AgentError> {
+        let profile = AgentProfile {
+            name,
+            role_title: CEO_ROLE.into(),
+            instructions: String::new(),
+            outfit: Outfit::Leader,
+            provider,
+            model,
+        };
+        Ok(Self::restore(
+            AgentId(Uuid::new_v4()),
+            None,
             profile.validated()?,
             None,
         ))
@@ -88,7 +111,7 @@ impl Agent {
     /// Rebuilds an agent that was already validated when it was saved.
     pub fn restore(
         id: AgentId,
-        team_id: TeamId,
+        team_id: Option<TeamId>,
         profile: AgentProfile,
         reports_to: Option<AgentId>,
     ) -> Self {
@@ -100,7 +123,11 @@ impl Agent {
         }
     }
 
-    pub fn change_profile(&mut self, profile: AgentProfile) -> Result<(), AgentError> {
+    /// The CEO may change everything but the role.
+    pub fn change_profile(&mut self, mut profile: AgentProfile) -> Result<(), AgentError> {
+        if self.is_ceo() {
+            profile.role_title = CEO_ROLE.into();
+        }
         self.profile = profile.validated()?;
         Ok(())
     }
@@ -130,8 +157,17 @@ impl Agent {
         self.id
     }
 
-    pub fn team_id(&self) -> TeamId {
+    pub fn team_id(&self) -> Option<TeamId> {
         self.team_id
+    }
+
+    pub fn is_ceo(&self) -> bool {
+        self.team_id.is_none()
+    }
+
+    pub fn works_on(&self, project: &Project) -> bool {
+        self.team_id
+            .is_none_or(|team_id| team_id == project.team_id())
     }
 
     pub fn profile(&self) -> &AgentProfile {
@@ -155,7 +191,6 @@ mod tests {
             outfit: Outfit::Dev,
             provider: Provider::Claude,
             model: None,
-            context_limit: ContextLimit::new(120_000).unwrap(),
         }
     }
 
@@ -199,6 +234,21 @@ mod tests {
 
         dev.change_manager(None, &team).unwrap();
         assert_eq!(dev.reports_to(), None);
+    }
+
+    #[test]
+    fn the_ceo_keeps_the_role_and_reports_to_nobody() {
+        let mut ceo = Agent::ceo("Cacau".into(), Provider::Claude, None).unwrap();
+        ceo.change_profile(profile("Bento")).unwrap();
+        assert_eq!(
+            (&*ceo.profile().name, &*ceo.profile().role_title),
+            ("Bento", "CEO")
+        );
+        let dev = agent(TeamId(Uuid::new_v4()), "Dev");
+        assert_eq!(
+            ceo.change_manager(Some(dev.id()), &[dev]),
+            Err(AgentError::ManagerOutsideTeam)
+        );
     }
 
     #[test]

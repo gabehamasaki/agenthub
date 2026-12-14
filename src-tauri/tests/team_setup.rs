@@ -4,13 +4,13 @@ use agenthub_lib::{
     application::{
         change_team::{ChangeTeamError, change_team},
         create_agent::{CreateAgentError, create_agent},
+        create_ceo::{CreateCeoError, create_ceo},
         create_project::{CreateProjectError, create_project},
         team_choice::{TeamChoice, TeamChoiceError},
         update_agent::{UpdateAgentError, update_agent},
     },
     domain::{
         agent::{AgentError, AgentId, AgentProfile, ModelChoice, Outfit, Provider},
-        chat::ContextLimit,
         project::Project,
         repositories::{AgentRepository, ProjectRepository, TaskRepository, TeamRepository},
         seat::Seat,
@@ -96,7 +96,6 @@ fn profile(name: &str, outfit: Outfit, provider: Provider) -> AgentProfile {
             model: "opus".into(),
             effort: Some("high".into()),
         }),
-        context_limit: ContextLimit::new(90_000).unwrap(),
     }
 }
 
@@ -185,6 +184,30 @@ fn a_rejected_update_changes_nothing() {
         Err(UpdateAgentError::Invalid(AgentError::ReportingCycle))
     ));
     assert_eq!(AgentRepository::find(db, lead.id()).unwrap(), Some(lead));
+}
+
+#[test]
+fn the_company_has_a_single_ceo_outside_every_team() {
+    let setup = Setup::new();
+    let db = &setup.database;
+    let project = setup.project();
+    assert_eq!(db.find_ceo().unwrap(), None);
+    assert!(matches!(
+        create_ceo(db, "  ".into(), Provider::Claude, None),
+        Err(CreateCeoError::Invalid(AgentError::BlankName))
+    ));
+    let ceo = create_ceo(db, "Cacau".into(), Provider::Antigravity, None).unwrap();
+    assert!(matches!(
+        create_ceo(db, "Bento".into(), Provider::Claude, None),
+        Err(CreateCeoError::AlreadyExists)
+    ));
+
+    let chosen = profile("Cacau II", Outfit::Dev, Provider::Claude);
+    let changed = update_agent(db, ceo.id(), chosen, None).unwrap();
+    assert_eq!(changed.profile().role_title, "CEO");
+    let setup = setup.reopen();
+    assert_eq!(setup.database.find_ceo().unwrap(), Some(changed));
+    assert_eq!(setup.database.list_by_team(project.team_id()).unwrap(), []);
 }
 
 #[test]
