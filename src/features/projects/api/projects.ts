@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
+import type { TeamChoice } from "./teams";
 
 export interface Project {
   id: string;
+  teamId: string;
   name: string;
   path: string;
 }
 
-const projectsKey = ["projects"];
+export const projectsKey = ["projects"];
+export const teamsKey = ["teams"];
 
 export function useProjects() {
   return useQuery({
@@ -19,8 +22,12 @@ export function useProjects() {
 export function useCreateProject() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { name: string; path: string }) =>
+    mutationFn: (input: { name: string; path: string; team: TeamChoice }) =>
       callCommand<Project>("create_project", input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectsKey }),
+        queryClient.invalidateQueries({ queryKey: teamsKey }),
+      ]),
   });
 }

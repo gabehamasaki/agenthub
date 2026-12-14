@@ -20,7 +20,10 @@ export interface Permission {
 }
 
 export interface LiveAgent {
+  /** Identifies the agent in that project. */
   id: string;
+  projectId: string;
+  agentId: string;
   activity: Activity;
   permissions: Permission[];
 }

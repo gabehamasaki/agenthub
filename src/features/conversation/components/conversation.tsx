@@ -4,6 +4,7 @@ import { TaskComposer } from "./task-composer";
 import { TaskThread } from "./task-thread";
 
 interface ConversationProps {
+  projectId: string;
   agentId: string;
   agentName: string;
   /** What to do when the agent's CLI is missing. */
@@ -14,9 +15,15 @@ interface ConversationProps {
 
 const BOTTOM_TOLERANCE = 40;
 
-export function Conversation({ agentId, agentName, installHelp, children }: ConversationProps) {
-  const tasks = useTasks(agentId);
-  const entries = useEntries(agentId);
+export function Conversation({
+  projectId,
+  agentId,
+  agentName,
+  installHelp,
+  children,
+}: ConversationProps) {
+  const tasks = useTasks(projectId, agentId);
+  const entries = useEntries(projectId, agentId);
   const scroller = useRef<HTMLDivElement>(null);
   const followsBottom = useRef(true);
   const error = tasks.error ?? entries.error;
@@ -39,7 +46,7 @@ export function Conversation({ agentId, agentName, installHelp, children }: Conv
         {error && <p className="error">{error.message}</p>}
         {tasks.data?.length === 0 && (
           <p className="hint">
-            {agentName} ainda não recebeu nenhuma tarefa. O trabalho acontece na pasta do projeto.
+            {agentName} ainda não recebeu nenhuma tarefa neste projeto. O trabalho acontece na pasta do projeto.
           </p>
         )}
         {tasks.data?.map((task) => (
@@ -53,6 +60,7 @@ export function Conversation({ agentId, agentName, installHelp, children }: Conv
       </div>
       {children}
       <TaskComposer
+        projectId={projectId}
         agentId={agentId}
         agentName={agentName}
         onAssigned={() => {

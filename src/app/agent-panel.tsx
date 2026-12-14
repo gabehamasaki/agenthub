@@ -11,13 +11,14 @@ const INSTALL_HELP: Record<Provider, string> = {
 };
 
 interface AgentPanelProps {
+  projectId: string;
   agent: Agent;
   team: Agent[];
   live?: LiveAgent;
   onClose: () => void;
 }
 
-export function AgentPanel({ agent, team, live, onClose }: AgentPanelProps) {
+export function AgentPanel({ projectId, agent, team, live, onClose }: AgentPanelProps) {
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
 
   return (
@@ -34,12 +35,18 @@ export function AgentPanel({ agent, team, live, onClose }: AgentPanelProps) {
         </button>
       </header>
       {tab === "profile" ? (
-        <AgentForm projectId={agent.projectId} team={team} agent={agent} />
+        <AgentForm teamId={agent.teamId} team={team} agent={agent} />
       ) : (
-        <Conversation agentId={agent.id} agentName={agent.name} installHelp={INSTALL_HELP[agent.provider]}>
+        <Conversation
+          projectId={projectId}
+          agentId={agent.id}
+          agentName={agent.name}
+          installHelp={INSTALL_HELP[agent.provider]}
+        >
           {live?.permissions.map((permission) => (
             <PermissionRequest
               key={permission.id}
+              projectId={projectId}
               agentId={agent.id}
               agentName={agent.name}
               permission={permission}

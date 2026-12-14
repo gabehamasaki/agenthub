@@ -1,5 +1,7 @@
 export interface ContextUsage {
-  /** The agent's id. */
+  /** Identifies the agent in that project. */
   id: string;
+  projectId: string;
+  agentId: string;
   usedTokens: number | null;
 }

@@ -4,6 +4,7 @@ export type TaskFailure =
 
 export type Task = {
   id: string;
+  projectId: string;
   assigneeId: string;
   description: string;
 } & (
@@ -11,7 +12,7 @@ export type Task = {
   | { status: "failed"; failure: TaskFailure }
 );
 
-export type Entry = { id: string; agentId: string; taskId: string } & (
+export type Entry = { id: string; projectId: string; agentId: string; taskId: string } & (
   | { kind: "text"; text: string }
   | { kind: "tool"; title: string; status: "running" | "completed" | "failed" }
   | { kind: "chatLost" }

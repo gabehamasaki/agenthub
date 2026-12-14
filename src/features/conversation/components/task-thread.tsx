@@ -11,7 +11,7 @@ const TOOL_STATUS_LABELS = { running: "em andamento", completed: "concluído", f
 
 export function TaskThread({ task, entries, installHelp }: TaskThreadProps) {
   const cancelTask = useCancelTask();
-  const assignTask = useAssignTask(task.assigneeId);
+  const assignTask = useAssignTask(task.projectId, task.assigneeId);
   const isOpen = task.status === "queued" || task.status === "running";
   const canResend = task.status === "failed" || task.status === "cancelled";
   const error = cancelTask.error ?? assignTask.error;

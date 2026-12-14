@@ -15,9 +15,9 @@ export function useLiveAgents() {
   });
 }
 
-export function useAnswerPermission(agentId: string) {
+export function useAnswerPermission(projectId: string, agentId: string) {
   return useMutation({
     mutationFn: (answer: { permissionId: number; optionId: string }) =>
-      callCommand<null>("answer_permission", { agentId, ...answer }),
+      callCommand<null>("answer_permission", { projectId, agentId, ...answer }),
   });
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSaveAgent } from "../api/agents";
+import { useAnotherName, useSaveAgent, useSuggestedName } from "../api/agents";
 import {
   type Agent,
   type AgentInput,
@@ -10,14 +10,16 @@ import {
 } from "../types/agent";
 
 interface AgentFormProps {
-  projectId: string;
+  teamId: string;
   team: Agent[];
   agent?: Agent;
   onSaved?: (agent: Agent) => void;
 }
 
-const EMPTY_AGENT: AgentInput = {
-  name: "",
+/** Without a name, the form shows the one the app suggested. */
+type Draft = Omit<AgentInput, "name"> & { name?: string };
+
+const EMPTY_AGENT: Draft = {
   roleTitle: "",
   instructions: "",
   outfit: "dev",
@@ -33,16 +35,19 @@ function reportsToAgent(candidate: Agent, agentId: string, team: Agent[]): boole
   return manager !== undefined && reportsToAgent(manager, agentId, team);
 }
 
-export function AgentForm({ projectId, team, agent, onSaved }: AgentFormProps) {
-  const saveAgent = useSaveAgent(projectId, agent?.id);
-  const [draft, setDraft] = useState<AgentInput>(agent ?? EMPTY_AGENT);
+export function AgentForm({ teamId, team, agent, onSaved }: AgentFormProps) {
+  const saveAgent = useSaveAgent(teamId, agent?.id);
+  const suggestedName = useSuggestedName(teamId, !agent);
+  const anotherName = useAnotherName(teamId);
+  const [draft, setDraft] = useState<Draft>(agent ?? EMPTY_AGENT);
+  const name = draft.name ?? suggestedName.data ?? "";
   const managers = agent
     ? team.filter((member) => member.id !== agent.id && !reportsToAgent(member, agent.id, team))
     : team;
 
-  function change(values: Partial<AgentInput>) {
+  function change(values: Partial<Draft>) {
     saveAgent.reset();
-    setDraft({ ...draft, ...values });
+    setDraft((current) => ({ ...current, ...values }));
   }
 
   return (
@@ -50,12 +55,24 @@ export function AgentForm({ projectId, team, agent, onSaved }: AgentFormProps) {
         className="form"
         onSubmit={(event) => {
           event.preventDefault();
-          saveAgent.mutate(draft, { onSuccess: onSaved });
+          saveAgent.mutate({ ...draft, name }, { onSuccess: onSaved });
         }}
       >
         <label>
           Nome
-          <input value={draft.name} onChange={(event) => change({ name: event.target.value })} />
+          <span className="field-row">
+            <input value={name} onChange={(event) => change({ name: event.target.value })} />
+            <button
+              type="button"
+              className="button"
+              disabled={anotherName.isPending}
+              onClick={() =>
+                anotherName.mutate(name, { onSuccess: (other) => change({ name: other }) })
+              }
+            >
+              Outro nome
+            </button>
+          </span>
         </label>
         <label>
           Cargo

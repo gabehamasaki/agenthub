@@ -13,7 +13,7 @@ export interface AgentInput {
 
 export interface Agent extends AgentInput {
   id: string;
-  projectId: string;
+  teamId: string;
 }
 
 export const OUTFIT_LABELS: Record<Outfit, string> = {

@@ -8,7 +8,12 @@ const MESSAGES: Record<string, string> = {
   projectNotFound: "Esse projeto não existe mais.",
   blankAgentName: "Dê um nome ao guaxinim.",
   blankRoleTitle: "Informe o cargo.",
-  managerOutsideProject: "O gestor precisa ser do mesmo projeto.",
+  blankTeamName: "Dê um nome ao time.",
+  teamNotFound: "Esse time não existe mais.",
+  teamIsWorking:
+    "O time ainda tem tarefas abertas nesta sala. Espere terminarem ou cancele antes de trocar.",
+  agentOutsideProject: "Esse guaxinim não faz parte do time deste projeto.",
+  managerOutsideTeam: "O gestor precisa ser do mesmo time.",
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",
   contextLimitTooLow: "O limite de contexto precisa ser de pelo menos 80 mil tokens.",
   agentNotFound: "Esse guaxinim não existe mais.",

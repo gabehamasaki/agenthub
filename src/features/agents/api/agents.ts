@@ -3,28 +3,46 @@ import { callCommand } from "../../../lib/tauri";
 import type { Agent, AgentInput } from "../types/agent";
 import { contextUsageKey } from "./context-usage";
 
-const agentsKey = (projectId: string) => ["agents", projectId];
+const agentsKey = (teamId: string) => ["agents", teamId];
 
-export function useAgents(projectId: string) {
+export function useAgents(teamId: string) {
   return useQuery({
-    queryKey: agentsKey(projectId),
-    queryFn: () => callCommand<Agent[]>("list_agents", { projectId }),
+    queryKey: agentsKey(teamId),
+    queryFn: () => callCommand<Agent[]>("list_agents", { teamId }),
   });
 }
 
 /** Creates the agent, or updates it when `agentId` is given. */
-export function useSaveAgent(projectId: string, agentId?: string) {
+export function useSaveAgent(teamId: string, agentId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (agent: AgentInput) =>
       agentId
         ? callCommand<Agent>("update_agent", { agentId, agent })
-        : callCommand<Agent>("create_agent", { projectId, agent }),
+        : callCommand<Agent>("create_agent", { teamId, agent }),
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: agentsKey(teamId) }),
         // Switching CLI leaves the current chat behind.
         queryClient.invalidateQueries({ queryKey: contextUsageKey() }),
       ]),
   });
+}
+
+const suggestName = (teamId: string, except: string) =>
+  callCommand<string>("suggest_agent_name", { teamId, except });
+
+/** A name for a new agent. Forgotten when the form closes, so the next agent gets another one. */
+export function useSuggestedName(teamId: string, isNewAgent: boolean) {
+  return useQuery({
+    queryKey: ["suggested-name", teamId],
+    queryFn: () => suggestName(teamId, ""),
+    enabled: isNewAgent,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+
+export function useAnotherName(teamId: string) {
+  return useMutation({ mutationFn: (current: string) => suggestName(teamId, current) });
 }

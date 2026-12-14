@@ -3,10 +3,10 @@ import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
 import type { Entry, Task } from "../types/conversation";
 
-const tasksKey = (agentId: string) => ["tasks", agentId];
-const entriesKey = (agentId: string) => ["entries", agentId];
-const tasksKeyOf = (task: Task) => tasksKey(task.assigneeId);
-const entriesKeyOf = (entry: Entry) => entriesKey(entry.agentId);
+const tasksKey = (projectId: string, agentId: string) => ["tasks", projectId, agentId];
+const entriesKey = (projectId: string, agentId: string) => ["entries", projectId, agentId];
+const tasksKeyOf = (task: Task) => tasksKey(task.projectId, task.assigneeId);
+const entriesKeyOf = (entry: Entry) => entriesKey(entry.projectId, entry.agentId);
 
 /** Mount once: conversations opened before stay current while another one is on screen. */
 export function useConversationEvents() {
@@ -14,24 +14,24 @@ export function useConversationEvents() {
   useListEvents<Entry>("entry-changed", entriesKeyOf);
 }
 
-export function useTasks(agentId: string) {
+export function useTasks(projectId: string, agentId: string) {
   return useQuery({
-    queryKey: tasksKey(agentId),
-    queryFn: () => callCommand<Task[]>("list_tasks", { agentId }),
+    queryKey: tasksKey(projectId, agentId),
+    queryFn: () => callCommand<Task[]>("list_tasks", { projectId, agentId }),
   });
 }
 
-export function useEntries(agentId: string) {
+export function useEntries(projectId: string, agentId: string) {
   return useQuery({
-    queryKey: entriesKey(agentId),
-    queryFn: () => callCommand<Entry[]>("list_entries", { agentId }),
+    queryKey: entriesKey(projectId, agentId),
+    queryFn: () => callCommand<Entry[]>("list_entries", { projectId, agentId }),
   });
 }
 
-export function useAssignTask(agentId: string) {
+export function useAssignTask(projectId: string, agentId: string) {
   return useMutation({
     mutationFn: (description: string) =>
-      callCommand<Task>("assign_task", { agentId, description }),
+      callCommand<Task>("assign_task", { projectId, agentId, description }),
   });
 }
 

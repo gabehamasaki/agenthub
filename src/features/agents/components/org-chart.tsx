@@ -5,6 +5,7 @@ import { ContextRing } from "./context-ring";
 
 interface OrgChartProps {
   agents: Agent[];
+  /** Only from the project on screen, like `contextUsage`. */
   liveAgents: LiveAgent[];
   contextUsage: ContextUsage[];
   selectedId: string | null;
@@ -35,7 +36,7 @@ export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
   return (
     <ul className="org-chart">
       {reports.map((agent) => {
-        const live = liveAgents.find(({ id }) => id === agent.id);
+        const live = liveAgents.find(({ agentId }) => agentId === agent.id);
         return (
           <li key={agent.id}>
             <button
@@ -48,7 +49,7 @@ export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
               onClick={() => onSelect(agent.id)}
             >
               <ContextRing
-                usedTokens={contextUsage.find(({ id }) => id === agent.id)?.usedTokens ?? 0}
+                usedTokens={contextUsage.find(({ agentId }) => agentId === agent.id)?.usedTokens ?? 0}
                 limitTokens={agent.contextLimitTokens}
               />
               <strong>{agent.name}</strong>

@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useAssignTask } from "../api/conversation";
 
 interface TaskComposerProps {
+  projectId: string;
   agentId: string;
   agentName: string;
   onAssigned: () => void;
 }
 
-export function TaskComposer({ agentId, agentName, onAssigned }: TaskComposerProps) {
-  const assignTask = useAssignTask(agentId);
+export function TaskComposer({ projectId, agentId, agentName, onAssigned }: TaskComposerProps) {
+  const assignTask = useAssignTask(projectId, agentId);
   const [description, setDescription] = useState("");
 
   function submit() {

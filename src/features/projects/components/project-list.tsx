@@ -4,10 +4,12 @@ import { ProjectForm } from "./project-form";
 
 interface ProjectListProps {
   selectedId: string | null;
+  /** What is happening in each busy project, by id. */
+  activity: ReadonlyMap<string, string>;
   onSelect: (projectId: string) => void;
 }
 
-export function ProjectList({ selectedId, onSelect }: ProjectListProps) {
+export function ProjectList({ selectedId, activity, onSelect }: ProjectListProps) {
   const projects = useProjects();
   const [isCreating, setIsCreating] = useState(false);
   const isEmpty = projects.data?.length === 0;
@@ -29,6 +31,7 @@ export function ProjectList({ selectedId, onSelect }: ProjectListProps) {
             >
               <strong>{project.name}</strong>
               <span className="path">{project.path}</span>
+              {activity.has(project.id) && <span className="busy">{activity.get(project.id)}</span>}
             </button>
           </li>
         ))}

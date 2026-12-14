@@ -9,13 +9,14 @@ const OPTION_LABELS: Record<PermissionKind, string> = {
 };
 
 interface PermissionRequestProps {
+  projectId: string;
   agentId: string;
   agentName: string;
   permission: Permission;
 }
 
-export function PermissionRequest({ agentId, agentName, permission }: PermissionRequestProps) {
-  const answer = useAnswerPermission(agentId);
+export function PermissionRequest({ projectId, agentId, agentName, permission }: PermissionRequestProps) {
+  const answer = useAnswerPermission(projectId, agentId);
   const { title, detail, options } = permission;
 
   return (
