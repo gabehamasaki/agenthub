@@ -1,9 +1,8 @@
-import { defineAsset } from '@core';
 import type { PixelCanvas } from '@core/pixel';
 import { RAMPS } from '../_theme';
-import { HEIGHT, Part, WIDTH } from './_parts';
-import { drawRaccoon, type Outfit, type View } from './_raccoon';
-import { ANIMATIONS, FRAMES } from './_poses';
+import { defineCharacter } from './_character';
+import { Part } from './_parts';
+import type { View } from './_raccoon';
 
 function drawHoodie(part: Part, view: View): void {
   part.inside((pixels) => {
@@ -18,7 +17,7 @@ function drawHoodie(part: Part, view: View): void {
   });
 }
 
-function drawHeadphones(target: PixelCanvas, drop: number, view: View): void {
+export function drawHeadphones(target: PixelCanvas, drop: number, view: View): void {
   new Part()
     .tube([[17, 26], [18, 10], [45, 10], [47, 26]], () => 0, () => RAMPS.lamp)
     .stamp(target, 0, drop);
@@ -34,23 +33,9 @@ function drawHeadphones(target: PixelCanvas, drop: number, view: View): void {
   new Part().shape([[48, 26], [49, 26], [49, 32], [48, 32]], RAMPS.lamp).stamp(target, 0, drop);
 }
 
-const DEV: Outfit = {
+export default defineCharacter({
   top: RAMPS.hoodie,
   trousers: RAMPS.denim,
   body: drawHoodie,
   headwear: drawHeadphones,
-};
-
-export default defineAsset({
-  width: WIDTH,
-  height: HEIGHT,
-  scale: 1,
-  frames: FRAMES.length,
-  fps: 6,
-  animations: ANIMATIONS,
-  antialiasing: 'none',
-  render({ ctx, frameIndex = 0 }) {
-    const { view, pose } = FRAMES[frameIndex];
-    drawRaccoon(view, pose, DEV).render(ctx);
-  },
 });

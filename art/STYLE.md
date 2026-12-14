@@ -16,3 +16,10 @@ Isometric office where every character is a raccoon. Original art, inspired by t
 - Light comes from the top left: each part has a lit edge on that side and a dark edge on the other.
 - Layering, front view: tail, legs, body, head, arms. Back view: legs, arms, body, head, tail.
 - Motion: 4 frames for each of idle, walk and work. Body moves at most 1 px while idle.
+
+## Room pieces
+
+- Every piece is one image, anchored by its footprint: the image is as wide as the footprint, and its last row is the front corner of it. Mirroring a piece turns it from down-right to down-left.
+- `wall` and `door` have two frames, for the up-left and the up-right side of the floor. Each covers one tile edge, and its last row is the lowest point of that edge.
+- The desk goes on the tile in front of whoever works at it. The worker stands 12 px closer to it than the center of their own tile, so that the hands reach the laptop.
+- Walls are warm and light so that the gray fur stands out from them as well.

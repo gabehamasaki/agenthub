@@ -18,9 +18,15 @@ export interface Pose {
 export interface Outfit {
   top: Ramp;
   trousers: Ramp;
+  /** How much the top goes below the waist, for a long coat. */
+  coatLength?: number;
   body: (part: Part, view: View) => void;
   /** Drawn over the head, which moves by `drop`. */
-  headwear: (target: PixelCanvas, drop: number, view: View) => void;
+  headwear?: (target: PixelCanvas, drop: number, view: View) => void;
+  /** Carried on the back: behind the body in the front view, over it in the back view. */
+  pack?: (target: PixelCanvas, drop: number, view: View) => void;
+  /** Held in the hand on the right of the screen. */
+  held?: (target: PixelCanvas, hand: Point, drop: number) => void;
 }
 
 const same = (ramp: Ramp) => () => ramp;
@@ -29,18 +35,20 @@ export function drawRaccoon(view: View, pose: Pose, outfit: Outfit): PixelCanvas
   const target = new PixelCanvas(WIDTH, HEIGHT);
   if (view === 'front') {
     drawTail(target, pose, [[25, 58], [7, 64], [6, 46], [14 + pose.tailSway, 35]]);
+    outfit.pack?.(target, pose.drop, view);
     drawLegs(target, pose, outfit);
     drawBody(target, pose, outfit, view);
     drawHead(target, pose, view);
-    outfit.headwear(target, pose.drop, view);
+    outfit.headwear?.(target, pose.drop, view);
     drawArms(target, pose, outfit);
     return target;
   }
   drawLegs(target, pose, outfit);
   drawArms(target, pose, outfit);
   drawBody(target, pose, outfit, view);
+  outfit.pack?.(target, pose.drop, view);
   drawHead(target, pose, view);
-  outfit.headwear(target, pose.drop, view);
+  outfit.headwear?.(target, pose.drop, view);
   drawTail(target, pose, [[31, 57], [22, 70], [8, 64], [11 + pose.tailSway, 46]]);
   return target;
 }
@@ -67,8 +75,9 @@ function drawLegs(target: PixelCanvas, pose: Pose, outfit: Outfit): void {
 }
 
 function drawBody(target: PixelCanvas, pose: Pose, outfit: Outfit, view: View): void {
+  const hem = 60 + (outfit.coatLength ?? 0);
   const part = new Part().shape(
-    [[25, 39], [39, 39], [42, 45], [43, 57], [40, 60], [24, 60], [21, 57], [22, 45]],
+    [[25, 39], [39, 39], [42, 45], [43, hem - 3], [40, hem], [24, hem], [21, hem - 3], [22, 45]],
     outfit.top,
   );
   outfit.body(part, view);
@@ -81,13 +90,14 @@ function drawArms(target: PixelCanvas, pose: Pose, outfit: Outfit): void {
   shoulders.forEach((shoulder, side) => {
     const [dx, dy] = pose.hands[side];
     const hand: Point = [hands[side][0] + dx, hands[side][1] + dy];
+    if (side === 1) outfit.held?.(target, hand, pose.drop);
     new Part().tube([hand], () => 2, same(RAMPS.mask)).stamp(target, 0, pose.drop);
     const sleeve = pointAt([shoulder, hand], 0.7);
     new Part().tube([shoulder, sleeve], () => 2, same(outfit.top)).stamp(target, 0, pose.drop);
   });
 }
 
-function drawHead(target: PixelCanvas, pose: Pose, view: View): void {
+export function drawHead(target: PixelCanvas, pose: Pose, view: View): void {
   const inner = view === 'front' ? RAMPS.mask : RAMPS.fur;
   const ear = (outer: Point[], innerShape: Point[]) =>
     new Part()
@@ -99,7 +109,7 @@ function drawHead(target: PixelCanvas, pose: Pose, view: View): void {
 
   const head = new Part().shape(
     [[21, 19], [27, 16], [38, 16], [43, 19], [47, 25], [48, 30], [47, 35], [41, 39], [34, 41],
-      [26, 40], [19, 36], [13, 31], [17, 25]],
+      [26, 40], [19, 38], [15, 34], [15, 29], [17, 24]],
     RAMPS.fur,
   );
   if (view === 'back') {

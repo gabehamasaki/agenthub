@@ -1,4 +1,5 @@
 import { PixelCanvas } from '@core/pixel';
+import { forEachPixel, stampPixels } from '../_pixels';
 import { PALETTE, RAMPS, type Ramp } from '../_theme';
 
 export const WIDTH = 64;
@@ -44,7 +45,7 @@ export class Part {
     forEachPixel(this.pixels, (x, y, color) => shaded.set(x, y, this.shade(x, y, color)));
     details?.(shaded);
     shaded.addOutline(PALETTE.ink);
-    forEachPixel(shaded, (x, y, color) => target.set(x + dx, y + dy, color));
+    stampPixels(shaded, target, dx, dy);
   }
 
   private shade(x: number, y: number, color: string): string {
@@ -64,16 +65,4 @@ export function pointAt(curve: Point[], t: number): Point {
     return [fromX + (x - fromX) * t, fromY + (y - fromY) * t];
   });
   return pointAt(next, t);
-}
-
-function forEachPixel(
-  pixels: PixelCanvas,
-  visit: (x: number, y: number, color: string) => void,
-): void {
-  for (let y = 0; y < pixels.height; y++) {
-    for (let x = 0; x < pixels.width; x++) {
-      const color = pixels.get(x, y);
-      if (color) visit(x, y, color);
-    }
-  }
 }

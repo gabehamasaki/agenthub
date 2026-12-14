@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "project": "agenthub",
+    "mode": "strip",
+    "frameCount": 2,
+    "frameWidth": 32,
+    "frameHeight": 112,
+    "fps": 5,
+    "width": 64,
+    "height": 112,
+    "scale": 1,
+    "format": "png",
+    "image": "door.png",
+    "animations": {
+      "left": [
+        0
+      ],
+      "right": [
+        1
+      ]
+    }
+  },
+  "frames": {
+    "frame_0": {
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 112,
+      "logical": {
+        "x": 0,
+        "y": 0,
+        "width": 32,
+        "height": 112
+      }
+    },
+    "frame_1": {
+      "x": 32,
+      "y": 0,
+      "width": 32,
+      "height": 112,
+      "logical": {
+        "x": 32,
+        "y": 0,
+        "width": 32,
+        "height": 112
+      }
+    }
+  }
+}
