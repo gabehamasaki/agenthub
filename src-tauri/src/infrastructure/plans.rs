@@ -1,6 +1,6 @@
 //! Reads plan limits and logs in through the CLIs. See `docs/acp-findings.md`.
 
-use std::{collections::HashMap, path::PathBuf, process::Stdio, time::Duration};
+use std::{collections::HashMap, path::{Path, PathBuf}, process::Stdio, sync::Arc, time::Duration};
 
 use agent_client_protocol::{
     AcpAgent, AcpAgentConfig, Agent, Client, Error,
@@ -12,9 +12,10 @@ use serde::Deserialize;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::{Child, ChildStdout, Command},
-    sync::Mutex,
+    sync::{Mutex, mpsc, oneshot},
     time::{sleep, timeout},
 };
+use tokio_util::task::AbortOnDropHandle;
 
 use super::acp::{is_installed, runtime_error};
 use crate::{
@@ -28,11 +29,60 @@ const LOGIN_LINK_TIMEOUT: Duration = Duration::from_secs(20);
 const LOGIN_CODE_TIMEOUT: Duration = Duration::from_secs(60);
 const COMPLAINT_GRACE_PERIOD: Duration = Duration::from_secs(3);
 
+/// Clones share the open login and the connection to Claude.
+#[derive(Clone)]
 pub struct CliPlans {
     claude: PathBuf,
     antigravity: PathBuf,
     /// CLIs that printed a login link and now wait for the code.
-    logins: Mutex<HashMap<Provider, LoginProcess>>,
+    logins: Arc<Mutex<HashMap<Provider, LoginProcess>>>,
+    claude_feed: Arc<Mutex<Option<ClaudeFeed>>>,
+}
+
+type ClaudeQuota = Option<acp::QuotaStatusResponse>;
+
+/// A Claude that stays open to be asked about its limits: starting one takes seconds, and the app
+/// asks every few seconds. Dropping it ends the process.
+struct ClaudeFeed {
+    questions: mpsc::Sender<oneshot::Sender<ClaudeQuota>>,
+    connection: AbortOnDropHandle<Result<(), RuntimeError>>,
+}
+
+impl ClaudeFeed {
+    fn open(program: PathBuf) -> Self {
+        let (questions, received) = mpsc::channel(1);
+        let connection = async move {
+            Client
+                .v1()
+                .name("agenthub")
+                .connect_with(
+                    AcpAgent::new(AcpAgentConfig::new(program)),
+                    async |connection: ConnectionTo<Agent>| {
+                        answer_claude_questions(&connection, received).await
+                    },
+                )
+                .await
+                .map_err(runtime_error)
+        };
+        Self {
+            questions,
+            connection: AbortOnDropHandle::new(tokio::spawn(connection)),
+        }
+    }
+
+    /// `None` when logged out.
+    async fn read(&mut self) -> Result<ClaudeQuota, RuntimeError> {
+        let (reply, answer) = oneshot::channel();
+        // When the connection ended, the reply is dropped and the result below says why.
+        let _ = self.questions.send(reply).await;
+        if let Ok(quota) = answer.await {
+            return Ok(quota);
+        }
+        match (&mut self.connection).await {
+            Ok(Err(error)) => Err(error),
+            Ok(Ok(())) | Err(_) => Err(RuntimeError::Unexpected("Claude closed".into())),
+        }
+    }
 }
 
 /// Ends the whole process group when dropped: Claude's adapter runs the login in a second
@@ -63,12 +113,33 @@ impl CliPlans {
         Self {
             claude,
             antigravity,
-            logins: Mutex::default(),
+            logins: Arc::default(),
+            claude_feed: Arc::default(),
         }
     }
 
-    pub async fn cancel_logins(&self) {
+    /// Ends every process left open.
+    pub async fn shut_down(&self) {
         self.logins.lock().await.clear();
+        let Some(feed) = self.claude_feed.lock().await.take() else {
+            return;
+        };
+        feed.connection.abort();
+        let _ = feed.connection.await;
+    }
+
+    async fn claude_limits(&self, program: &Path) -> Result<Vec<PlanLimit>, RuntimeError> {
+        let mut open_feed = self.claude_feed.lock().await;
+        let mut feed = open_feed
+            .take()
+            .filter(|feed| !feed.connection.is_finished())
+            .unwrap_or_else(|| ClaudeFeed::open(program.into()));
+        // A feed that fails, or that is given up on, is not put back: the next reading opens another.
+        let Some(quota) = feed.read().await? else {
+            return Err(RuntimeError::LoginRequired);
+        };
+        *open_feed = Some(feed);
+        Ok(quota.pools.into_iter().flat_map(claude_pool).collect())
     }
 
     fn installed_program(&self, provider: Provider) -> Result<&PathBuf, RuntimeError> {
@@ -88,7 +159,7 @@ impl PlanAccounts for CliPlans {
         let program = self.installed_program(provider)?;
         let reading = async {
             match provider {
-                Provider::Claude => claude_limits(program).await,
+                Provider::Claude => self.claude_limits(program).await,
                 Provider::Antigravity => antigravity_limits(program).await,
             }
         };
@@ -166,30 +237,31 @@ async fn read_link(output: &mut BufReader<ChildStdout>) -> Result<String, Runtim
 }
 
 /// Claude only knows its limits with a chat open, but the chat needs no message.
-async fn claude_limits(program: &PathBuf) -> Result<Vec<PlanLimit>, RuntimeError> {
-    let status = Client
-        .v1()
-        .name("agenthub")
-        .connect_with(
-            AcpAgent::new(AcpAgentConfig::new(program)),
-            async |connection: ConnectionTo<Agent>| claude_quota(&connection).await,
-        )
-        .await
-        .map_err(runtime_error)?;
-    let Some(quota) = status else {
-        return Err(RuntimeError::LoginRequired);
-    };
-    Ok(quota.pools.into_iter().flat_map(claude_pool).collect())
-}
-
-/// `None` when logged out: opening a chat works even then.
-async fn claude_quota(
+async fn answer_claude_questions(
     connection: &ConnectionTo<Agent>,
-) -> Result<Option<acp::QuotaStatusResponse>, Error> {
+    mut questions: mpsc::Receiver<oneshot::Sender<ClaudeQuota>>,
+) -> Result<(), Error> {
     connection
         .send_request(acp::InitializeRequest::new(ProtocolVersion::V1))
         .block_task()
         .await?;
+    connection
+        .send_request(acp::NewSessionRequest::new(std::env::temp_dir()))
+        .block_task()
+        .await?;
+    // The first answer may be an old one that Claude kept; asking makes it fetch the current one.
+    if read_claude_quota(connection).await?.is_some() {
+        sleep(QUOTA_REFRESH_TIME).await;
+    }
+    while let Some(reply) = questions.recv().await {
+        // Whoever asked may have given up waiting.
+        let _ = reply.send(read_claude_quota(connection).await?);
+    }
+    Ok(())
+}
+
+/// Opening a chat works even when logged out, so this checks the account first.
+async fn read_claude_quota(connection: &ConnectionTo<Agent>) -> Result<ClaudeQuota, Error> {
     let auth = connection
         .send_request(acp::AuthStatusRequest::new())
         .block_task()
@@ -197,16 +269,6 @@ async fn claude_quota(
     if auth.state == acp::AuthState::Unauthenticated {
         return Ok(None);
     }
-    connection
-        .send_request(acp::NewSessionRequest::new(std::env::temp_dir()))
-        .block_task()
-        .await?;
-    // The first answer may be an old one that Claude kept; asking makes it fetch the current one.
-    connection
-        .send_request(acp::QuotaStatusRequest::new())
-        .block_task()
-        .await?;
-    sleep(QUOTA_REFRESH_TIME).await;
     connection
         .send_request(acp::QuotaStatusRequest::new())
         .block_task()

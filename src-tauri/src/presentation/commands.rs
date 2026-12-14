@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto,
+        AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto, ModelDto,
         NewMemberInput, PlanLimitDto, ProjectDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
@@ -25,7 +25,7 @@ use crate::{
         task::TaskId,
         team::TeamId,
     },
-    infrastructure::{acp::AcpRuntime, plans::CliPlans, sqlite::SqliteDatabase},
+    infrastructure::{acp::AcpRuntime, models::CliModels, plans::CliPlans, sqlite::SqliteDatabase},
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
@@ -271,6 +271,15 @@ pub fn answer_permission(
     option_id: String,
 ) -> Result<(), CommandError> {
     Ok(runner.answer_permission(seat(project_id, agent_id), permission_id, option_id)?)
+}
+
+#[tauri::command]
+pub async fn list_models(
+    models: State<'_, CliModels>,
+    provider: ProviderDto,
+) -> Result<Vec<ModelDto>, CommandError> {
+    let models = models.list(provider.into()).await?;
+    Ok(models.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command]

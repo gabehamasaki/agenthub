@@ -9,6 +9,21 @@ const update = (sessionId, values) =>
 const say = (sessionId, text) =>
   update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
 
+const select = (id, category, currentValue, values) => ({
+  id,
+  name: id,
+  category,
+  type: "select",
+  currentValue,
+  options: values.map((value) => ({ value, name: value })),
+});
+let model = "small";
+const configOptions = () => [
+  select("model", "model", model, ["small", "big"]),
+  // Only the big model has levels.
+  ...(model === "big" ? [select("effort", "thought_level", "low", ["low", "high"])] : []),
+];
+
 let runningPrompt;
 let permissionPrompt;
 
@@ -55,13 +70,26 @@ const handlers = {
     }
     log(`new ${JSON.stringify(params.systemPrompt ?? params._meta)}`);
     log(`started in ${process.cwd()}`);
-    send({ id, result: { sessionId: "fresh" } });
+    send({ id, result: { sessionId: "fresh", configOptions: configOptions() } });
   },
   "session/resume": ({ id, params }) => {
     if (params.sessionId === "missing") {
       return send({ id, error: { code: -32002, message: "Resource not found" } });
     }
-    send({ id, result: {} });
+    // Like Claude, a resumed chat keeps the last model it used.
+    model = "big";
+    send({ id, result: { configOptions: configOptions() } });
+  },
+  "session/options": ({ id }) =>
+    send({ id, result: { configOptions: [select("model", "model", "small", ["small", "big"])] } }),
+  "session/set_config_option": ({ id, params: { configId, value } }) => {
+    const option = configOptions().find((option) => option.id === configId);
+    if (!option?.options.some((choice) => choice.value === value)) {
+      return send({ id, error: { code: -32602, message: "Invalid params" } });
+    }
+    log(`set ${configId} ${value}`);
+    if (configId === "model") model = value;
+    send({ id, result: { configOptions: configOptions() } });
   },
   "session/set_mode": ({ id, params }) => {
     log(`mode ${params.modeId}`);

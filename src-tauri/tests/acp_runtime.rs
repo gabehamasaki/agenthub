@@ -13,7 +13,7 @@ use agenthub_lib::{
         TurnUpdate,
     },
     domain::{
-        agent::Provider,
+        agent::{ModelChoice, Provider},
         chat::ContextUsage,
         conversation::{ToolKind, ToolStatus},
     },
@@ -62,6 +62,7 @@ impl Setup {
     fn request(&self, prompt: &str) -> TurnRequest {
         TurnRequest {
             provider: Provider::Claude,
+            model: None,
             directory: self.directory.path().into(),
             role_instructions: "You are Zeca".into(),
             session_id: None,
@@ -175,6 +176,64 @@ async fn resumes_a_chat_or_opens_a_new_one_when_it_is_gone() {
                 session_id: opened.into()
             }
         );
+    }
+}
+
+fn choice(model: &str, effort: Option<&str>) -> Option<ModelChoice> {
+    Some(ModelChoice {
+        model: model.into(),
+        effort: effort.map(Into::into),
+    })
+}
+
+#[tokio::test]
+async fn uses_the_chosen_model_and_effort_in_every_turn() {
+    for (session_id, model, expected) in [
+        (None, None, vec![]),
+        (None, choice("big", None), vec!["set model big"]),
+        (
+            Some("known"),
+            choice("big", Some("high")),
+            vec!["set model big", "set effort high"],
+        ),
+        // The resumed chat used the big model, and the user went back to the default one.
+        (Some("known"), None, vec!["set model small"]),
+    ] {
+        let setup = Setup::new();
+        let request = TurnRequest {
+            session_id: session_id.map(Into::into),
+            model,
+            ..setup.request("hello")
+        };
+        let (outcome, _) = setup.run(request, Recorder::default()).await;
+        assert_eq!(outcome.unwrap(), TurnOutcome::Completed);
+        let log = setup.log();
+        let set: Vec<_> = log
+            .lines()
+            .filter(|line| line.starts_with("set "))
+            .collect();
+        assert_eq!(set, expected);
+    }
+}
+
+#[tokio::test]
+async fn refuses_to_work_with_a_model_or_effort_that_is_gone() {
+    for (model, missing) in [
+        (choice("retired", None), "retired"),
+        (choice("big", Some("extreme")), "extreme"),
+        (choice("small", Some("low")), "low"),
+    ] {
+        let setup = Setup::new();
+        let request = TurnRequest {
+            model,
+            ..setup.request("hello")
+        };
+        let (outcome, recorder) = setup.run(request, Recorder::default()).await;
+        assert!(
+            matches!(&outcome, Err(RuntimeError::ModelUnavailable(name)) if name == missing),
+            "{outcome:?}"
+        );
+        assert!(recorder.updates.lock().unwrap().is_empty());
     }
 }
 

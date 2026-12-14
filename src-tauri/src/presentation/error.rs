@@ -136,6 +136,7 @@ impl From<RuntimeError> for CommandError {
         let code = match error {
             RuntimeError::ProgramNotFound(_) => "programNotFound",
             RuntimeError::LoginRequired => "loginRequired",
+            RuntimeError::ModelUnavailable(_) => "modelUnavailable",
             RuntimeError::Unexpected(_) => "cliFailure",
         };
         Self::new(code, &error)

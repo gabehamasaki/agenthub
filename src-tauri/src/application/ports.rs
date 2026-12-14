@@ -3,7 +3,7 @@ use std::{future::Future, path::PathBuf, sync::Arc};
 use tokio_util::sync::CancellationToken;
 
 use crate::domain::{
-    agent::Provider,
+    agent::{ModelChoice, Provider},
     chat::ContextUsage,
     conversation::{Entry, ToolKind, ToolStatus},
     seat::Seat,
@@ -12,6 +12,7 @@ use crate::domain::{
 
 pub struct TurnRequest {
     pub provider: Provider,
+    pub model: Option<ModelChoice>,
     pub directory: PathBuf,
     pub role_instructions: String,
     /// Chat to continue; `None` starts a new one.
@@ -33,6 +34,8 @@ pub enum RuntimeError {
     ProgramNotFound(String),
     #[error("agent requires login")]
     LoginRequired,
+    #[error("the CLI does not offer {0}")]
+    ModelUnavailable(String),
     #[error("{0}")]
     Unexpected(String),
 }
@@ -137,6 +140,21 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn agent_changed(&self, agent: &LiveAgent);
     /// `None` when the seat has no chat or the new one was not measured yet.
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>);
+}
+
+/// A model the user can give to an agent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Model {
+    pub id: String,
+    pub name: String,
+    /// From the lightest to the heaviest. Empty when the model has no levels.
+    pub efforts: Vec<Effort>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effort {
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

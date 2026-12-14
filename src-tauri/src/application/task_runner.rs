@@ -366,6 +366,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let handoff = self.store.latest_handoff(seat)?;
         Ok(TurnRequest {
             provider: agent.profile().provider,
+            model: agent.profile().model.clone(),
             directory: project.path().to_owned(),
             role_instructions: role_instructions(agent, project, handoff.as_deref()),
             session_id: chat.map(|chat| chat.session_id.clone()),
@@ -434,6 +435,7 @@ impl From<RuntimeError> for TaskFailure {
         match error {
             RuntimeError::ProgramNotFound(_) => Self::ProgramNotFound,
             RuntimeError::LoginRequired => Self::LoginRequired,
+            RuntimeError::ModelUnavailable(choice) => Self::ModelUnavailable(choice),
             RuntimeError::Unexpected(detail) => Self::Unexpected(detail),
         }
     }

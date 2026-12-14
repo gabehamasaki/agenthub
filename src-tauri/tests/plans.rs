@@ -3,9 +3,9 @@
 use std::{fs, os::unix::fs::symlink, path::Path};
 
 use agenthub_lib::{
-    application::ports::{LoginError, PlanAccounts, PlanLimit, PlanWindow, RuntimeError},
+    application::ports::{LoginError, Model, PlanAccounts, PlanLimit, PlanWindow, RuntimeError},
     domain::agent::Provider,
-    infrastructure::plans::CliPlans,
+    infrastructure::{models::CliModels, plans::CliPlans},
 };
 use tempfile::TempDir;
 
@@ -98,6 +98,53 @@ async fn reports_a_missing_cli() {
 }
 
 #[tokio::test]
+async fn keeps_one_claude_open_and_replaces_it_when_it_dies() {
+    let (directory, plans) = setup(false);
+    let pids = || fs::read_to_string(directory.path().join("pids")).unwrap();
+    let is_running = |pid: &str| {
+        fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|command| !command.is_empty())
+    };
+    plans.limits(Provider::Claude).await.unwrap();
+    plans.clone().limits(Provider::Claude).await.unwrap();
+    assert_eq!(pids().lines().count(), 1);
+
+    let killed = std::process::Command::new("kill")
+        .arg(pids().trim())
+        .status();
+    assert!(killed.unwrap().success());
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    plans.limits(Provider::Claude).await.unwrap();
+    assert_eq!(pids().lines().count(), 2);
+
+    plans.shut_down().await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!is_running(pids().lines().last().unwrap()));
+}
+
+#[tokio::test]
+async fn lists_the_models_of_both_clis_with_their_efforts() {
+    let (directory, _) = setup(false);
+    let program = directory.path().join("cli.mjs");
+    let models = CliModels::new(program.clone(), program);
+    let summary = async |provider| -> Vec<String> {
+        let models = models.list(provider).await.unwrap();
+        let describe = |model: Model| {
+            let efforts: Vec<_> = model.efforts.into_iter().map(|effort| effort.id).collect();
+            format!("{}|{}|{}", model.id, model.name, efforts.join(","))
+        };
+        models.into_iter().map(describe).collect()
+    };
+    assert_eq!(
+        summary(Provider::Claude).await,
+        ["opus|OPUS|low,max", "haiku|HAIKU|"]
+    );
+    assert_eq!(
+        summary(Provider::Antigravity).await,
+        ["neon|Neon|low,high", "maestro|Maestro (Argon)|"]
+    );
+}
+
+#[tokio::test]
 async fn an_unfinished_login_leaves_no_process_behind() {
     let (directory, plans) = setup(true);
     let helper_is_running = || {
@@ -107,7 +154,7 @@ async fn an_unfinished_login_leaves_no_process_behind() {
     };
     plans.start_login(Provider::Claude).await.unwrap();
     assert!(helper_is_running());
-    plans.cancel_logins().await;
+    plans.shut_down().await;
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert!(!helper_is_running());
 

@@ -19,7 +19,7 @@ use crate::{
         TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
     },
     domain::{
-        agent::Provider,
+        agent::{ModelChoice, Provider},
         chat::ContextUsage,
         conversation::{ToolKind, ToolStatus},
     },
@@ -27,6 +27,8 @@ use crate::{
 
 /// Both CLIs name their "ask before acting" mode like this. Claude may start in another one.
 const MANUAL_MODE: &str = "default";
+/// Tells a refused model from the other errors of a turn. Not a code of the protocol.
+const MODEL_UNAVAILABLE: i32 = -1;
 const CANCEL_GRACE_PERIOD: Duration = Duration::from_secs(5);
 
 /// Starts one process per turn and resumes the agent's chat in it, so idle agents use no memory.
@@ -157,8 +159,8 @@ async fn open_session(
         Some(session_id) => resume_session(connection, request, session_id).await,
         None => None,
     };
-    let session_id = match resumed {
-        Some(session_id) => session_id,
+    let (session_id, options) = match resumed {
+        Some(session) => session,
         None => new_session(connection, request).await?,
     };
     connection
@@ -168,7 +170,88 @@ async fn open_session(
         ))
         .block_task()
         .await?;
+    choose_model(connection, request, &session_id, options).await?;
     Ok(session_id)
+}
+
+/// A resumed chat does not keep the choice: Antigravity goes back to its default model and
+/// Claude stays with the last one used, so every turn sets it again.
+async fn choose_model(
+    connection: &ConnectionTo<Agent>,
+    request: &TurnRequest,
+    session_id: &acp::SessionId,
+    options: ConfigOptions,
+) -> Result<(), Error> {
+    let Some(ModelChoice { model, effort }) = &request.model else {
+        return restore_default_model(connection, request, session_id, &options).await;
+    };
+    let category = acp::SessionConfigOptionCategory::Model;
+    let options = set_option(connection, session_id, &options, &category, model).await?;
+    let Some(effort) = effort else {
+        return Ok(());
+    };
+    let category = acp::SessionConfigOptionCategory::ThoughtLevel;
+    set_option(connection, session_id, &options, &category, effort).await?;
+    Ok(())
+}
+
+/// Only Claude needs it, and only in a resumed chat.
+async fn restore_default_model(
+    connection: &ConnectionTo<Agent>,
+    request: &TurnRequest,
+    session_id: &acp::SessionId,
+    options: &ConfigOptions,
+) -> Result<(), Error> {
+    if request.provider != Provider::Claude || request.session_id.is_none() {
+        return Ok(());
+    }
+    let of_new_chats = connection
+        .send_request(acp::SessionOptionsRequest::new(request.directory.clone()))
+        .block_task()
+        .await?
+        .config_options
+        .unwrap_or_default();
+    let category = acp::SessionConfigOptionCategory::Model;
+    let default = find_select(&of_new_chats, &category).map(|(_, select)| &select.current_value);
+    let current = find_select(options, &category).map(|(_, select)| &select.current_value);
+    let Some(default) = default.filter(|default| Some(*default) != current) else {
+        return Ok(());
+    };
+    set_option(connection, session_id, options, &category, &default.0).await?;
+    Ok(())
+}
+
+pub(super) type ConfigOptions = Vec<acp::SessionConfigOption>;
+
+/// Returns the options that are valid after the change: the levels depend on the model.
+pub(super) async fn set_option(
+    connection: &ConnectionTo<Agent>,
+    session_id: &acp::SessionId,
+    options: &ConfigOptions,
+    category: &acp::SessionConfigOptionCategory,
+    value: &str,
+) -> Result<ConfigOptions, Error> {
+    let unavailable = || Error::new(MODEL_UNAVAILABLE, value);
+    let (id, _) = find_select(options, category).ok_or_else(unavailable)?;
+    let request = acp::SetSessionConfigOptionRequest::new(session_id.clone(), id.clone(), value);
+    let response = connection.send_request(request).block_task().await;
+    match response {
+        Ok(response) => Ok(response.config_options),
+        Err(error) if error.code == ErrorCode::INVALID_PARAMS => Err(unavailable()),
+        Err(error) => Err(error),
+    }
+}
+
+pub(super) fn find_select<'a>(
+    options: &'a ConfigOptions,
+    category: &acp::SessionConfigOptionCategory,
+) -> Option<(&'a acp::SessionConfigId, &'a acp::SessionConfigSelect)> {
+    options.iter().find_map(|option| match &option.kind {
+        acp::SessionConfigKind::Select(select) if option.category.as_ref() == Some(category) => {
+            Some((&option.id, select))
+        }
+        _ => None,
+    })
 }
 
 /// `None` when the CLI no longer has this chat. Each CLI reports that with a different code,
@@ -177,13 +260,13 @@ async fn resume_session(
     connection: &ConnectionTo<Agent>,
     request: &TurnRequest,
     session_id: &str,
-) -> Option<acp::SessionId> {
+) -> Option<(acp::SessionId, ConfigOptions)> {
     let session_id = acp::SessionId::from(session_id.to_owned());
     let mut resume = acp::ResumeSessionRequest::new(session_id.clone(), request.directory.clone());
     (resume.system_prompt, resume.meta) = role_prompt(request);
     let response = connection.send_request(resume).block_task().await;
     match response {
-        Ok(_) => Some(session_id),
+        Ok(resumed) => Some((session_id, resumed.config_options.unwrap_or_default())),
         Err(error) => {
             eprintln!("could not resume chat {session_id}: {error}");
             None
@@ -194,10 +277,11 @@ async fn resume_session(
 async fn new_session(
     connection: &ConnectionTo<Agent>,
     request: &TurnRequest,
-) -> Result<acp::SessionId, Error> {
+) -> Result<(acp::SessionId, ConfigOptions), Error> {
     let mut new = acp::NewSessionRequest::new(request.directory.clone());
     (new.system_prompt, new.meta) = role_prompt(request);
-    Ok(connection.send_request(new).block_task().await?.session_id)
+    let opened = connection.send_request(new).block_task().await?;
+    Ok((opened.session_id, opened.config_options.unwrap_or_default()))
 }
 
 /// Antigravity silently ignores the standard field and only reads its own extension.
@@ -346,6 +430,9 @@ fn permission_response(answer: Option<String>) -> acp::RequestPermissionResponse
 pub(super) fn runtime_error(error: Error) -> RuntimeError {
     if error.code == ErrorCode::AUTH_REQUIRED {
         return RuntimeError::LoginRequired;
+    }
+    if error.code == ErrorCode::from(MODEL_UNAVAILABLE) {
+        return RuntimeError::ModelUnavailable(error.message);
     }
     let detail = match error.data {
         Some(Value::String(data)) => data,

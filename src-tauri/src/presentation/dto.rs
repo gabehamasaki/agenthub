@@ -5,14 +5,14 @@ use crate::{
     application::{
         hire_team::NewMember,
         ports::{
-            AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption,
+            AgentActivity, LiveAgent, Model, PendingPermission, PermissionKind, PermissionOption,
             PlanLimit, PlanWindow,
         },
         team_choice::TeamChoice,
         team_scout::Candidate,
     },
     domain::{
-        agent::{Agent, AgentProfile, Outfit, Provider},
+        agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
         chat::{ContextLimit, ContextLimitTooLow, ContextUsage},
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         project::Project,
@@ -119,6 +119,57 @@ impl From<ProviderDto> for Provider {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct ModelChoiceDto {
+    id: String,
+    effort: Option<String>,
+}
+
+impl From<ModelChoice> for ModelChoiceDto {
+    fn from(choice: ModelChoice) -> Self {
+        Self {
+            id: choice.model,
+            effort: choice.effort,
+        }
+    }
+}
+
+impl From<ModelChoiceDto> for ModelChoice {
+    fn from(choice: ModelChoiceDto) -> Self {
+        Self {
+            model: choice.id,
+            effort: choice.effort,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ModelDto {
+    id: String,
+    name: String,
+    efforts: Vec<EffortDto>,
+}
+
+#[derive(Serialize)]
+struct EffortDto {
+    id: String,
+    name: String,
+}
+
+impl From<Model> for ModelDto {
+    fn from(model: Model) -> Self {
+        let efforts = model.efforts.into_iter().map(|effort| EffortDto {
+            id: effort.id,
+            name: effort.name,
+        });
+        Self {
+            id: model.id,
+            name: model.name,
+            efforts: efforts.collect(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentDto {
@@ -129,6 +180,7 @@ pub struct AgentDto {
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
+    model: Option<ModelChoiceDto>,
     context_limit_tokens: u64,
     reports_to: Option<Uuid>,
 }
@@ -144,6 +196,7 @@ impl From<Agent> for AgentDto {
             instructions: profile.instructions,
             outfit: profile.outfit.into(),
             provider: profile.provider.into(),
+            model: profile.model.map(Into::into),
             context_limit_tokens: profile.context_limit.tokens(),
             reports_to: agent.reports_to().map(|id| id.0),
         }
@@ -160,6 +213,7 @@ pub struct CandidateDto {
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
+    model: Option<ModelChoiceDto>,
     context_limit_tokens: u64,
     reports_to: Option<String>,
     reason: String,
@@ -179,6 +233,7 @@ impl From<Candidate> for CandidateDto {
             instructions: profile.instructions,
             outfit: profile.outfit.into(),
             provider: profile.provider.into(),
+            model: profile.model.map(Into::into),
             context_limit_tokens: profile.context_limit.tokens(),
             reports_to: manager,
             reason: candidate.reason,
@@ -223,6 +278,7 @@ pub struct ProfileInput {
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
+    model: Option<ModelChoiceDto>,
     context_limit_tokens: u64,
 }
 
@@ -241,6 +297,7 @@ impl TryFrom<ProfileInput> for AgentProfile {
                 OutfitDto::Designer => Outfit::Designer,
             },
             provider: input.provider.into(),
+            model: input.model.map(Into::into),
             context_limit: ContextLimit::new(input.context_limit_tokens)?,
         })
     }
@@ -275,6 +332,7 @@ enum TaskFailureDto {
     LimitReached,
     ProgramNotFound,
     LoginRequired,
+    ModelUnavailable(String),
     Unexpected(String),
 }
 
@@ -306,6 +364,7 @@ impl From<&TaskFailure> for TaskFailureDto {
             TaskFailure::LimitReached => Self::LimitReached,
             TaskFailure::ProgramNotFound => Self::ProgramNotFound,
             TaskFailure::LoginRequired => Self::LoginRequired,
+            TaskFailure::ModelUnavailable(choice) => Self::ModelUnavailable(choice.clone()),
             TaskFailure::Unexpected(detail) => Self::Unexpected(detail.clone()),
         }
     }

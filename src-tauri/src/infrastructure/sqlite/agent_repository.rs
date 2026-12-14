@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
-    agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+    agent::{Agent, AgentId, AgentProfile, ModelChoice, Outfit, Provider},
     chat::ContextLimit,
     repositories::{AgentRepository, RepositoryError},
     team::TeamId,
@@ -29,7 +29,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        context_limit_tokens
+                        context_limit_tokens, model, effort
                  FROM agents WHERE id = ?1",
                 [id.0.to_string()],
                 read_agent,
@@ -41,7 +41,7 @@ impl AgentRepository for SqliteDatabase {
         let connection = self.connection();
         let mut statement = connection.prepare(
             "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        context_limit_tokens
+                        context_limit_tokens, model, effort
              FROM agents WHERE team_id = ?1 ORDER BY created_at, rowid",
         )?;
         let agents = statement
@@ -56,8 +56,8 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO agents
                  (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                  context_limit_tokens)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                  context_limit_tokens, model, effort)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (id) DO UPDATE SET
                  name = excluded.name,
                  role_title = excluded.role_title,
@@ -65,7 +65,9 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                  outfit = excluded.outfit,
                  provider = excluded.provider,
                  reports_to = excluded.reports_to,
-                 context_limit_tokens = excluded.context_limit_tokens",
+                 context_limit_tokens = excluded.context_limit_tokens,
+                 model = excluded.model,
+                 effort = excluded.effort",
         params![
             agent.id().0.to_string(),
             agent.team_id().0.to_string(),
@@ -76,6 +78,11 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
             provider_text(profile.provider),
             agent.reports_to().map(|id| id.0.to_string()),
             profile.context_limit.tokens().cast_signed(),
+            profile.model.as_ref().map(|choice| &choice.model),
+            profile
+                .model
+                .as_ref()
+                .and_then(|choice| choice.effort.as_ref()),
         ],
     )?;
     Ok(())
@@ -88,6 +95,8 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let provider: String = row.get(6)?;
     let reports_to: Option<String> = row.get(7)?;
     let context_limit: i64 = row.get(8)?;
+    let model: Option<String> = row.get(9)?;
+    let effort: Option<String> = row.get(10)?;
     let profile = AgentProfile {
         name: row.get(2)?,
         role_title: row.get(3)?,
@@ -96,6 +105,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
             .ok_or_else(|| invalid_column(5, format!("unknown outfit: {outfit}")))?,
         provider: parse_provider(&provider)
             .ok_or_else(|| invalid_column(6, format!("unknown provider: {provider}")))?,
+        model: model.map(|model| ModelChoice { model, effort }),
         context_limit: ContextLimit::new(context_limit.cast_unsigned())
             .map_err(|error| invalid_column(8, error))?,
     };

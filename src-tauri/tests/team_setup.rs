@@ -9,7 +9,7 @@ use agenthub_lib::{
         update_agent::{UpdateAgentError, update_agent},
     },
     domain::{
-        agent::{AgentError, AgentId, AgentProfile, Outfit, Provider},
+        agent::{AgentError, AgentId, AgentProfile, ModelChoice, Outfit, Provider},
         chat::ContextLimit,
         project::Project,
         repositories::{AgentRepository, ProjectRepository, TaskRepository, TeamRepository},
@@ -92,6 +92,10 @@ fn profile(name: &str, outfit: Outfit, provider: Provider) -> AgentProfile {
         instructions: "Revise com atenção".into(),
         outfit,
         provider,
+        model: Some(ModelChoice {
+            model: "opus".into(),
+            effort: Some("high".into()),
+        }),
         context_limit: ContextLimit::new(90_000).unwrap(),
     }
 }

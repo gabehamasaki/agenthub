@@ -6,7 +6,7 @@ mod presentation;
 use std::sync::Arc;
 
 use application::{task_runner::TaskRunner, team_scout::TeamScout};
-use infrastructure::{acp::AcpRuntime, plans::CliPlans, sqlite::SqliteDatabase};
+use infrastructure::{acp::AcpRuntime, models::CliModels, plans::CliPlans, sqlite::SqliteDatabase};
 use presentation::{
     commands::{self, OfficeRunner, OfficeScout},
     events::TauriEvents,
@@ -29,8 +29,10 @@ pub fn run() {
             runner.fail_interrupted_tasks()?;
             app.manage(database);
             app.manage(Arc::new(runner));
-            app.manage(CliPlans::default());
-            app.manage::<OfficeScout>(TeamScout::new(AcpRuntime::default(), CliPlans::default()));
+            let plans = CliPlans::default();
+            app.manage::<OfficeScout>(TeamScout::new(AcpRuntime::default(), plans.clone()));
+            app.manage(plans);
+            app.manage(CliModels::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -54,6 +56,7 @@ pub fn run() {
             commands::list_working_agents,
             commands::list_context_usage,
             commands::answer_permission,
+            commands::list_models,
             commands::list_plan_limits,
             commands::start_login,
             commands::finish_login,
@@ -76,6 +79,6 @@ async fn stop_agents_and_exit(app: AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
     app.state::<OfficeScout>().shut_down().await;
-    app.state::<CliPlans>().cancel_logins().await;
+    app.state::<CliPlans>().shut_down().await;
     app.exit(0);
 }

@@ -24,6 +24,8 @@ pub enum TaskFailure {
     LimitReached,
     ProgramNotFound,
     LoginRequired,
+    /// The CLI no longer offers the agent's model or effort level.
+    ModelUnavailable(String),
     Unexpected(String),
 }
 

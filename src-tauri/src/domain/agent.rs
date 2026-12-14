@@ -20,6 +20,14 @@ pub enum Outfit {
     Designer,
 }
 
+/// Ids given by the CLI, which is the only one to know which of them exist today.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelChoice {
+    pub model: String,
+    /// Each model has its own levels; `None` uses the model's default one.
+    pub effort: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentProfile {
     pub name: String,
@@ -27,6 +35,8 @@ pub struct AgentProfile {
     pub instructions: String,
     pub outfit: Outfit,
     pub provider: Provider,
+    /// `None` uses the model that the CLI is set to.
+    pub model: Option<ModelChoice>,
     pub context_limit: ContextLimit,
 }
 
@@ -144,6 +154,7 @@ mod tests {
             instructions: String::new(),
             outfit: Outfit::Dev,
             provider: Provider::Claude,
+            model: None,
             context_limit: ContextLimit::new(120_000).unwrap(),
         }
     }

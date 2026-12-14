@@ -33,6 +33,7 @@ fn setup() -> (TempDir, SqliteDatabase, Seat) {
         instructions: String::new(),
         outfit: Outfit::Dev,
         provider: Provider::Claude,
+        model: None,
         context_limit: ContextLimit::new(120_000).unwrap(),
     };
     let agent = create_agent(&db, &db, project.team_id(), profile, None).unwrap();
@@ -55,6 +56,7 @@ fn keeps_every_task_status_and_the_queue_order() {
         TaskFailure::LimitReached,
         TaskFailure::ProgramNotFound,
         TaskFailure::LoginRequired,
+        TaskFailure::ModelUnavailable("opus".into()),
         TaskFailure::Unexpected("socket closed".into()),
     ];
     for (task, failure) in tasks[2..8].iter_mut().zip(failures) {

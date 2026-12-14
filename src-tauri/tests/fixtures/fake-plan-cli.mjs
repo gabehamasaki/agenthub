@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Plays both CLIs. A "logged-out" file next to the link that started it ends the login.
 import { spawn } from "node:child_process";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -34,6 +34,12 @@ if (command === "usage --json") {
   process.exit();
 }
 
+if (command === "models") {
+  console.log("Fetching available models...");
+  console.log("neon-high\tNeon (High)\nneon-low\tNeon (Low)\nmaestro\tMaestro (Argon)");
+  process.exit();
+}
+
 if (command) {
   // Like Claude's adapter, the login involves a second process.
   const helper = spawn("sleep", ["60"]);
@@ -50,6 +56,19 @@ if (command) {
     process.exit();
   });
 } else {
+  appendFileSync(join(dirname(process.argv[1]), "pids"), `${process.pid}\n`);
+  const select = (id, category, values) => ({
+    id,
+    name: id,
+    category,
+    type: "select",
+    currentValue: "default",
+    options: values.map((value) => ({ value, name: value.toUpperCase() })),
+  });
+  const configOptions = (model) => [
+    select("model", "model", ["default", "opus", "haiku"]),
+    ...(model === "haiku" ? [] : [select("effort", "thought_level", ["default", "low", "max"])]),
+  ];
   let hasChat = false;
   let fiveHoursUsed = 12;
   const results = {
@@ -57,8 +76,9 @@ if (command) {
     "auth/status": () => ({ state: isLoggedOut ? "unauthenticated" : "authenticated" }),
     "session/new": () => {
       hasChat = true;
-      return { sessionId: "chat" };
+      return { sessionId: "chat", configOptions: configOptions("default") };
     },
+    "session/set_config_option": ({ value }) => ({ configOptions: configOptions(value) }),
     "quota/status": () => {
       const pools = currentPools();
       fiveHoursUsed = 42.2;
@@ -75,7 +95,7 @@ if (command) {
           ]
         : [];
   input.on("line", (line) => {
-    const { id, method } = JSON.parse(line);
-    console.log(JSON.stringify({ jsonrpc: "2.0", id, result: results[method]() }));
+    const { id, method, params } = JSON.parse(line);
+    console.log(JSON.stringify({ jsonrpc: "2.0", id, result: results[method](params) }));
   });
 }

@@ -218,6 +218,7 @@ fn profile(name: &str) -> AgentProfile {
         instructions: "Escreva testes.".into(),
         outfit: Outfit::Dev,
         provider: Provider::Claude,
+        model: None,
         context_limit: ContextLimit::new(120_000).unwrap(),
     }
 }

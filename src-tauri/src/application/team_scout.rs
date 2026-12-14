@@ -123,6 +123,7 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
         let files = list_project_files(project.path(), |_| true)?;
         let request = TurnRequest {
             provider,
+            model: None,
             directory: project.path().to_owned(),
             role_instructions: ROLE.into(),
             session_id: None,
@@ -153,7 +154,9 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
         match self.accounts.limits(other).await {
             Err(RuntimeError::ProgramNotFound(_) | RuntimeError::LoginRequired) => vec![scanning],
             // Not knowing the limits does not keep the CLI from working.
-            Ok(_) | Err(RuntimeError::Unexpected(_)) => vec![scanning, other],
+            Ok(_) | Err(RuntimeError::ModelUnavailable(_) | RuntimeError::Unexpected(_)) => {
+                vec![scanning, other]
+            }
         }
     }
 
@@ -276,6 +279,7 @@ fn read_candidates(
                         AnsweredOutfit::Designer => Outfit::Designer,
                     },
                     provider,
+                    model: None,
                     context_limit: ContextLimit::DEFAULT,
                 },
                 manager: agent.reports_to,

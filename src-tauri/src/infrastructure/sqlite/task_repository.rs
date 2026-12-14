@@ -121,6 +121,7 @@ fn read_failure(row: &Row) -> rusqlite::Result<TaskFailure> {
         "limit_reached" => Ok(TaskFailure::LimitReached),
         "program_not_found" => Ok(TaskFailure::ProgramNotFound),
         "login_required" => Ok(TaskFailure::LoginRequired),
+        "model_unavailable" => Ok(TaskFailure::ModelUnavailable(detail.unwrap_or_default())),
         "unexpected" => Ok(TaskFailure::Unexpected(detail.unwrap_or_default())),
         _ => Err(invalid_column(5, format!("unknown task failure: {code}"))),
     }
@@ -133,13 +134,14 @@ fn failure_code(failure: &TaskFailure) -> &'static str {
         TaskFailure::LimitReached => "limit_reached",
         TaskFailure::ProgramNotFound => "program_not_found",
         TaskFailure::LoginRequired => "login_required",
+        TaskFailure::ModelUnavailable(_) => "model_unavailable",
         TaskFailure::Unexpected(_) => "unexpected",
     }
 }
 
 fn failure_detail(failure: &TaskFailure) -> Option<&str> {
     match failure {
-        TaskFailure::Unexpected(detail) => Some(detail),
+        TaskFailure::ModelUnavailable(detail) | TaskFailure::Unexpected(detail) => Some(detail),
         _ => None,
     }
 }
