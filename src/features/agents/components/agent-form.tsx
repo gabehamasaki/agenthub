@@ -1,0 +1,136 @@
+import { useState } from "react";
+import { useSaveAgent } from "../api/agents";
+import {
+  type Agent,
+  type AgentInput,
+  OUTFIT_LABELS,
+  type Outfit,
+  PROVIDER_LABELS,
+  type Provider,
+} from "../types/agent";
+
+interface AgentFormProps {
+  projectId: string;
+  team: Agent[];
+  agent?: Agent;
+  onSaved: (agent: Agent) => void;
+  onClose: () => void;
+}
+
+const EMPTY_AGENT: AgentInput = {
+  name: "",
+  roleTitle: "",
+  instructions: "",
+  outfit: "dev",
+  provider: "claude",
+  reportsTo: null,
+};
+
+function reportsToAgent(candidate: Agent, agentId: string, team: Agent[]): boolean {
+  if (candidate.reportsTo === null) return false;
+  if (candidate.reportsTo === agentId) return true;
+  const manager = team.find((member) => member.id === candidate.reportsTo);
+  return manager !== undefined && reportsToAgent(manager, agentId, team);
+}
+
+export function AgentForm({ projectId, team, agent, onSaved, onClose }: AgentFormProps) {
+  const saveAgent = useSaveAgent(projectId, agent?.id);
+  const [draft, setDraft] = useState<AgentInput>(agent ?? EMPTY_AGENT);
+  const managers = agent
+    ? team.filter((member) => member.id !== agent.id && !reportsToAgent(member, agent.id, team))
+    : team;
+
+  function change(values: Partial<AgentInput>) {
+    saveAgent.reset();
+    setDraft({ ...draft, ...values });
+  }
+
+  return (
+    <section className="window agent-form">
+      <h2 className="window-title">{agent ? "Editar guaxinim" : "Novo guaxinim"}</h2>
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveAgent.mutate(draft, { onSuccess: onSaved });
+        }}
+      >
+        <label>
+          Nome
+          <input value={draft.name} onChange={(event) => change({ name: event.target.value })} />
+        </label>
+        <label>
+          Cargo
+          <input
+            value={draft.roleTitle}
+            onChange={(event) => change({ roleTitle: event.target.value })}
+            placeholder="Desenvolvedor backend"
+          />
+        </label>
+        <label>
+          Responde a
+          <select
+            value={draft.reportsTo ?? ""}
+            onChange={(event) => change({ reportsTo: event.target.value || null })}
+          >
+            <option value="">Você</option>
+            {managers.map((manager) => (
+              <option key={manager.id} value={manager.id}>
+                {manager.name} ({manager.roleTitle})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Executado por
+          <select
+            value={draft.provider}
+            onChange={(event) => change({ provider: event.target.value as Provider })}
+          >
+            {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Roupa
+          <select
+            value={draft.outfit}
+            onChange={(event) => change({ outfit: event.target.value as Outfit })}
+          >
+            {Object.entries(OUTFIT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Instruções
+          <textarea
+            rows={6}
+            value={draft.instructions}
+            onChange={(event) => change({ instructions: event.target.value })}
+            placeholder="O que este cargo faz, como trabalha e o que deve evitar."
+          />
+        </label>
+        {saveAgent.error && (
+          <p className="error" role="alert">
+            {saveAgent.error.message}
+          </p>
+        )}
+        <div className="actions">
+          <button type="submit" className="button primary" disabled={saveAgent.isPending}>
+            {agent ? "Salvar alterações" : "Adicionar à equipe"}
+          </button>
+          <button type="button" className="button" onClick={onClose}>
+            Fechar
+          </button>
+          {saveAgent.isSuccess && <span role="status">Alterações salvas</span>}
+        </div>
+      </form>
+    </section>
+  );
+}

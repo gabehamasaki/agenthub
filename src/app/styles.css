@@ -1,0 +1,294 @@
+:root {
+  --ink: #1b2136;
+  --dusk: #3a4a73;
+  --dusk-deep: #2c3a5e;
+  --fur: #dfe3ea;
+  --fur-shade: #b4bccb;
+  --paper: #f8f9fb;
+  --lamp: #ffc94a;
+  --lamp-shade: #d99a1f;
+  --claude: #c75f2e;
+  --antigravity: #2f6fd0;
+  --danger: #a3202c;
+  --display: "Pixelify Sans Variable", sans-serif;
+
+  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+.office {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) auto;
+  gap: 16px;
+  height: 100vh;
+  padding: 16px;
+  /* Faint isometric floor, the same 2:1 tile the room will use. */
+  background:
+    linear-gradient(26.565deg, transparent 49%, var(--dusk-deep) 49% 51%, transparent 51%) 0 0 / 64px 32px,
+    linear-gradient(-26.565deg, transparent 49%, var(--dusk-deep) 49% 51%, transparent 51%) 0 0 / 64px 32px,
+    var(--dusk);
+}
+
+/* Stepped pixel corners: the outline is drawn by four shadows, leaving the corners open. */
+.window,
+.button,
+.nameplate {
+  border: 0;
+  box-shadow:
+    0 -3px var(--ink),
+    0 3px var(--ink),
+    -3px 0 var(--ink),
+    3px 0 var(--ink);
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 3px;
+  padding: 0 14px 14px;
+  overflow-y: auto;
+  background: var(--fur);
+}
+
+.window-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -14px;
+  padding: 8px 14px;
+  border-bottom: 3px solid var(--ink);
+  background: var(--fur-shade);
+  font: 600 20px/1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.button {
+  flex: none;
+  margin: 3px;
+  padding: 6px 14px;
+  background: var(--paper);
+  border-bottom: 3px solid var(--fur-shade);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--lamp);
+  border-bottom-color: var(--lamp-shade);
+}
+
+.button:hover {
+  filter: brightness(1.06);
+}
+
+.button:active {
+  border-bottom-width: 0;
+  border-top: 3px solid transparent;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.project-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-item:hover {
+  background: var(--fur-shade);
+}
+
+.project-item[aria-current="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.project-item strong,
+.path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.form input,
+.form select,
+.form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  font-weight: 400;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.field-row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-row {
+  flex-wrap: nowrap;
+}
+
+.agent-form {
+  width: 340px;
+}
+
+.hint {
+  max-width: 40ch;
+}
+
+.error {
+  padding: 8px 10px;
+  border-left: 4px solid var(--danger);
+  background: var(--paper);
+  color: var(--danger);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 20px;
+  overflow: auto;
+}
+
+.empty {
+  font: 500 24px/1.3 var(--display);
+  color: var(--paper);
+  max-width: 24ch;
+}
+
+.org-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.org-chart .org-chart {
+  margin: 18px 0 0 24px;
+  padding-left: 28px;
+}
+
+.org-chart .org-chart > li {
+  position: relative;
+}
+
+.org-chart .org-chart > li::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: -28px;
+  width: 25px;
+  border-top: 3px solid var(--fur-shade);
+}
+
+.org-chart .org-chart > li::after {
+  content: "";
+  position: absolute;
+  top: -18px;
+  bottom: 0;
+  left: -28px;
+  border-left: 3px solid var(--fur-shade);
+}
+
+.org-chart .org-chart > li:last-child::after {
+  bottom: auto;
+  height: 47px;
+}
+
+.nameplate {
+  --provider: var(--claude);
+  display: grid;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 8px 14px;
+  border-left: 10px solid var(--provider);
+  background: var(--paper);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.nameplate[data-provider="antigravity"] {
+  --provider: var(--antigravity);
+}
+
+.nameplate[aria-pressed="true"] {
+  background: var(--lamp);
+}
+
+.nameplate strong {
+  font-size: 17px;
+}
+
+.nameplate .provider {
+  font-size: 13px;
+}
