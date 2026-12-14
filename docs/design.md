@@ -31,6 +31,7 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 
 ### Skills e prompts
 - Todo texto que o app manda aos agentes pode ser editado na tela **Prompts**: as skills (`onboarding`, `hiring`, `readme`) e os textos fixos (quem é cada guaxinim, quem é o CEO, chat novo e nota de passagem). Os padrões vêm com o app, em `src-tauri/src/application/prompts/`; o banco guarda só o que o usuário mudou, e "Restaurar padrão" apaga a mudança.
+- No chat, `/` abre a lista de skills que aquele guaxinim pode usar e `@` busca arquivos do projeto pelo caminho (até 30, os mais curtos primeiro). As CLIs tomam uma mensagem que começa com `/` por um comando delas, então o app manda antes da mensagem uma linha com as skills pedidas.
 - As instruções de cada guaxinim listam as skills que ele pode usar. Ele lê o passo a passo pela ferramenta `use_skill`, então a versão editada vale na próxima vez que ele a pedir. Onboarding e contratação são só do CEO.
 
 ### Harness de contexto (ciclo de sessões)
@@ -165,7 +166,7 @@ agenthub/
 11. **Chat e leitor de Markdown.** Respostas formatadas, código colorido, ações agrupadas, leitor de arquivos `.md`.
 12. **Modelo e esforço por guaxinim.** Listas lidas da CLI; os níveis de esforço dependem do modelo escolhido.
 13. **Criação do CEO.** Primeira tela como criação de personagem, seletor único de CLI, modelo e esforço, e limite de contexto automático.
-14. **Ferramentas e skills do app.** Servidor MCP próprio, onboarding pelo CEO com tipo, escopo e tags, contratações com aprovação, README pedido ao CEO e tela para editar todos os prompts.
+14. **Ferramentas e skills do app.** Inclui, no chat, `/` para skills e `@` para arquivos. Servidor MCP próprio, onboarding pelo CEO com tipo, escopo e tags, contratações com aprovação, README pedido ao CEO e tela para editar todos os prompts.
 15. **Foco e mais times.** Um projeto por vez para cada guaxinim, e o CEO propondo novos times.
 16. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
 17. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
