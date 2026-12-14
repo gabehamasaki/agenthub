@@ -7,6 +7,8 @@ import { Steps } from "./steps";
 
 interface TaskThreadProps {
   task: Task;
+  /** Who passed the task on. Absent when it came from the user. */
+  delegator?: string;
   entries: Entry[];
   installHelp: string;
   avatar: ReactNode;
@@ -18,14 +20,23 @@ interface TaskThreadProps {
 const STATUS_LABELS = {
   queued: "Na fila",
   running: "Trabalhando…",
+  waiting: "Esperando o time terminar…",
   cancelled: "Tarefa cancelada",
   failed: null,
 };
 
-export function TaskThread({ task, entries, installHelp, avatar, onOpenDocument, listen }: TaskThreadProps) {
+export function TaskThread({
+  task,
+  delegator,
+  entries,
+  installHelp,
+  avatar,
+  onOpenDocument,
+  listen,
+}: TaskThreadProps) {
   const cancelTask = useCancelTask();
   const assignTask = useAssignTask(task.projectId, task.assigneeId);
-  const isOpen = task.status === "queued" || task.status === "running";
+  const isOpen = task.status === "queued" || task.status === "running" || task.status === "waiting";
   const blocks = groupSteps(entries);
   const hasReply = blocks.length > 0 || task.status !== "done";
   const error = cancelTask.error ?? assignTask.error;
@@ -33,6 +44,7 @@ export function TaskThread({ task, entries, installHelp, avatar, onOpenDocument,
 
   return (
     <article className="thread">
+      {delegator && <small className="delegator">De {delegator}</small>}
       <p className="bubble">{task.description}</p>
       {hasReply && (
         <div className="reply">

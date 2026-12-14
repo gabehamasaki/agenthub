@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useAnswerPermission } from "../api/live-agents";
 import type { ToolKind } from "../../../types/tool-kind";
 import type { Permission, PermissionKind } from "../types/live-agent";
@@ -20,14 +21,32 @@ const REQUESTS: Record<ToolKind, string> = {
   other: "pede permissão",
 };
 
+/** The CLIs often repeat the command in the title, in one line and sometimes cut short. */
+function repeats(title: string, detail: string | null): boolean {
+  const compact = (text: string) => text.replace(/\s+/g, "");
+  const start = compact(title).replace(/(\.{3}|…)$/, "");
+  return detail !== null && compact(detail).startsWith(start);
+}
+
 interface PermissionRequestProps {
   projectId: string;
   agentId: string;
   agentName: string;
   permission: Permission;
+  /** How many others wait behind this one. */
+  othersWaiting: number;
+  /** More answers, beside the ones that the agent offered. */
+  children?: ReactNode;
 }
 
-export function PermissionRequest({ projectId, agentId, agentName, permission }: PermissionRequestProps) {
+export function PermissionRequest({
+  projectId,
+  agentId,
+  agentName,
+  permission,
+  othersWaiting,
+  children,
+}: PermissionRequestProps) {
   const answer = useAnswerPermission(projectId, agentId);
   const { toolKind, title, detail, options } = permission;
 
@@ -41,7 +60,12 @@ export function PermissionRequest({ projectId, agentId, agentName, permission }:
           <strong>
             {agentName} {REQUESTS[toolKind]}
           </strong>
-          {title !== detail && <p>{title}</p>}
+          {!repeats(title, detail) && <p title={title}>{title}</p>}
+          {othersWaiting > 0 && (
+            <small>
+              {othersWaiting === 1 ? "Mais 1 pedido na espera" : `Mais ${othersWaiting} pedidos na espera`}
+            </small>
+          )}
         </div>
       </header>
       {detail && <pre>{detail}</pre>}
@@ -58,6 +82,7 @@ export function PermissionRequest({ projectId, agentId, agentName, permission }:
             {OPTION_LABELS[option.kind]}
           </button>
         ))}
+        {children}
       </div>
       {answer.error && (
         <p className="error" role="alert">

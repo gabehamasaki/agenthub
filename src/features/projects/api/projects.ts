@@ -16,6 +16,8 @@ export interface Project {
   path: string;
   /** Null until the CEO or the user describes the project. */
   brief: ProjectBrief | null;
+  /** Nobody asks for permission here. */
+  allowsEverything: boolean;
 }
 
 export const projectsKey = ["projects"];
@@ -44,6 +46,15 @@ export function useCreateProject() {
         queryClient.invalidateQueries({ queryKey: projectsKey }),
         queryClient.invalidateQueries({ queryKey: teamsKey }),
       ]),
+  });
+}
+
+export function useAllowEverything(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (allows: boolean) =>
+      callCommand<Project>("allow_everything", { projectId, allows }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
   });
 }
 

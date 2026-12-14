@@ -463,15 +463,22 @@ textarea {
   margin-top: 8px;
 }
 
+/* Shrinks before the answers leave the screen: only the command scrolls. */
 .permission {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: 10px;
   margin: 3px 17px 14px;
   padding: 12px 14px;
   background: var(--well);
   overflow-wrap: anywhere;
+  max-height: 60%;
+  overflow-y: auto;
+}
+
+.permission > * {
+  flex: none;
 }
 
 .permission header {
@@ -479,8 +486,31 @@ textarea {
   gap: 12px;
 }
 
+.permission header p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* In a very short window the whole request scrolls, with the answers still in sight. */
+.permission .actions {
+  position: sticky;
+  bottom: -12px;
+  padding-block: 4px;
+  background: var(--well);
+}
+
 .permission pre {
-  max-height: 160px;
+  flex: 0 1 auto;
+  min-height: 48px;
+  max-height: 220px;
+}
+
+.delegator {
+  align-self: flex-end;
+  margin-bottom: -4px;
+  color: var(--soft);
 }
 
 .alert-mark {
@@ -1370,6 +1400,24 @@ small {
 .project-heading span {
   color: var(--soft);
   font-size: 13px;
+}
+
+.project-heading .trust-mark {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.trust label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.trust input {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 
 .pages {
