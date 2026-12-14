@@ -11,7 +11,7 @@ use tokio::{process::Command, time::timeout};
 
 use super::acp::{ConfigOptions, find_select, is_installed, runtime_error, set_option};
 use crate::{
-    application::ports::{Effort, Model, RuntimeError},
+    application::ports::{Effort, Model, ModelCatalog, RuntimeError},
     domain::agent::Provider,
 };
 
@@ -21,6 +21,7 @@ const CLAUDE_DEFAULT: &str = "default";
 /// The levels that Antigravity puts at the end of its model ids.
 const ANTIGRAVITY_EFFORTS: [&str; 4] = ["low", "medium", "high", "xhigh"];
 
+#[derive(Clone)]
 pub struct CliModels {
     claude: PathBuf,
     antigravity: PathBuf,
@@ -61,6 +62,12 @@ impl CliModels {
             return Err(RuntimeError::Unexpected("the CLI listed no models".into()));
         }
         Ok(models)
+    }
+}
+
+impl ModelCatalog for CliModels {
+    async fn list(&self, provider: Provider) -> Result<Vec<Model>, RuntimeError> {
+        CliModels::list(self, provider).await
     }
 }
 

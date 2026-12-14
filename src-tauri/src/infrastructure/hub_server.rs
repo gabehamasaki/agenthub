@@ -25,7 +25,7 @@ use uuid::Uuid;
 use crate::{
     application::{
         hub::{Hub, HubStore, TOOL_NAMES},
-        ports::{OfficeEvents, PlanAccounts},
+        ports::{ModelCatalog, OfficeEvents, PlanAccounts},
     },
     domain::seat::Seat,
 };
@@ -119,13 +119,14 @@ pub(super) fn is_hub_tool(name: &str) -> bool {
 }
 
 /// Runs until the app closes.
-pub async fn serve<S: HubStore, A, E: OfficeEvents>(
+pub async fn serve<S: HubStore, A, M, E: OfficeEvents>(
     listener: UnixListener,
     door: HubDoor,
-    hub: Arc<Hub<S, A, E>>,
+    hub: Arc<Hub<S, A, M, E>>,
 ) -> io::Result<()>
 where
     A: PlanAccounts + Send + Sync + 'static,
+    M: ModelCatalog + Send + Sync + 'static,
 {
     let listener = net::UnixListener::from_std(listener)?;
     loop {
@@ -139,10 +140,10 @@ where
     }
 }
 
-async fn attend<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
+async fn attend<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents>(
     stream: net::UnixStream,
     door: &HubDoor,
-    hub: &Hub<S, A, E>,
+    hub: &Hub<S, A, M, E>,
 ) -> io::Result<()> {
     let (reader, mut writer) = stream.into_split();
     let mut lines = BufReader::new(reader).lines();
@@ -166,8 +167,8 @@ async fn attend<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
 }
 
 /// `None` for notifications, which expect no answer.
-async fn answer<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
-    hub: &Hub<S, A, E>,
+async fn answer<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents>(
+    hub: &Hub<S, A, M, E>,
     seat: Seat,
     mut message: Value,
 ) -> Option<Value> {
@@ -206,8 +207,8 @@ async fn answer<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
 }
 
 /// A refused call is a normal result marked as an error, so that the agent reads the reason.
-async fn call_tool<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
-    hub: &Hub<S, A, E>,
+async fn call_tool<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents>(
+    hub: &Hub<S, A, M, E>,
     seat: Seat,
     mut params: Value,
 ) -> Value {

@@ -148,6 +148,14 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn proposal_changed(&self, project_id: ProjectId);
 }
 
+/// The models that each CLI offers.
+pub trait ModelCatalog {
+    fn list(
+        &self,
+        provider: Provider,
+    ) -> impl Future<Output = Result<Vec<Model>, RuntimeError>> + Send;
+}
+
 /// A model the user can give to an agent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Model {

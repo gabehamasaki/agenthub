@@ -7,12 +7,15 @@ use agenthub_lib::{
         create_project::create_project,
         hire_team::{HireTeamError, hire_team},
         hub::{Hub, HubError, TOOL_NAMES},
-        ports::{LiveAgent, LoginError, OfficeEvents, PlanAccounts, PlanLimit, RuntimeError},
+        ports::{
+            Effort, LiveAgent, LoginError, Model, ModelCatalog, OfficeEvents, PlanAccounts,
+            PlanLimit, RuntimeError,
+        },
         prompts::{PromptError, list_prompts, reset_prompt, save_prompt},
         team_choice::TeamChoice,
     },
     domain::{
-        agent::{Agent, AgentError, AgentProfile, Outfit, Provider},
+        agent::{Agent, AgentError, AgentProfile, ModelChoice, Outfit, Provider},
         chat::ContextUsage,
         conversation::Entry,
         hiring::{Candidate, NewMember},
@@ -47,6 +50,25 @@ impl PlanAccounts for FakeAccounts {
     }
 }
 
+struct FakeModels;
+
+impl ModelCatalog for FakeModels {
+    async fn list(&self, provider: Provider) -> Result<Vec<Model>, RuntimeError> {
+        let effort = |id: &str| Effort {
+            id: id.into(),
+            name: id.into(),
+        };
+        match provider {
+            Provider::Claude => Ok(vec![Model {
+                id: "opus".into(),
+                name: "Opus".into(),
+                efforts: vec![effort("low"), effort("high")],
+            }]),
+            Provider::Antigravity => Err(RuntimeError::Unexpected("no answer".into())),
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 struct RecordedEvents(Arc<Mutex<Vec<&'static str>>>);
 
@@ -66,7 +88,7 @@ impl OfficeEvents for RecordedEvents {
 struct Office {
     directory: TempDir,
     db: Arc<SqliteDatabase>,
-    hub: Hub<SqliteDatabase, FakeAccounts, RecordedEvents>,
+    hub: Hub<SqliteDatabase, FakeAccounts, FakeModels, RecordedEvents>,
     events: RecordedEvents,
     project: Project,
     ceo: Agent,
@@ -96,7 +118,7 @@ impl Office {
         let zeca = create_agent(&*db, &*db, project.team_id(), profile, None).unwrap();
         let events = RecordedEvents::default();
         let accounts = FakeAccounts { has_antigravity };
-        let hub = Hub::new(Arc::clone(&db), accounts, events.clone());
+        let hub = Hub::new(Arc::clone(&db), accounts, FakeModels, events.clone());
         Self {
             directory,
             db,
@@ -320,6 +342,62 @@ async fn a_new_team_takes_over_only_this_project() {
         .unwrap();
     assert_eq!(blog.team_id(), office.project.team_id());
     assert_eq!(office.proposal(), []);
+}
+
+#[tokio::test]
+async fn the_ceo_chooses_the_model_and_effort_of_each_candidate() {
+    let office = Office::open(true);
+    let view = office
+        .call(&office.ceo, "view_project", json!({}))
+        .await
+        .unwrap();
+    let view: Value = serde_json::from_str(&view).unwrap();
+    assert_eq!(
+        view["availableClis"],
+        json!([
+            { "cli": "claude", "models": [{ "id": "opus", "name": "Opus", "efforts": ["low", "high"] }] },
+            {
+                "cli": "antigravity",
+                "models": [],
+                "modelsError": "no answer. Leave model out for this CLI",
+            },
+        ])
+    );
+
+    let with = |model: Value, effort: Value| {
+        let mut someone = person("dev", None);
+        someone["model"] = model;
+        someone["effort"] = effort;
+        json!({ "agents": [someone] })
+    };
+    let unknown = with(json!("sonnet"), Value::Null);
+    assert_eq!(
+        refusal(office.call(&office.ceo, "request_hire", unknown).await),
+        "claude has no model sonnet"
+    );
+    let no_level = with(json!("opus"), json!("max"));
+    assert_eq!(
+        refusal(office.call(&office.ceo, "request_hire", no_level).await),
+        "opus has no effort max"
+    );
+    let effort_alone = with(Value::Null, json!("low"));
+    assert_eq!(
+        refusal(office.call(&office.ceo, "request_hire", effort_alone).await),
+        "an effort needs a model"
+    );
+
+    let chosen = with(json!("opus"), json!("high"));
+    office
+        .call(&office.ceo, "request_hire", chosen)
+        .await
+        .unwrap();
+    assert_eq!(
+        office.members()[0].profile.model,
+        Some(ModelChoice {
+            model: "opus".into(),
+            effort: Some("high".into()),
+        })
+    );
 }
 
 #[tokio::test]

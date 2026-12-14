@@ -38,7 +38,12 @@ pub fn run() {
                 .runtime_dir()
                 .or_else(|_| app.path().temp_dir())?;
             let door = HubDoor::new(folder.join(socket), std::env::current_exe()?);
-            let hub = Hub::new(Arc::clone(&database), plans.clone(), events.clone());
+            let hub = Hub::new(
+                Arc::clone(&database),
+                plans.clone(),
+                CliModels::default(),
+                events.clone(),
+            );
             let listener = door.listen()?;
             app.manage(door.clone());
             let runner: OfficeRunner = TaskRunner::new(

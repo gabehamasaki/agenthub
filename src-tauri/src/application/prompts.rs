@@ -23,10 +23,10 @@ pub struct Prompt {
     default_text: &'static str,
 }
 
-pub const ROLE: &Prompt = &PROMPTS[3];
-pub const CEO: &Prompt = &PROMPTS[4];
-pub const CONTINUATION: &Prompt = &PROMPTS[5];
-pub const HANDOFF: &Prompt = &PROMPTS[6];
+pub const ROLE: &Prompt = &PROMPTS[4];
+pub const CEO: &Prompt = &PROMPTS[5];
+pub const CONTINUATION: &Prompt = &PROMPTS[6];
+pub const HANDOFF: &Prompt = &PROMPTS[7];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -44,6 +44,15 @@ const PROMPTS: &[Prompt] = &[
         description: "Propor novas contratações ou mudar uma proposta em aberto.",
         placeholders: &[],
         default_text: include_str!("prompts/hiring.md"),
+    },
+    Prompt {
+        id: "interview",
+        title: "Entrevista",
+        kind: PromptKind::Skill { only_ceo: true },
+        description: "Entrevistar o dono, uma pergunta por vez, para entender o projeto antes de \
+                      propor o time.",
+        placeholders: &[],
+        default_text: include_str!("prompts/interview.md"),
     },
     Prompt {
         id: "readme",

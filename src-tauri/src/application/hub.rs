@@ -10,12 +10,12 @@ use uuid::Uuid;
 use super::{
     describe_project::{DescribeProjectError, describe_project},
     hire_team::{HireTeamError, build_agents},
-    ports::{OfficeEvents, PlanAccounts, RuntimeError},
+    ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
     project_files::list_project_files,
     prompts::{render, skills_for},
 };
 use crate::domain::{
-    agent::{Agent, AgentProfile, Outfit, Provider},
+    agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
     project::Project,
@@ -73,17 +73,19 @@ impl<T> HubStore for T where
 {
 }
 
-pub struct Hub<S, A, E> {
+pub struct Hub<S, A, M, E> {
     store: Arc<S>,
     accounts: A,
+    models: M,
     events: E,
 }
 
-impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
-    pub fn new(store: Arc<S>, accounts: A, events: E) -> Self {
+impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M, E> {
+    pub fn new(store: Arc<S>, accounts: A, models: M, events: E) -> Self {
         Self {
             store,
             accounts,
+            models,
             events,
         }
     }
@@ -175,6 +177,8 @@ impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
                     "name": profile.name,
                     "role": profile.role_title,
                     "cli": provider_key(profile.provider),
+                    "model": profile.model.as_ref().map(|choice| &choice.model),
+                    "effort": profile.model.as_ref().and_then(|choice| choice.effort.as_ref()),
                     "reportsTo": name_of(member.reports_to()),
                     "instructions": profile.instructions,
                 })
@@ -210,8 +214,20 @@ impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
                     })
                 });
             view["openProposal"] = proposed.collect();
-            let clis = self.usable_providers(agent.profile().provider).await;
-            view["availableClis"] = clis.into_iter().map(provider_key).collect();
+            let mut clis = Vec::new();
+            for provider in self.usable_providers(agent.profile().provider).await {
+                clis.push(match self.models.list(provider).await {
+                    Ok(models) => {
+                        json!({ "cli": provider_key(provider), "models": describe_models(&models) })
+                    }
+                    Err(error) => json!({
+                        "cli": provider_key(provider),
+                        "models": [],
+                        "modelsError": format!("{error}. Leave model out for this CLI"),
+                    }),
+                });
+            }
+            view["availableClis"] = clis.into();
         }
         Ok(format!("{view:#}"))
     }
@@ -267,7 +283,23 @@ impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
                 self.store.list_by_team(project.team_id())?,
             ),
         };
-        let candidates = read_candidates(input.agents, ceo, &team, &usable)?;
+        let mut catalogs = HashMap::new();
+        for provider in usable.iter().copied() {
+            let chooses_model = input
+                .agents
+                .iter()
+                .any(|person| person.cli == provider_key(provider) && person.model.is_some());
+            if !chooses_model {
+                continue;
+            }
+            let models = self.models.list(provider).await.map_err(|error| {
+                HubError::Refused(format!(
+                    "could not list the models: {error}. Leave model out"
+                ))
+            })?;
+            catalogs.insert(provider, models);
+        }
+        let candidates = read_candidates(input.agents, ceo, &team, &usable, &catalogs)?;
         let members = candidates.iter().map(|candidate| candidate.member.clone());
         build_agents(team_id, &team, members.collect()).map_err(|error| match error {
             HireTeamError::Repository(error) => HubError::Repository(error),
@@ -355,6 +387,16 @@ fn request_hire_tool() -> HubTool {
                                 "enum": ["leader", "dev", "qa", "designer"],
                             },
                             "cli": { "type": "string", "enum": ["claude", "antigravity"] },
+                            "model": {
+                                "type": "string",
+                                "description": "Id of one of the models that view_project lists \
+                                                for this CLI. Leave out to use the CLI's default",
+                            },
+                            "effort": {
+                                "type": "string",
+                                "description": "Id of one of the efforts of that model. Leave \
+                                                out for the model's default",
+                            },
                             "reportsTo": {
                                 "type": "string",
                                 "description": "Key of someone in this proposal or name of \
@@ -409,6 +451,8 @@ struct CandidateInput {
     instructions: String,
     outfit: OutfitInput,
     cli: String,
+    model: Option<String>,
+    effort: Option<String>,
     reports_to: Option<String>,
     reason: String,
 }
@@ -431,6 +475,7 @@ fn read_candidates(
     ceo: &Agent,
     team: &[Agent],
     usable: &[Provider],
+    catalogs: &HashMap<Provider, Vec<Model>>,
 ) -> Result<Vec<Candidate>, HubError> {
     let mut names: Vec<String> = team
         .iter()
@@ -467,6 +512,7 @@ fn read_candidates(
         let taken: Vec<&str> = names.iter().map(String::as_str).collect();
         let name = suggest_name(&taken);
         names.push(name.clone());
+        let model = choose_model(&person, catalogs.get(&provider))?;
         let manager = match person.reports_to.as_deref() {
             None | Some("") => None,
             Some(reports_to) => manager_of(reports_to)?,
@@ -485,7 +531,7 @@ fn read_candidates(
                         OutfitInput::Designer => Outfit::Designer,
                     },
                     provider,
-                    model: None,
+                    model,
                     voice: None,
                 },
                 manager,
@@ -494,6 +540,46 @@ fn read_candidates(
         });
     }
     Ok(candidates)
+}
+
+fn choose_model(
+    person: &CandidateInput,
+    catalog: Option<&Vec<Model>>,
+) -> Result<Option<ModelChoice>, HubError> {
+    let Some(id) = &person.model else {
+        if person.effort.is_some() {
+            return Err(HubError::Refused("an effort needs a model".into()));
+        }
+        return Ok(None);
+    };
+    let model = catalog
+        .into_iter()
+        .flatten()
+        .find(|model| &model.id == id)
+        .ok_or_else(|| HubError::Refused(format!("{} has no model {id}", person.cli)))?;
+    let Some(effort) = &person.effort else {
+        return Ok(Some(ModelChoice {
+            model: id.clone(),
+            effort: None,
+        }));
+    };
+    if !model.efforts.iter().any(|level| &level.id == effort) {
+        return Err(HubError::Refused(format!("{id} has no effort {effort}")));
+    }
+    Ok(Some(ModelChoice {
+        model: id.clone(),
+        effort: Some(effort.clone()),
+    }))
+}
+
+fn describe_models(models: &[Model]) -> Value {
+    models
+        .iter()
+        .map(|model| {
+            let efforts: Vec<_> = model.efforts.iter().map(|effort| &effort.id).collect();
+            json!({ "id": model.id, "name": model.name, "efforts": efforts })
+        })
+        .collect()
 }
 
 fn list_files(project: &Project) -> Result<String, HubError> {
