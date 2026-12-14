@@ -2,7 +2,7 @@ import type { PixelCanvas } from '@core/pixel';
 import { RAMPS } from '../_theme';
 import { defineCharacter } from './_character';
 import { Part, type Point } from './_parts';
-import type { View } from './_raccoon';
+import type { Outfit, View } from './_raccoon';
 
 function drawLabCoat(part: Part, view: View): void {
   part.inside((pixels) => {
@@ -37,10 +37,12 @@ function drawMagnifier(target: PixelCanvas, [x, y]: Point, drop: number): void {
     });
 }
 
-export default defineCharacter({
+export const LAB_COAT: Outfit = {
   top: RAMPS.cream,
   trousers: RAMPS.denim,
   coatLength: 6,
   body: drawLabCoat,
   held: drawMagnifier,
-});
+};
+
+export default defineCharacter(LAB_COAT);

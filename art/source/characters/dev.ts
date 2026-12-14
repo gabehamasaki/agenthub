@@ -2,7 +2,7 @@ import type { PixelCanvas } from '@core/pixel';
 import { RAMPS } from '../_theme';
 import { defineCharacter } from './_character';
 import { Part } from './_parts';
-import type { View } from './_raccoon';
+import type { Outfit, View } from './_raccoon';
 
 function drawHoodie(part: Part, view: View): void {
   part.inside((pixels) => {
@@ -33,9 +33,11 @@ export function drawHeadphones(target: PixelCanvas, drop: number, view: View): v
   new Part().shape([[48, 26], [49, 26], [49, 32], [48, 32]], RAMPS.lamp).stamp(target, 0, drop);
 }
 
-export default defineCharacter({
+export const HOODIE: Outfit = {
   top: RAMPS.hoodie,
   trousers: RAMPS.denim,
   body: drawHoodie,
   headwear: drawHeadphones,
-});
+};
+
+export default defineCharacter(HOODIE);

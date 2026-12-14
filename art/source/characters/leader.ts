@@ -1,7 +1,7 @@
 import { RAMPS } from '../_theme';
 import { defineCharacter } from './_character';
 import type { Part } from './_parts';
-import type { View } from './_raccoon';
+import type { Outfit, View } from './_raccoon';
 
 function drawSuit(part: Part, view: View): void {
   part.inside((pixels) => {
@@ -16,4 +16,6 @@ function drawSuit(part: Part, view: View): void {
   });
 }
 
-export default defineCharacter({ top: RAMPS.suit, trousers: RAMPS.suit, body: drawSuit });
+export const SUIT: Outfit = { top: RAMPS.suit, trousers: RAMPS.suit, body: drawSuit };
+
+export default defineCharacter(SUIT);

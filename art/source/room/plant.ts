@@ -1,7 +1,7 @@
 import { PixelCanvas } from '@core/pixel';
 import { stampPixels } from '../_pixels';
 import { PALETTE, RAMPS, type Ramp } from '../_theme';
-import { defineFurniture } from './_iso';
+import { defineFurniture, type IsoCanvas } from './_iso';
 
 type Point = [number, number];
 
@@ -11,7 +11,7 @@ function drawLeaf(target: PixelCanvas, outline: Point[], vein: [Point, Point], r
   stampPixels(leaf, target);
 }
 
-export default defineFurniture(1, 1, 44, (canvas) => {
+export function drawPlant(canvas: IsoCanvas): void {
   const { leaf, cream } = RAMPS;
   const shaded: Ramp = { lit: leaf.base, base: leaf.dark, dark: leaf.dark };
   const { pixels } = canvas;
@@ -31,4 +31,6 @@ export default defineFurniture(1, 1, 44, (canvas) => {
     .hSpan(59, 25, 39, RAMPS.scarlet.base)
     .addOutline(PALETTE.ink);
   stampPixels(pot, pixels);
-});
+}
+
+export default defineFurniture(1, 1, 44, drawPlant);

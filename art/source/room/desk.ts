@@ -1,8 +1,8 @@
 import { PALETTE, RAMPS } from '../_theme';
-import { defineFurniture } from './_iso';
+import { defineFurniture, type IsoCanvas } from './_iso';
 
 /** For someone facing down-right, on the tile up-left of it: the screen faces that person. */
-export default defineFurniture(1, 1, 40, (canvas) => {
+export function drawDesk(canvas: IsoCanvas): void {
   const { wood, steel, scarlet, cream, lamp } = RAMPS;
   canvas
     .box({ x: 0.14, y: 0.08, z: 0, width: 0.1, depth: 0.1, height: 18 }, wood)
@@ -27,4 +27,6 @@ export default defineFurniture(1, 1, 40, (canvas) => {
     .rect(mugX - 2, mugY - 6, 5, 6, scarlet.base)
     .hSpan(mugY - 6, mugX - 2, mugX + 2, scarlet.lit)
     .vSpan(mugX + 2, mugY - 5, mugY - 1, scarlet.dark);
-});
+}
+
+export default defineFurniture(1, 1, 40, drawDesk);

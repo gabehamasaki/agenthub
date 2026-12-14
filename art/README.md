@@ -16,3 +16,5 @@ O ícone do app sai da mesma arte, mas não vai para `public`. O Tauri gera os t
 (cd "$NOCT" && npm run export -- agenthub app/icon)
 pnpm tauri icon "$NOCT/projects/agenthub/assets/app/icon.png" -o /tmp/agenthub-icons
 ```
+
+A logo do README também sai daqui: `npm run export -- agenthub app/logo`, copiada para `docs/assets/logo.png`.
