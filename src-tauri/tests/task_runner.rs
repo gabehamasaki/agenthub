@@ -19,7 +19,7 @@ use agenthub_lib::{
     domain::{
         agent::{Agent, AgentProfile, Outfit, Provider},
         chat::{ContextLimit, ContextUsage},
-        conversation::{Entry, EntryContent, ToolStatus},
+        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         project::Project,
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
@@ -77,6 +77,7 @@ impl ScriptedRuntime {
                 observer.on_update(TurnUpdate::Text("Vou abrir o arquivo.".into()));
                 observer.on_update(TurnUpdate::Tool {
                     call_id: "call".into(),
+                    kind: None,
                     title: None,
                     status: None,
                 });
@@ -98,6 +99,7 @@ fn permission_question() -> PermissionQuestion {
         kind,
     };
     PermissionQuestion {
+        tool_kind: ToolKind::Execute,
         title: "mkdir docs".into(),
         detail: None,
         options: vec![
@@ -130,6 +132,7 @@ impl AgentRuntime for ScriptedRuntime {
         observer.on_update(TurnUpdate::ChatOpened { session_id });
         let tool = |status| TurnUpdate::Tool {
             call_id: "call".into(),
+            kind: (status == ToolStatus::Running).then_some(ToolKind::Execute),
             title: (status == ToolStatus::Running).then(|| "cargo test".into()),
             status: Some(status),
         };
@@ -310,6 +313,7 @@ async fn records_the_conversation_in_order() {
         [
             EntryContent::Text("Vou testar.".into()),
             EntryContent::Tool {
+                kind: ToolKind::Execute,
                 title: "cargo test".into(),
                 status: ToolStatus::Completed
             },
@@ -476,6 +480,7 @@ async fn cancels_running_waiting_and_queued_tasks() {
     assert_eq!(
         office.contents(&office.zeca),
         [EntryContent::Tool {
+            kind: ToolKind::Execute,
             title: "cargo test".into(),
             status: ToolStatus::Failed
         }]

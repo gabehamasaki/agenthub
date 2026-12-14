@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use tauri::State;
 use uuid::Uuid;
@@ -174,6 +174,32 @@ pub fn hire_team(
         &**database,
         TeamId(team_id),
         members,
+    )?)
+}
+
+#[tauri::command(async)]
+pub fn list_documents(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<String>, CommandError> {
+    let project_id = ProjectId(project_id);
+    Ok(application::documents::list_documents(
+        &**database,
+        project_id,
+    )?)
+}
+
+#[tauri::command(async)]
+pub fn read_document(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    path: PathBuf,
+) -> Result<String, CommandError> {
+    let project_id = ProjectId(project_id);
+    Ok(application::documents::read_document(
+        &**database,
+        project_id,
+        &path,
     )?)
 }
 

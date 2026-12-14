@@ -5,7 +5,7 @@ use tokio_util::sync::CancellationToken;
 use crate::domain::{
     agent::Provider,
     chat::ContextUsage,
-    conversation::{Entry, ToolStatus},
+    conversation::{Entry, ToolKind, ToolStatus},
     seat::Seat,
     task::Task,
 };
@@ -47,6 +47,7 @@ pub enum TurnUpdate {
     /// Absent fields keep the value from the previous update of the same call.
     Tool {
         call_id: String,
+        kind: Option<ToolKind>,
         title: Option<String>,
         status: Option<ToolStatus>,
     },
@@ -70,6 +71,7 @@ pub struct PermissionOption {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PermissionQuestion {
+    pub tool_kind: ToolKind,
     pub title: String,
     /// The command or arguments the agent wants to use.
     pub detail: Option<String>,

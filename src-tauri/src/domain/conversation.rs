@@ -6,6 +6,18 @@ use super::task::TaskId;
 pub struct EntryId(pub Uuid);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolKind {
+    Read,
+    Edit,
+    Delete,
+    Move,
+    Search,
+    Execute,
+    Fetch,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolStatus {
     Running,
     Completed,
@@ -16,6 +28,7 @@ pub enum ToolStatus {
 pub enum EntryContent {
     Text(String),
     Tool {
+        kind: ToolKind,
         title: String,
         status: ToolStatus,
     },

@@ -12,7 +12,11 @@ use agenthub_lib::{
         AgentRuntime, PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest,
         TurnUpdate,
     },
-    domain::{agent::Provider, chat::ContextUsage, conversation::ToolStatus},
+    domain::{
+        agent::Provider,
+        chat::ContextUsage,
+        conversation::{ToolKind, ToolStatus},
+    },
     infrastructure::acp::AcpRuntime,
 };
 use tempfile::TempDir;
@@ -102,6 +106,7 @@ async fn reports_the_turn_in_manual_mode_and_ends_the_process() {
     assert_eq!(outcome.unwrap(), TurnOutcome::Completed);
     let tool = |title: Option<&str>, status| TurnUpdate::Tool {
         call_id: "call".into(),
+        kind: title.map(|_| ToolKind::Search),
         title: title.map(Into::into),
         status: Some(status),
     };

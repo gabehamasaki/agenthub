@@ -120,7 +120,7 @@ impl<R: AgentRuntime, A: PlanAccounts> TeamScout<R, A> {
             providers = self.usable_providers(provider) => providers,
             () = cancel.cancelled() => return Err(ProposeTeamError::Cancelled),
         };
-        let files = list_project_files(project.path())?;
+        let files = list_project_files(project.path(), |_| true)?;
         let request = TurnRequest {
             provider,
             directory: project.path().to_owned(),

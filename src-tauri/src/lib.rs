@@ -45,6 +45,8 @@ pub fn run() {
             commands::propose_team,
             commands::cancel_team_proposal,
             commands::hire_team,
+            commands::list_documents,
+            commands::read_document,
             commands::list_tasks,
             commands::list_entries,
             commands::assign_task,

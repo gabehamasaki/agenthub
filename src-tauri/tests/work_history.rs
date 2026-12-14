@@ -5,7 +5,7 @@ use agenthub_lib::{
     domain::{
         agent::{AgentProfile, Outfit, Provider},
         chat::{Chat, ContextLimit, ContextUsage},
-        conversation::{Entry, EntryContent, ToolStatus},
+        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure},
@@ -75,6 +75,7 @@ fn updating_an_entry_keeps_its_place_in_the_conversation() {
     let task = Task::assign(seat, "Fix the build").unwrap();
     db.save_task(&task).unwrap();
     let tool = |status| EntryContent::Tool {
+        kind: ToolKind::Execute,
         title: "cargo build".into(),
         status,
     };

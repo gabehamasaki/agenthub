@@ -1,4 +1,9 @@
-use std::{collections::VecDeque, fs, io, path::Path};
+use std::{
+    collections::VecDeque,
+    fs,
+    io::{self, ErrorKind},
+    path::Path,
+};
 
 const MAX_FILES: usize = 400;
 /// Dependencies and build results, which say little about the project. Hidden folders are also out.
@@ -17,11 +22,19 @@ const SKIPPED_FOLDERS: &[&str] = &[
 ];
 
 /// Paths relative to `root`. When there are too many, the ones closest to the root are kept.
-pub(super) fn list_project_files(root: &Path) -> io::Result<Vec<String>> {
+pub(super) fn list_project_files(
+    root: &Path,
+    accepts: impl Fn(&Path) -> bool,
+) -> io::Result<Vec<String>> {
     let mut files = Vec::new();
     let mut folders = VecDeque::from([root.to_owned()]);
     while let Some(folder) = folders.pop_front() {
-        let mut entries = fs::read_dir(&folder)?.collect::<io::Result<Vec<_>>>()?;
+        let entries = match fs::read_dir(&folder) {
+            // Containers leave folders of other users behind, and they must not hide the rest.
+            Err(error) if error.kind() == ErrorKind::PermissionDenied && folder != root => continue,
+            entries => entries?,
+        };
+        let mut entries = entries.collect::<io::Result<Vec<_>>>()?;
         entries.sort_by_key(fs::DirEntry::file_name);
         for entry in entries {
             let name = entry.file_name();
@@ -30,7 +43,9 @@ pub(super) fn list_project_files(root: &Path) -> io::Result<Vec<String>> {
             if !entry.file_type()?.is_dir() {
                 let path = entry.path();
                 let relative = path.strip_prefix(root).unwrap_or(&path);
-                files.push(relative.display().to_string());
+                if accepts(relative) {
+                    files.push(relative.display().to_string());
+                }
             } else if !name.starts_with('.') && !SKIPPED_FOLDERS.contains(&&*name) {
                 folders.push_back(entry.path());
             }
@@ -63,7 +78,7 @@ mod tests {
             fs::write(path, "").unwrap();
         }
         assert_eq!(
-            list_project_files(root.path()).unwrap(),
+            list_project_files(root.path(), |_| true).unwrap(),
             [
                 ".env.example",
                 "README.md",
@@ -79,6 +94,7 @@ mod tests {
         for index in 0..MAX_FILES + 5 {
             fs::write(root.path().join(format!("{index}.txt")), "").unwrap();
         }
-        assert_eq!(list_project_files(root.path()).unwrap().len(), MAX_FILES);
+        let files = list_project_files(root.path(), |_| true).unwrap();
+        assert_eq!(files.len(), MAX_FILES);
     }
 }

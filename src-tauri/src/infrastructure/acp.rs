@@ -18,7 +18,11 @@ use crate::{
         AgentRuntime, PermissionKind, PermissionOption, PermissionQuestion, RuntimeError,
         TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
     },
-    domain::{agent::Provider, chat::ContextUsage, conversation::ToolStatus},
+    domain::{
+        agent::Provider,
+        chat::ContextUsage,
+        conversation::{ToolKind, ToolStatus},
+    },
 };
 
 /// Both CLIs name their "ask before acting" mode like this. Claude may start in another one.
@@ -254,11 +258,13 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
         },
         acp::SessionUpdate::ToolCall(call) => Some(TurnUpdate::Tool {
             call_id: call.tool_call_id.to_string(),
+            kind: Some(tool_kind(call.kind)),
             title: Some(call.title),
             status: Some(tool_status(call.status)),
         }),
         acp::SessionUpdate::ToolCallUpdate(call) => Some(TurnUpdate::Tool {
             call_id: call.tool_call_id.to_string(),
+            kind: call.fields.kind.map(tool_kind),
             title: call.fields.title,
             status: call.fields.status.map(tool_status),
         }),
@@ -270,6 +276,19 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
             }))
         }
         _ => None,
+    }
+}
+
+fn tool_kind(kind: acp::ToolKind) -> ToolKind {
+    match kind {
+        acp::ToolKind::Read => ToolKind::Read,
+        acp::ToolKind::Edit => ToolKind::Edit,
+        acp::ToolKind::Delete => ToolKind::Delete,
+        acp::ToolKind::Move => ToolKind::Move,
+        acp::ToolKind::Search => ToolKind::Search,
+        acp::ToolKind::Execute => ToolKind::Execute,
+        acp::ToolKind::Fetch => ToolKind::Fetch,
+        _ => ToolKind::Other,
     }
 }
 
@@ -291,6 +310,7 @@ fn permission_question(request: acp::RequestPermissionRequest) -> PermissionQues
         })
     });
     PermissionQuestion {
+        tool_kind: fields.kind.map_or(ToolKind::Other, tool_kind),
         title: fields.title.unwrap_or_default(),
         detail: fields.raw_input.as_ref().and_then(describe_input),
         options: options.collect(),

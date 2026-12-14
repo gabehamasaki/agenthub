@@ -40,7 +40,7 @@ function prompt(id, { sessionId, prompt: [{ text }] }) {
   }
   send({ method: "quota/status_update", params: { anything: true } });
   update(sessionId, { sessionUpdate: "usage_update", used: 0, size: 1000 });
-  update(sessionId, { sessionUpdate: "tool_call", toolCallId: "call", title: "ls", status: "pending" });
+  update(sessionId, { sessionUpdate: "tool_call", toolCallId: "call", title: "ls", kind: "search", status: "pending" });
   update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "call", status: "completed" });
   say(sessionId, `done in ${sessionId}`);
   update(sessionId, { sessionUpdate: "usage_update", used: 250, size: 1000 });

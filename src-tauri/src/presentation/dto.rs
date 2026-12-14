@@ -14,7 +14,7 @@ use crate::{
     domain::{
         agent::{Agent, AgentProfile, Outfit, Provider},
         chat::{ContextLimit, ContextLimitTooLow, ContextUsage},
-        conversation::{Entry, EntryContent, ToolStatus},
+        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         project::Project,
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -328,7 +328,9 @@ enum EntryContentDto {
     Text {
         text: String,
     },
+    #[serde(rename_all = "camelCase")]
     Tool {
+        tool_kind: ToolKindDto,
         title: String,
         status: ToolStatusDto,
     },
@@ -336,6 +338,34 @@ enum EntryContentDto {
     Handoff {
         note: String,
     },
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum ToolKindDto {
+    Read,
+    Edit,
+    Delete,
+    Move,
+    Search,
+    Execute,
+    Fetch,
+    Other,
+}
+
+impl From<ToolKind> for ToolKindDto {
+    fn from(kind: ToolKind) -> Self {
+        match kind {
+            ToolKind::Read => Self::Read,
+            ToolKind::Edit => Self::Edit,
+            ToolKind::Delete => Self::Delete,
+            ToolKind::Move => Self::Move,
+            ToolKind::Search => Self::Search,
+            ToolKind::Execute => Self::Execute,
+            ToolKind::Fetch => Self::Fetch,
+            ToolKind::Other => Self::Other,
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -355,7 +385,12 @@ impl EntryDto {
             task_id: entry.task_id.0,
             content: match &entry.content {
                 EntryContent::Text(text) => EntryContentDto::Text { text: text.clone() },
-                EntryContent::Tool { title, status } => EntryContentDto::Tool {
+                EntryContent::Tool {
+                    kind,
+                    title,
+                    status,
+                } => EntryContentDto::Tool {
+                    tool_kind: (*kind).into(),
                     title: title.clone(),
                     status: match status {
                         ToolStatus::Running => ToolStatusDto::Running,
@@ -393,6 +428,7 @@ enum ActivityDto {
 #[serde(rename_all = "camelCase")]
 struct PermissionDto {
     id: u64,
+    tool_kind: ToolKindDto,
     title: String,
     detail: Option<String>,
     options: Vec<PermissionOptionDto>,
@@ -438,6 +474,7 @@ impl From<&PendingPermission> for PermissionDto {
     fn from(permission: &PendingPermission) -> Self {
         Self {
             id: permission.id,
+            tool_kind: permission.question.tool_kind.into(),
             title: permission.question.title.clone(),
             detail: permission.question.detail.clone(),
             options: permission.question.options.iter().map(Into::into).collect(),

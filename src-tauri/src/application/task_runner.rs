@@ -17,7 +17,7 @@ use super::ports::{
 use crate::domain::{
     agent::{Agent, Provider},
     chat::Chat,
-    conversation::{Entry, EntryContent, ToolStatus},
+    conversation::{Entry, EntryContent, ToolKind, ToolStatus},
     project::Project,
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
@@ -465,9 +465,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             TurnUpdate::Text(chunk) => self.append_text(notes, &chunk),
             TurnUpdate::Tool {
                 call_id,
+                kind,
                 title,
                 status,
-            } => self.update_tool(notes, call_id, title, status),
+            } => self.update_tool(notes, call_id, kind, title, status),
             TurnUpdate::ContextMeasured(usage) => {
                 let Some(chat) = &mut notes.chat else {
                     return Ok(());
@@ -519,20 +520,30 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         &self,
         notes: &mut Notes,
         call_id: String,
+        new_kind: Option<ToolKind>,
         new_title: Option<String>,
         new_status: Option<ToolStatus>,
     ) -> Result<(), RepositoryError> {
         notes.open_text = None;
         let entry = notes.tools.entry(call_id).or_insert_with(|| {
             let content = EntryContent::Tool {
+                kind: ToolKind::Other,
                 title: String::new(),
                 status: ToolStatus::Running,
             };
             Entry::new(self.task_id, content)
         });
-        let EntryContent::Tool { title, status } = &mut entry.content else {
+        let EntryContent::Tool {
+            kind,
+            title,
+            status,
+        } = &mut entry.content
+        else {
             return Ok(());
         };
+        if let Some(new_kind) = new_kind {
+            *kind = new_kind;
+        }
         if let Some(new_title) = new_title {
             *title = new_title;
         }

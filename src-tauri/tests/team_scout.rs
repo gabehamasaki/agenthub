@@ -14,6 +14,7 @@ use agenthub_lib::{
     },
     domain::{
         agent::{AgentError, Outfit, Provider},
+        conversation::ToolKind,
         project::Project,
         repositories::AgentRepository,
     },
@@ -48,6 +49,7 @@ impl AgentRuntime for FakeRuntime {
         observer.on_update(TurnUpdate::Text("Vou ler {tudo}.".into()));
         observer.on_update(TurnUpdate::Tool {
             call_id: "call".into(),
+            kind: None,
             title: None,
             status: None,
         });
@@ -57,6 +59,7 @@ impl AgentRuntime for FakeRuntime {
             kind,
         };
         let question = PermissionQuestion {
+            tool_kind: ToolKind::Delete,
             title: "rm -rf src".into(),
             detail: None,
             options: vec![

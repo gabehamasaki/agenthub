@@ -5,6 +5,7 @@ use crate::{
         change_team::ChangeTeamError,
         create_agent::CreateAgentError,
         create_project::CreateProjectError,
+        documents::DocumentError,
         hire_team::HireTeamError,
         ports::{LoginError, RuntimeError},
         task_runner::TaskRunnerError,
@@ -165,6 +166,21 @@ impl From<ProposeTeamError> for CommandError {
         };
         // The cause of a bad answer is not on screen, and it is the only clue to fix the prompt.
         eprintln!("no team was proposed: {error}");
+        Self::new(code, &error)
+    }
+}
+
+impl From<DocumentError> for CommandError {
+    fn from(error: DocumentError) -> Self {
+        let code = match error {
+            DocumentError::ProjectNotFound => "projectNotFound",
+            DocumentError::UnreadableDirectory(_) => "unreadableDirectory",
+            DocumentError::NotFound => "documentNotFound",
+            DocumentError::NotAllowed => "documentNotAllowed",
+            DocumentError::TooLarge => "documentTooLarge",
+            DocumentError::Unreadable(_) => "unreadableDocument",
+            DocumentError::Repository(error) => return error.into(),
+        };
         Self::new(code, &error)
     }
 }
