@@ -17,7 +17,9 @@ Testado em 2026-12-14 com `claude-agent-acp` 0.117.1 (Claude Code 2.1.346) e `ag
 - **Instruções do cargo** vão no `session/new`, em formatos diferentes:
   - Claude: `systemPrompt: { mode: "append", content: [{ type: "text", text }] }`
   - Antigravity: `_meta: { antigravity: { systemPrompt: { append: text } } }`. O formato do Claude é ignorado sem erro.
-- **Ferramentas MCP próprias.** O Antigravity pede permissão para elas, com `toolCall.name` igual a `mcp_agenthub_<ferramenta>`. O app aprova só esses nomes.
+- **Ferramentas MCP próprias.** As duas CLIs pedem permissão para elas, e cada uma diz o nome num lugar: o Claude em `_meta.claudeCode.toolName` (`mcp__agenthub__<ferramenta>`, lido no código do adaptador); o Antigravity 1.5.24 manda `name: "call_mcp_tool"` e o nome em `rawInput.ServerName` e `rawInput.ToolName`. O app aprova só as ferramentas dele.
+  - O Antigravity lê a descrição das ferramentas em arquivos que ele mesmo grava em `~/.gemini/antigravity-cli/mcp/<servidor>/`, sem pedir permissão.
+  - Um servidor MCP simples (com `initialize`) atende os dois. Clientes da versão 2026-07-28 do MCP perguntam `server/discover` antes e, com erro, voltam ao `initialize`.
 - **Opções de permissão variam.** O Claude oferece `allow_always` em alguns casos; o Antigravity só ofereceu `allow_once` e `reject_once`. A tela deve mostrar as opções recebidas.
 - **Títulos de ferramenta** podem faltar em `tool_call_update`. Guardar o último título por `toolCallId`.
 - **Notificações extras** (`quota/status_update`, `auth/status_update`) devem ser ignoradas sem erro.
@@ -48,4 +50,4 @@ Testado em 2026-12-14 com `claude-agent-acp` 0.117.1 (Claude Code 2.1.346) e `ag
 ## Não verificado
 
 - Como o uso pelo adaptador é cobrado na conta Claude. Indício: ele informa as janelas de 5 horas e semanal do plano, o que sugere uso da assinatura.
-- Formato do pedido de permissão do Claude para ferramentas MCP no modo `default`.
+- O pedido de permissão do Claude para as ferramentas do app, com um agente real. O formato foi lido no código do adaptador e testado com a CLI falsa.

@@ -21,12 +21,17 @@ Hoje os agentes (Claude Code, Antigravity) rodam em terminais separados: não d�
 React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio ⇄ claude-agent-acp | agy acp
                                                      ↑ socket unix
                                         `agenthub mcp` (processo filho do agente)
-                                        ferramentas: list_team, delegate_task
+                                        ferramentas: view_project, list_files, use_skill,
+                                        describe_project, request_hire (só o CEO)
 ```
 
 - **Protocolo único (ACP).** `agy acp` é nativo. O Claude usa o adaptador npm `@agentclientprotocol/claude-agent-acp` (versão fixada, 0.117.1 hoje). No Rust, o crate `agent-client-protocol`, protocolo v1. Ele entrega texto em streaming, uso de ferramentas e pedidos de permissão sem interpretar terminal.
-- **Delegação.** Ao abrir a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com um token que identifica o agente. `delegate_task` retorna na hora com o id da tarefa.
-- **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as suas duas ferramentas MCP.
+- **Ferramentas do app (MCP).** Ao abrir ou retomar a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com o caminho de um socket e um passe que identifica o guaxinim e o projeto. O processo só repassa bytes entre a CLI e o app, que responde. O passe vale só durante o turno. A delegação (`delegate_task`) entra na entrega 18.
+- **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as próprias ferramentas MCP, que não mexem em arquivos e cujo efeito o usuário revisa na tela.
+
+### Skills e prompts
+- Todo texto que o app manda aos agentes pode ser editado na tela **Prompts**: as skills (`onboarding`, `hiring`, `readme`) e os textos fixos (quem é cada guaxinim, quem é o CEO, chat novo e nota de passagem). Os padrões vêm com o app, em `src-tauri/src/application/prompts/`; o banco guarda só o que o usuário mudou, e "Restaurar padrão" apaga a mudança.
+- As instruções de cada guaxinim listam as skills que ele pode usar. Ele lê o passo a passo pela ferramenta `use_skill`, então a versão editada vale na próxima vez que ele a pedir. Onboarding e contratação são só do CEO.
 
 ### Harness de contexto (ciclo de sessões)
 Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
@@ -46,11 +51,12 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 
 ### Onboarding
 - Na primeira abertura, o usuário cria o CEO, como um personagem: escolhe o nome e quem o executa. Só depois vem a primeira sala.
-- Com a sala só com o CEO, um agente lê o projeto e propõe de 2 a 5 guaxinins. O usuário edita, remove e só então cria. O time entra inteiro ou não entra.
-- O app manda a lista de arquivos junto do pedido e nega toda permissão durante a leitura.
-- A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Resposta inválida vira erro; nada é corrigido em silêncio.
+- Com a sala só com o CEO, um botão pede a ele o time. É uma tarefa comum, na conversa do CEO, com a CLI, o modelo e o esforço dele. Ele segue a skill `onboarding`: lê o projeto, grava tipo, escopo e tags (`describe_project`) e propõe de 2 a 5 guaxinins (`request_hire`).
+- A proposta fica gravada por projeto e aparece na sala, junto da descrição. O usuário corrige a descrição, edita ou remove guaxinins, contrata, descarta, ou escreve o que mudar, o que vira uma nova tarefa do CEO. O time entra inteiro ou não entra.
+- A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Uma proposta inválida é recusada com o motivo, e o CEO corrige na hora.
+- A descrição do projeto vai nas instruções de todos os guaxinins dele. Contratar não inicia um turno do CEO, para não gastar tokens.
 
-### Foco entre projetos (entrega 14, proposta)
+### Foco entre projetos (entrega 15, proposta)
 Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um por vez.
 
 - Ele termina a fila do projeto em que está. Só pega a de outro quando termina, quando delegou e espera o colega, ou quando espera uma permissão do usuário.
@@ -62,15 +68,12 @@ Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um p
 - O primeiro guaxinim é o CEO da empresa, um só e fora dos times. Aparece em todas as salas e aceita tarefas em qualquer projeto, com conversa separada em cada um.
 - O cargo é sempre CEO e ele responde ao usuário. Quem não tem gestor no time responde a ele. Começa de terno; nome, roupa, instruções e quem o executa podem mudar no Perfil.
 
-### O que o CEO vai fazer (entrega 14, proposta)
-- Substitui a leitura que propõe um time inteiro (onboarding).
-- **Entender o projeto primeiro.** O CEO lê a pasta e o pedido e define tipo, escopo e tags (ex.: jogo, loja, API). O usuário vê essa leitura e pode corrigi-la. Cargos e jeito de trabalhar partem dela: um jogo não recebe um time de software empresarial.
-- **Contratar.** Pede pela ferramenta `request_hire` (time, cargo, instruções, CLI, modelo, esforço e motivo). Nada é criado antes de o usuário aprovar; ele pode editar o pedido ou recusar com um motivo.
-- **Criar times.** Pode propor mais de um, por produto ou por projeto, com a mesma aprovação.
-- O pedido fica gravado e não prende o turno do CEO. A resposta do usuário inicia um novo turno dele.
+### O que o CEO ainda vai fazer (entrega 15, proposta)
+- **Criar times.** Propor mais de um, por produto ou por projeto, com a mesma aprovação.
+- **Escolher modelo e esforço** na proposta. Hoje ela traz só a CLI, porque listar os modelos do Claude leva cerca de 9 s; o usuário escolhe ao revisar.
 
-### README do projeto (entrega 14, proposta)
-- A página do projeto mostra o README da pasta. Sem README, oferece pedir ao CEO ou a um guaxinim do time que escreva um.
+### README do projeto
+- A página Documentos abre o README. Sem README, oferece pedir ao CEO, que segue a skill `readme`. Gravar o arquivo pede permissão ao usuário, como qualquer edição.
 
 ### Planos e login
 - O painel Planos mostra os limites de 5 horas e semanal de cada CLI. Atualiza sozinho, a cada 5 s no Claude e a cada 30 s no Antigravity, e ao fim de cada tarefa. Para isso, uma conexão do Claude fica aberta enquanto o app roda (cerca de 290 MB). Sem login ou sem a CLI, as leituras param até o usuário agir.
@@ -113,12 +116,12 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects`, `agents`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents`, `hire_candidates` (a proposta em aberto de cada projeto), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
 - A porta `AgentRuntime` tem um único método, `run_turn(request, cancel, observer)`. `AcpRuntime` abre um processo por turno e retoma a sessão gravada; cancelar ou fechar o app encerra o grupo de processos.
-- A tela carrega as listas por comandos (`src-tauri/src/presentation/commands.rs`) e as mantém atualizadas por três eventos, cada um com o item inteiro: `task-changed`, `entry-changed` e `agent-changed`.
+- A tela carrega as listas por comandos (`src-tauri/src/presentation/commands.rs`) e as mantém atualizadas por eventos, cada um com o item inteiro: `task-changed`, `entry-changed`, `agent-changed` e `project-changed`. `proposal-changed` leva só o projeto, e a tela lê a proposta de novo.
 
 ## Tela e arte
 
@@ -162,14 +165,15 @@ agenthub/
 11. **Chat e leitor de Markdown.** Respostas formatadas, código colorido, ações agrupadas, leitor de arquivos `.md`.
 12. **Modelo e esforço por guaxinim.** Listas lidas da CLI; os níveis de esforço dependem do modelo escolhido.
 13. **Criação do CEO.** Primeira tela como criação de personagem, seletor único de CLI, modelo e esforço, e limite de contexto automático.
-14. **CEO e foco.** Servidor MCP do app, leitura do projeto com tags, README, contratações e times com aprovação, e um projeto por vez para cada guaxinim.
-15. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
-16. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
-17. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-18. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
-19. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim, e skills próprias do harness.
-20. **Pesquisador.** Pesquisa na internet com relatório e fontes.
-21. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+14. **Ferramentas e skills do app.** Servidor MCP próprio, onboarding pelo CEO com tipo, escopo e tags, contratações com aprovação, README pedido ao CEO e tela para editar todos os prompts.
+15. **Foco e mais times.** Um projeto por vez para cada guaxinim, e o CEO propondo novos times.
+16. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
+17. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
+18. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+19. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
+20. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim, e skills próprias do harness.
+21. **Pesquisador.** Pesquisa na internet com relatório e fontes.
+22. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
