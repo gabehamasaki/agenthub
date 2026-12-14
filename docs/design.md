@@ -1,0 +1,133 @@
+# AgentHub: escritório isométrico de guaxinins para orquestrar agentes de CLI
+
+## Context
+
+Hoje os agentes (Claude Code, Antigravity) rodam em terminais separados: não dá para ver de relance quem está trabalhando, parado ou esperando permissão, nem fazer um passar trabalho ao outro. O AgentHub é um app desktop em Rust onde cada **projeto é uma sala** estilo Habbo, cada **agente é um guaxinim com um cargo**, e eles delegam tarefas pelo organograma, como no Paperclip.
+
+**Decidido por você**
+- Tauri + React + canvas.
+- Claude Code e Antigravity (`agy`) na v1.
+- Cargos com organograma; delegação livre, só para quem responde ao agente.
+- Todos na mesma pasta agora; worktree no futuro.
+- Todos os personagens são guaxinins, vestidos conforme o cargo.
+- Sessões do Claude abertas fora do app aparecem só para visualização.
+- Sprites feitos com o `noct-asset-forge`.
+
+**Fora da v1:** worktrees, OpenCode/Cursor/Gemini, orçamento em dólar, agendamentos, agentes contratando agentes, editor de sala, multiusuário, build para Windows (roda no WSL via WSLg).
+
+## Como funciona
+
+```
+React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio ⇄ claude-agent-acp | agy acp
+                                                     ↑ socket unix
+                                        `agenthub mcp` (processo filho do agente)
+                                        ferramentas: list_team, delegate_task
+```
+
+- **Protocolo único (ACP).** `agy acp` é nativo. O Claude usa o adaptador npm `@agentclientprotocol/claude-agent-acp` (versão fixada, 0.117.1 hoje). No Rust, o crate `agent-client-protocol`, protocolo v1. Ele entrega texto em streaming, uso de ferramentas e pedidos de permissão sem interpretar terminal.
+- **Delegação.** Ao abrir a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com um token que identifica o agente. `delegate_task` retorna na hora com o id da tarefa.
+- **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as suas duas ferramentas MCP.
+
+### Regras de domínio
+- `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
+- Um agente executa uma tarefa por vez; as demais ficam na fila.
+- Só se delega a subordinado direto. No máximo 2 níveis abaixo da tarefa original.
+- `reports_to` não pode formar ciclo nem cruzar projetos.
+- Quem delegou fica `waiting`. Quando **todas** as subtarefas terminam, recebe os resultados (inclusive falhas) em um novo turno e conclui.
+- Cancelar uma tarefa cancela as subtarefas.
+- Se o app fechar, tarefas `running`/`waiting` viram `failed` com motivo "interrompida"; o usuário pode reenviar.
+
+## Estrutura (um repositório, um crate)
+
+Projeto novo, então valem Clean Architecture e Bulletproof React, sem workspace nem crates extras.
+
+```
+agenthub/
+  src-tauri/src/
+    domain/          agent.rs  project.rs  task.rs  repositories.rs
+    application/     um arquivo por caso de uso + ports.rs
+    infrastructure/  sqlite/ (rusqlite + migrations)  acp/  mcp/  claude_sessions.rs
+    presentation/    commands.rs  events.rs  dto.rs
+    main.rs          abre o app, ou o servidor MCP com `agenthub mcp`
+  src/
+    app/             composição das telas
+    features/        room/  agents/  tasks/  conversation/
+    lib/             cliente Tauri único
+  public/sprites/    PNG + JSON exportados pelo Noct
+  art/               cópia versionada das fontes dos sprites
+```
+
+**SQLite:** `projects`, `agents` (name, role_title, instructions, outfit, provider, project_id, reports_to), `tasks` (assignee_id, created_by_agent_id, parent_id, title, description, status, result), `messages`. Datas em UTC. A atividade ao vivo do agente fica só em memória.
+
+### Assinaturas principais
+```rust
+// domain
+impl Task {
+    fn assign_by_user(project: ProjectId, assignee: &Agent, title: String, description: String) -> Task;
+    fn delegate(&self, from: &Agent, to: &Agent, title: String, description: String) -> Result<Task, DelegationError>;
+    fn finish_turn(&mut self, open_children: usize, output: String) -> Result<(), TaskError>; // waiting ou done
+}
+impl Agent { fn change_manager(&mut self, manager: Option<AgentId>, team: &[Agent]) -> Result<(), TeamError>; }
+
+// application/ports.rs
+trait AgentRuntime {
+    async fn start_turn(&self, agent: &Agent, cwd: &Path, prompt: String) -> Result<TurnOutcome, RuntimeError>;
+    async fn cancel_turn(&self, agent: AgentId) -> Result<(), RuntimeError>;
+    async fn answer_permission(&self, request: PermissionRequestId, option_id: String) -> Result<(), RuntimeError>;
+}
+enum AgentActivity { Idle, Thinking, UsingTool { title: String }, AwaitingPermission, Failed { reason: String } }
+```
+**Comandos Tauri:** `create_project`, `list_projects`, `create_agent`, `update_agent`, `list_agents`, `assign_task`, `cancel_task`, `list_tasks`, `list_messages`, `answer_permission`, `list_visitors`.
+**Eventos:** `agent-activity`, `message-chunk`, `permission-requested`, `task-changed`.
+
+## Tela e arte
+
+- **Centro:** a sala. **Direita:** conversa, tarefas e permissões do guaxinim selecionado. **Esquerda:** projetos e equipe. Textos em pt-BR.
+- **Comportamento:** ocioso passeia; trabalhando fica na mesa digitando; com permissão pendente mostra `!` e aceita clique; ao delegar, anda até o colega; visitante fica na entrada. O balão mostra a ação atual.
+- **CLI:** identificada pela cor da plaquinha de nome, desenhada no canvas. Assim não é preciso duplicar sprites.
+- **Sprites** (`@core/pixel`, tile 64×32, guaxinim ~48×64, arte original sem copiar Habbo):
+  - Um guaxinim base com roupas: líder (terno), dev (moletom e fone), QA (jaleco e lupa), designer (boina) e visitante (mochila).
+  - Duas direções (frente e costas, espelhadas para as outras duas); animações `idle`, `walk`, `work`.
+  - Piso, paredes, mesa com computador, sofá, planta, porta.
+- Cargo e instruções são texto livre; a roupa é escolhida entre as cinco.
+- **Noct:** motor em `~/noct-asset-forge` (v2.5, com dependências). A skill não está registrada no Claude Code; as instruções estão em `/mnt/c/Users/eusou/Downloads/noct-asset-forge-v2.5/noct-asset-forge-v2.5/.agents/skills/` (`noct-setup`, `noct-asset-forge`, `noct-review`) e serão lidas de lá. O projeto fica em `projects/agenthub`, exporta com `--out-dir` para `public/sprites`, e as fontes são copiadas para `art/`.
+
+## Git
+
+- `git init` é a **primeira ação**, antes de qualquer código, com branch `main`. O commit inicial traz `.gitignore`, `README.md` e este plano em `docs/design.md`.
+- **Commits por etapa:** cada entrega gera commits pequenos, um por parte que funciona sozinha (ex.: `feat(domain): add task delegation rules`), em inglês, no padrão Conventional Commits. Só entra commit com build e testes passando.
+- Cada entrega fecha com uma tag (`step-1`, `step-2`…), para comparar ou voltar.
+- Tudo local: não crio repositório remoto nem faço push sem você pedir.
+
+## Entregas (uma por vez, parando para sua validação)
+
+1. **Git, ambiente e prova de conceito.** `git init` e commit inicial. Depois, você roda o `apt` (pede sudo); eu instalo Rust via rustup e o adaptador do Claude. Um protótipo descartável, fora do repo, testa em cada CLI: login existente, streaming, pedido de permissão, cancelamento e **MCP injetado**. Se algo falhar, trago o resultado e revemos antes de seguir. O que for aprendido é commitado em `docs/acp-findings.md`.
+2. **Base do app.** Tauri + React-TS, domínio com testes, SQLite, cadastro de projetos e agentes com cargo e gestor.
+3. **Executar tarefas.** Runtime ACP, fila por agente, conversa em streaming, permissões, cancelamento. *Já utilizável, sem a sala.*
+4. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
+5. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
+6. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+7. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+
+Comando da entrega 1:
+```bash
+sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+```
+
+## Riscos
+
+| Risco | Tratamento |
+|---|---|
+| `agy acp` não aceitar MCP injetado ou não pedir permissão (não verificado) | Testado na entrega 1, antes de construir em cima |
+| Login ou cobrança do Claude diferentes pelo adaptador (não verificado) | Conferido na entrega 1 |
+| Dois agentes editarem o mesmo arquivo | Aceito na v1; resolvido com worktree depois |
+| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 5; sala pequena e sprites pré-carregados |
+| Delegação gastar muitos tokens | Limite de 2 níveis, uma tarefa por agente, cancelamento em cascata |
+
+## Verificação
+
+- **Domínio (`cargo test`):** ciclo no organograma, delegação a não subordinado, terceiro nível, `waiting → done` com e sem falha de subtarefa, cancelamento em cascata.
+- **Runtime (`cargo test`):** agente ACP falso via stdio cobre streaming, permissão, cancelamento e queda do processo, sem gastar tokens.
+- **Frontend:** `tsc`, lint e build sem erros.
+- **Sprites:** `check`, `export --json` e `inspect` do Noct, mais revisão visual das imagens.
+- **Ponta a ponta (`pnpm tauri dev`, em repo de teste descartável):** criar sala com Líder (Claude) e Dev (Antigravity); pedir ao Líder "delegue ao Dev a criação de um `hello.txt` e confirme"; ver o Líder andar até o Dev, aprovar a permissão, conferir o arquivo no disco e a tarefa do Líder concluída. Depois, abrir `claude` em um terminal e vê-lo chegar como visitante.
