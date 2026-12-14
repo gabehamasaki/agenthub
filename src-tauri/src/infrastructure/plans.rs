@@ -1,6 +1,12 @@
 //! Reads plan limits and logs in through the CLIs. See `docs/acp-findings.md`.
 
-use std::{collections::HashMap, path::{Path, PathBuf}, process::Stdio, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::Arc,
+    time::Duration,
+};
 
 use agent_client_protocol::{
     AcpAgent, AcpAgentConfig, Agent, Client, Error,
