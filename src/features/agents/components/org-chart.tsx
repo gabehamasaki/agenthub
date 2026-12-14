@@ -1,6 +1,7 @@
 import { type Agent, PROVIDER_LABELS } from "../types/agent";
 import type { ContextUsage } from "../types/context-usage";
 import type { LiveAgent } from "../types/live-agent";
+import { describeActivity } from "../utils/describe-activity";
 import { ContextRing } from "./context-ring";
 
 interface OrgChartProps {
@@ -11,21 +12,6 @@ interface OrgChartProps {
   selectedId: string | null;
   onSelect: (agentId: string) => void;
   managerId?: string | null;
-}
-
-function describeActivity(live: LiveAgent | undefined): string {
-  if (!live) return "Livre";
-  if (live.permissions.length > 0) return "Precisa da sua permissão";
-  switch (live.activity.type) {
-    case "idle":
-      return "Livre";
-    case "thinking":
-      return "Pensando";
-    case "usingTool":
-      return live.activity.title || "Usando uma ferramenta";
-    case "writingHandoff":
-      return "Anotando para o próximo chat";
-  }
 }
 
 export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
