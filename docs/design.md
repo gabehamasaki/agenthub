@@ -28,6 +28,15 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 - **Delegação.** Ao abrir a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com um token que identifica o agente. `delegate_task` retorna na hora com o id da tarefa.
 - **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as suas duas ferramentas MCP.
 
+### Harness de contexto (ciclo de sessões)
+Pedido do usuário: evitar que o contexto cresça sem limite, limpando-o como se abrisse novos chats. O que segue é a proposta, a validar na entrega 4.
+
+- **O agente é permanente; a sessão da CLI é descartável.** O histórico completo fica no SQLite do app, então trocar de sessão não apaga nada para o usuário.
+- **Quando troca:** ao fim de um turno, se o contexto da sessão passou do limite do agente. Nunca no meio de um turno.
+- **Como troca:** o agente escreve uma nota de passagem (objetivo, decisões, arquivos tocados, próximos passos); o app salva a nota, fecha a sessão e abre outra com cargo + nota.
+- **Na conversa** aparece um marcador de novo ciclo, com a nota visível.
+- **Piso de contexto:** o Claude começou com cerca de 62 mil tokens no protótipo. Investigar o que compõe esse piso e se dá para reduzi-lo por sessão, sem mexer na configuração global do usuário.
+
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
 - Um agente executa uma tarefa por vez; as demais ficam na fila.
@@ -102,12 +111,13 @@ enum AgentActivity { Idle, Thinking, UsingTool { title: String }, AwaitingPermis
 ## Entregas (uma por vez, parando para sua validação)
 
 1. **Git, ambiente e prova de conceito.** `git init` e commit inicial. Depois, você roda o `apt` (pede sudo); eu instalo Rust via rustup e o adaptador do Claude. Um protótipo descartável, fora do repo, testa em cada CLI: login existente, streaming, pedido de permissão, cancelamento e **MCP injetado**. Se algo falhar, trago o resultado e revemos antes de seguir. O que for aprendido é commitado em `docs/acp-findings.md`.
-2. **Base do app.** Tauri + React-TS, domínio com testes, SQLite, cadastro de projetos e agentes com cargo e gestor.
+2. **Base do app.** 2a: domínio de projetos e agentes com testes, SQLite e casos de uso. 2b: Tauri + React-TS e telas de cadastro com cargo e gestor. As regras de `Task` entram na entrega 3, junto de quem as usa.
 3. **Executar tarefas.** Runtime ACP, fila por agente, conversa em streaming, permissões, cancelamento. *Já utilizável, sem a sala.*
-4. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
-5. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
-6. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-7. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+4. **Harness de contexto.** Medição por sessão, limite por agente, nota de passagem e troca de sessão.
+5. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
+6. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
+7. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+8. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
@@ -121,7 +131,7 @@ sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev build-essential cur
 | `agy acp` não aceitar MCP injetado ou não pedir permissão (não verificado) | Testado na entrega 1, antes de construir em cima |
 | Login ou cobrança do Claude diferentes pelo adaptador (não verificado) | Conferido na entrega 1 |
 | Dois agentes editarem o mesmo arquivo | Aceito na v1; resolvido com worktree depois |
-| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 5; sala pequena e sprites pré-carregados |
+| Canvas lento no WebKitGTK/WSLg | Medido no início da entrega 6; sala pequena e sprites pré-carregados |
 | Delegação gastar muitos tokens | Limite de 2 níveis, uma tarefa por agente, cancelamento em cascata |
 
 ## Verificação
