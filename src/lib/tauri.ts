@@ -12,7 +12,7 @@ const MESSAGES: Record<string, string> = {
   blankTeamName: "Dê um nome ao time.",
   teamNotFound: "Esse time não existe mais.",
   teamIsWorking:
-    "O time ainda tem tarefas abertas nesta sala. Espere terminarem ou cancele antes de trocar.",
+    "O time atual ainda tem tarefas abertas nesta sala. Espere terminarem ou cancele antes de trocar de time.",
   agentOutsideProject: "Esse guaxinim não faz parte do time deste projeto.",
   managerOutsideTeam: "O gestor precisa ser do mesmo time.",
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",

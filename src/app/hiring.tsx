@@ -1,8 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useTeamProposal } from "../features/agents/api/team-proposal";
 import { TeamReview } from "../features/agents/components/team-review";
 import type { Agent } from "../features/agents/types/agent";
 import { useAssignTask } from "../features/conversation/api/conversation";
-import type { Project } from "../features/projects/api/projects";
+import { type Project, projectsKey, teamsKey } from "../features/projects/api/projects";
 import { ProjectBrief } from "../features/projects/components/project-brief";
 
 interface HiringProps {
@@ -18,12 +19,19 @@ interface HiringProps {
 
 /** Where the user asks the CEO for a team and reviews who the CEO wants to hire. */
 export function Hiring({ project, ceo, team, isCeoWorking, isOffered, onAsked }: HiringProps) {
+  const queryClient = useQueryClient();
   const proposal = useTeamProposal(project.id);
   const assignTask = useAssignTask(project.id, ceo.id);
   const error = proposal.error ?? assignTask.error;
   const ask = (request: string) => assignTask.mutate(request, { onSuccess: onAsked });
 
-  if (proposal.data && proposal.data.length > 0) {
+  const refreshProjects = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: projectsKey }),
+      queryClient.invalidateQueries({ queryKey: teamsKey }),
+    ]);
+
+  if (proposal.data && proposal.data.candidates.length > 0) {
     return (
       <>
         <TeamReview
@@ -31,12 +39,13 @@ export function Hiring({ project, ceo, team, isCeoWorking, isOffered, onAsked }:
           teamId={project.teamId}
           ceo={ceo}
           team={team}
-          candidates={proposal.data}
+          proposal={proposal.data}
           brief={<ProjectBrief project={project} />}
           isCeoWorking={isCeoWorking}
           onAskForChanges={(request) =>
             ask(`Mude a proposta de contratação em aberto, com a skill hiring: ${request}`)
           }
+          onHired={() => void refreshProjects()}
         />
         {assignTask.error && <p className="error">{assignTask.error.message}</p>}
       </>

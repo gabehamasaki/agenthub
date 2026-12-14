@@ -20,7 +20,9 @@ export type TeamPage = "room" | "orgChart";
 interface TeamViewProps {
   project: Project;
   page: TeamPage;
+  /** From every project: an agent works on one at a time. */
   liveAgents: LiveAgent[];
+  projects: Project[];
   /** The agent on screen, or the form for a new one. */
   panel: string | null;
   onPanelChange: (panel: string | null) => void;
@@ -31,6 +33,7 @@ export function TeamView({
   project,
   page,
   liveAgents,
+  projects,
   panel,
   onPanelChange: setPanel,
   onOpenDocument,
@@ -42,6 +45,14 @@ export function TeamView({
   const selected = everyone.find((agent) => agent.id === panel);
   const live = liveAgents.filter(({ projectId }) => projectId === project.id);
   const context = contextUsage.data?.filter(({ projectId }) => projectId === project.id) ?? [];
+  const awayIn = new Map(
+    liveAgents
+      .filter(({ projectId }) => projectId !== project.id)
+      .map(({ agentId, projectId }) => {
+        const room = projects.find(({ id }) => id === projectId);
+        return [agentId, room?.name ?? "ao lado"];
+      }),
+  );
   const members = everyone.map((agent): RoomMember => {
     const current = live.find(({ agentId }) => agentId === agent.id);
     return {
@@ -52,7 +63,7 @@ export function TeamView({
       provider: agent.provider,
       isWorking: current !== undefined && current.activity.type !== "idle",
       isAsking: current !== undefined && current.permissions.length > 0,
-      status: describeActivity(current),
+      status: describeActivity(current, awayIn.get(agent.id)),
       badge: <ContextRing usage={context.find(({ agentId }) => agentId === agent.id)} />,
     };
   });
@@ -88,6 +99,7 @@ export function TeamView({
             <OrgChart
               agents={chart}
               liveAgents={live}
+              awayIn={awayIn}
               contextUsage={context}
               selectedId={panel}
               onSelect={setPanel}
@@ -103,6 +115,7 @@ export function TeamView({
           <TeamDock
             agents={everyone}
             liveAgents={live}
+            awayIn={awayIn}
             selectedId={panel}
             onSelect={toggle}
             onHire={() => toggle(NEW_AGENT)}

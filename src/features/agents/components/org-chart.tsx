@@ -8,6 +8,8 @@ interface OrgChartProps {
   agents: Agent[];
   /** Only from the project on screen, like `contextUsage`. */
   liveAgents: LiveAgent[];
+  /** The room where each agent busy elsewhere is working. */
+  awayIn: ReadonlyMap<string, string>;
   contextUsage: ContextUsage[];
   selectedId: string | null;
   onSelect: (agentId: string) => void;
@@ -15,7 +17,7 @@ interface OrgChartProps {
 }
 
 export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
-  const { agents, liveAgents, contextUsage, selectedId, onSelect } = props;
+  const { agents, liveAgents, awayIn, contextUsage, selectedId, onSelect } = props;
   const reports = agents.filter((agent) => agent.reportsTo === managerId);
   if (reports.length === 0) return null;
 
@@ -37,7 +39,7 @@ export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
               <ContextRing usage={contextUsage.find(({ agentId }) => agentId === agent.id)} />
               <strong>{agent.name}</strong>
               <span>{agent.roleTitle}</span>
-              <span className="activity">{describeActivity(live)}</span>
+              <span className="activity">{describeActivity(live, awayIn.get(agent.id))}</span>
             </button>
             <OrgChart {...props} managerId={agent.id} />
           </li>

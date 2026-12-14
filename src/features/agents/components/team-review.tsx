@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useDiscardProposal, useEditProposal, useHireTeam } from "../api/team-proposal";
 import { type Agent, type AgentInput, PROVIDER_LABELS } from "../types/agent";
-import type { Candidate } from "../types/candidate";
+import type { Candidate, Proposal } from "../types/candidate";
 import { AgentFields } from "./agent-fields";
 
 interface TeamReviewProps {
@@ -9,24 +9,30 @@ interface TeamReviewProps {
   teamId: string;
   ceo: Agent;
   team: Agent[];
-  candidates: Candidate[];
+  proposal: Proposal;
   /** What the CEO understood of the project. */
   brief: ReactNode;
   /** The CEO is at work, so another proposal may be on its way. */
   isCeoWorking: boolean;
   onAskForChanges: (request: string) => void;
+  /** The project may have a new team now. */
+  onHired: () => void;
 }
 
 export function TeamReview({
   projectId,
   teamId,
   ceo,
-  team,
-  candidates,
+  team: currentTeam,
+  proposal,
   brief,
   isCeoWorking,
   onAskForChanges,
+  onHired,
 }: TeamReviewProps) {
+  const { newTeam, candidates } = proposal;
+  // People of a new team report only to each other or to the CEO.
+  const team = newTeam === null ? currentTeam : [];
   const editProposal = useEditProposal(projectId);
   const discardProposal = useDiscardProposal(projectId);
   const hireTeam = useHireTeam(projectId, teamId);
@@ -59,6 +65,12 @@ export function TeamReview({
     <section className="form onboarding review" aria-label="Proposta de contratação">
       <h2>{ceo.name} quer contratar</h2>
       {brief}
+      {newTeam !== null && (
+        <p className="new-team">
+          Para um time novo, <strong>{newTeam}</strong>, só deste projeto. Ao contratar, o time atual
+          deixa esta sala e segue nos outros projetos.
+        </p>
+      )}
       <ul>
         {candidates.map((candidate) => {
           const manager = everyone.find(({ id }) => id === candidate.reportsTo) ?? ceo;
@@ -100,7 +112,7 @@ export function TeamReview({
           type="button"
           className="button primary"
           disabled={hireTeam.isPending}
-          onClick={() => hireTeam.mutate(candidates)}
+          onClick={() => hireTeam.mutate(proposal, { onSuccess: onHired })}
         >
           Contratar
         </button>

@@ -2,19 +2,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { callCommand } from "../../../lib/tauri";
-import type { Candidate } from "../types/candidate";
+import type { Candidate, Proposal } from "../types/candidate";
 import { agentsKey } from "./agents";
 
 const proposalKey = (projectId: string) => ["team-proposal", projectId];
 
+const NO_PROPOSAL: Proposal = { newTeam: null, candidates: [] };
+
 /**
- * Who the CEO wants to hire, or an empty list. The user's changes stay in the cache while another
+ * Who the CEO wants to hire, without candidates when there is no proposal. The user's changes stay in the cache while another
  * project is on screen, until they hire or the CEO sends another proposal.
  */
 export function useTeamProposal(projectId: string) {
   return useQuery({
     queryKey: proposalKey(projectId),
-    queryFn: () => callCommand<Candidate[]>("list_candidates", { projectId }),
+    queryFn: () => callCommand<Proposal>("list_candidates", { projectId }),
     staleTime: Infinity,
     gcTime: Infinity,
   });
@@ -37,9 +39,9 @@ export function useProposalEvents() {
 export function useEditProposal(projectId: string) {
   const queryClient = useQueryClient();
   return (change: (candidates: Candidate[]) => Candidate[]) =>
-    queryClient.setQueryData<Candidate[]>(
+    queryClient.setQueryData<Proposal>(
       proposalKey(projectId),
-      (current) => current && change(current),
+      (current) => current && { ...current, candidates: change(current.candidates) },
     );
 }
 
@@ -47,17 +49,18 @@ export function useDiscardProposal(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => callCommand<null>("discard_proposal", { projectId }),
-    onSuccess: () => queryClient.setQueryData<Candidate[]>(proposalKey(projectId), []),
+    onSuccess: () => queryClient.setQueryData(proposalKey(projectId), NO_PROPOSAL),
   });
 }
 
 export function useHireTeam(projectId: string, teamId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (members: Candidate[]) => callCommand<null>("hire_team", { projectId, members }),
+    mutationFn: ({ newTeam, candidates }: Proposal) =>
+      callCommand<null>("hire_team", { projectId, newTeam, members: candidates }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: agentsKey(teamId) });
-      queryClient.setQueryData<Candidate[]>(proposalKey(projectId), []);
+      queryClient.setQueryData(proposalKey(projectId), NO_PROPOSAL);
     },
   });
 }

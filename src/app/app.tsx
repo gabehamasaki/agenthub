@@ -159,6 +159,7 @@ export function App() {
             project={project}
             page={page}
             liveAgents={liveAgents.data ?? []}
+            projects={projects.data ?? []}
             panel={panel}
             onPanelChange={setPanel}
             onOpenDocument={openDocument}

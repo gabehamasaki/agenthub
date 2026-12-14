@@ -1813,3 +1813,9 @@ dialog.window:not([open]) {
 .agent-panel > .tabs {
   padding: 8px 14px 0;
 }
+
+.new-team {
+  padding: 8px 12px;
+  border: 2px dashed var(--line);
+  background: var(--well);
+}

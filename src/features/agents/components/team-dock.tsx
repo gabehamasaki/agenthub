@@ -7,6 +7,8 @@ interface TeamDockProps {
   agents: Agent[];
   /** Only from the project on screen. */
   liveAgents: LiveAgent[];
+  /** The room where each agent busy elsewhere is working. */
+  awayIn: ReadonlyMap<string, string>;
   selectedId: string | null;
   onSelect: (agentId: string) => void;
   onHire: () => void;
@@ -19,12 +21,13 @@ function dockState(live: LiveAgent | undefined) {
 }
 
 /** The whole team in sight, wherever each one is in the room. */
-export function TeamDock({ agents, liveAgents, selectedId, onSelect, onHire }: TeamDockProps) {
+export function TeamDock({ agents, liveAgents, awayIn, selectedId, onSelect, onHire }: TeamDockProps) {
   return (
     <div className="team-dock" role="group" aria-label="Time">
       {agents.map((agent) => {
         const live = liveAgents.find(({ agentId }) => agentId === agent.id);
-        const description = `${agent.name}, ${agent.roleTitle}: ${describeActivity(live)}`;
+        const status = describeActivity(live, awayIn.get(agent.id));
+        const description = `${agent.name}, ${agent.roleTitle}: ${status}`;
         return (
           <button
             key={agent.id}
