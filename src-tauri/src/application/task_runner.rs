@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    hub::describe_skills,
+    hub::{Delegation, describe_skills},
     ports::{
         AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
         PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -28,7 +28,7 @@ use crate::domain::{
         PromptRepository, RepositoryError, TaskRepository,
     },
     seat::Seat,
-    task::{Task, TaskError, TaskFailure, TaskId},
+    task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
 };
 
 pub trait WorkStore:
@@ -69,11 +69,20 @@ pub enum TaskRunnerError {
     AgentOutsideProject,
     #[error("task not found")]
     TaskNotFound,
+    #[error("only whoever is working on a task can delegate part of it")]
+    NotWorking,
+    #[error("this person does not report to you")]
+    NotSubordinate,
+    #[error("this work was already passed on {MAX_DELEGATIONS} times, so do it yourself")]
+    TooManyDelegations,
     #[error("permission request was already answered or cancelled")]
     PermissionNotFound,
     #[error(transparent)]
     Repository(#[from] RepositoryError),
 }
+
+/// From the task that the user assigned. Keeps a request from spreading, and spending, without end.
+const MAX_DELEGATIONS: usize = 2;
 
 /// Gives each agent one task at a time per project, in the order they were assigned.
 pub struct TaskRunner<S, R, E> {
@@ -172,7 +181,25 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(task)
     }
 
-    pub fn cancel_task(&self, task_id: TaskId) -> Result<(), TaskRunnerError> {
+    /// Cancels also what was delegated from the task.
+    pub fn cancel_task(self: &Arc<Self>, task_id: TaskId) -> Result<(), TaskRunnerError> {
+        self.close_task(task_id)?;
+        for delegated in self.store.tasks_delegated_from(task_id)? {
+            if delegated.is_open() {
+                self.cancel_task(delegated.id())?;
+            }
+        }
+        match self
+            .store
+            .find_task(task_id)?
+            .and_then(|task| task.origin())
+        {
+            Some(origin) => self.resume_if_answered(origin.task_id),
+            None => Ok(()),
+        }
+    }
+
+    fn close_task(&self, task_id: TaskId) -> Result<(), TaskRunnerError> {
         // Holding the desks keeps the agent from starting this task meanwhile.
         let mut floor = self.floor();
         if let Some(desk) = floor
@@ -190,6 +217,107 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .ok_or(TaskRunnerError::TaskNotFound)?;
         task.cancel()?;
         self.save_task(&task)
+    }
+
+    /// Queues part of the task that the agent is working on for someone who answers to them.
+    fn pass_on(
+        self: &Arc<Self>,
+        seat: Seat,
+        to: AgentId,
+        description: &str,
+    ) -> Result<Task, TaskRunnerError> {
+        let working_on = self
+            .floor()
+            .desks
+            .get(&seat)
+            .filter(|desk| !desk.cancel.is_cancelled())
+            .map(|desk| desk.task_id)
+            .ok_or(TaskRunnerError::NotWorking)?;
+        let task = self
+            .store
+            .find_task(working_on)?
+            .ok_or(TaskRunnerError::TaskNotFound)?;
+        if self.delegations_before(&task)? >= MAX_DELEGATIONS {
+            return Err(TaskRunnerError::TooManyDelegations);
+        }
+        let find =
+            |id| AgentRepository::find(&*self.store, id)?.ok_or(TaskRunnerError::AgentNotFound);
+        if !find(to)?.answers_to(&find(seat.agent_id)?) {
+            return Err(TaskRunnerError::NotSubordinate);
+        }
+        let delegated = task.delegate(to, description)?;
+        self.save_task(&delegated)?;
+        self.wake(to)?;
+        Ok(delegated)
+    }
+
+    fn delegations_before(&self, task: &Task) -> Result<usize, TaskRunnerError> {
+        let mut count = 0;
+        let mut origin = task.origin();
+        while let Some(Origin { task_id, .. }) = origin {
+            count += 1;
+            origin = self
+                .store
+                .find_task(task_id)?
+                .and_then(|task| task.origin());
+        }
+        Ok(count)
+    }
+
+    /// Whoever delegated reads the results once everything passed on is closed.
+    fn resume_if_answered(self: &Arc<Self>, task_id: TaskId) -> Result<(), TaskRunnerError> {
+        let agent_id = {
+            // Two results may arrive together, and only one of them wakes the agent.
+            let _floor = self.floor();
+            let Some(mut task) = self.store.find_task(task_id)? else {
+                return Ok(());
+            };
+            let delegated = self.store.tasks_delegated_from(task_id)?;
+            if *task.status() != TaskStatus::Waiting || delegated.iter().any(Task::is_open) {
+                return Ok(());
+            }
+            task.resume()?;
+            self.save_task(&task)?;
+            task.seat().agent_id
+        };
+        self.wake(agent_id)
+    }
+
+    /// With everything allowed, also answers what is being asked right now.
+    pub fn allow_everything(
+        &self,
+        project_id: ProjectId,
+        allows: bool,
+    ) -> Result<Project, TaskRunnerError> {
+        let mut project = ProjectRepository::find(&*self.store, project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        project.allow_everything(allows);
+        ProjectRepository::save(&*self.store, &project)?;
+        self.events.project_changed(&project);
+        if !allows {
+            return Ok(project);
+        }
+        let pending: Vec<_> = self
+            .working_agents()
+            .into_iter()
+            .filter(|live| live.seat.project_id == project_id)
+            .flat_map(|live| {
+                live.permissions
+                    .into_iter()
+                    .map(move |asked| (live.seat, asked))
+            })
+            .collect();
+        for (seat, PendingPermission { id, question }) in pending {
+            let Some(option) = question.allow_option() else {
+                continue;
+            };
+            match self.answer_permission(seat, id, option.to_owned()) {
+                // The user or a cancellation got there first.
+                Ok(()) | Err(TaskRunnerError::PermissionNotFound) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(project)
     }
 
     pub fn answer_permission(
@@ -340,7 +468,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .store
             .chat_of(seat)?
             .filter(|chat| chat.provider == agent.profile().provider);
-        let prompt = name_requested_skills(task.description(), agent.is_ceo());
+        let answered = self.store.tasks_delegated_from(task.id())?;
+        let prompt = match answered.is_empty() {
+            true => self.first_prompt(&task, &agent)?,
+            false => self.describe_results(&task, &answered)?,
+        };
         let request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
         let recorder = Arc::new(TurnRecorder {
             runner: Arc::clone(self),
@@ -361,6 +493,9 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         recorder.finish()?;
         let completed = matches!(outcome, Ok(TurnOutcome::Completed));
         match outcome {
+            Ok(TurnOutcome::Completed) if self.has_passed_on(&task, answered.len())? => {
+                task.wait()?
+            }
             Ok(TurnOutcome::Completed) => task.complete()?,
             Ok(TurnOutcome::Cancelled) => task.cancel()?,
             Ok(TurnOutcome::Refused) => task.fail(TaskFailure::Refused)?,
@@ -368,11 +503,74 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             Err(error) => task.fail(error.into())?,
         }
         self.save_task(&task)?;
+        match task.origin() {
+            // Everyone may have answered before this turn ended.
+            _ if task.is_open() => self.resume_if_answered(task.id())?,
+            Some(origin) => self.resume_if_answered(origin.task_id)?,
+            None => {}
+        }
         if !completed {
             return Ok(());
         }
         self.renew_chat_if_full(&agent, &project, task.id(), cancel)
             .await
+    }
+
+    fn has_passed_on(&self, task: &Task, before: usize) -> Result<bool, RepositoryError> {
+        Ok(self.store.tasks_delegated_from(task.id())?.len() > before)
+    }
+
+    fn first_prompt(&self, task: &Task, agent: &Agent) -> Result<String, RepositoryError> {
+        let prompt = name_requested_skills(task.description(), agent.is_ceo());
+        let Some(origin) = task.origin() else {
+            return Ok(prompt);
+        };
+        let delegator = self.describe_agent(origin.delegator_id)?;
+        Ok(format!(
+            "{delegator} passou esta tarefa para você e vai ler a sua última mensagem.\n\n{prompt}"
+        ))
+    }
+
+    /// What everyone answered, for whoever delegated to go on from there.
+    fn describe_results(&self, task: &Task, answered: &[Task]) -> Result<String, RepositoryError> {
+        let mut results = Vec::new();
+        for delegated in answered {
+            let entries = self.store.entries_of(delegated.seat())?;
+            let answer = entries
+                .into_iter()
+                .rev()
+                .filter(|entry| entry.task_id == delegated.id())
+                .find_map(|entry| match entry.content {
+                    EntryContent::Text(text) => Some(text),
+                    _ => None,
+                });
+            let outcome = match delegated.status() {
+                TaskStatus::Done => "terminou",
+                TaskStatus::Cancelled => "teve a tarefa cancelada pelo dono",
+                _ => "não conseguiu terminar",
+            };
+            results.push(format!(
+                "## {} {outcome}\n\nTarefa: {}\n\nÚltima mensagem:\n{}",
+                self.describe_agent(delegated.seat().agent_id)?,
+                delegated.description(),
+                answer.as_deref().unwrap_or("(nenhuma)"),
+            ));
+        }
+        Ok(format!(
+            "Quem recebeu tarefas suas já respondeu.\n\n{}\n\nO pedido original era:\n{}\n\n\
+             Confira os resultados. Se faltar algo, passe de novo a quem pode resolver; senão, \
+             responda a quem fez o pedido.",
+            results.join("\n\n"),
+            task.description(),
+        ))
+    }
+
+    fn describe_agent(&self, id: AgentId) -> Result<String, RepositoryError> {
+        let agent = AgentRepository::find(&*self.store, id)?;
+        Ok(agent.map_or_else(
+            || "Alguém que saiu do time".into(),
+            |agent| format!("{} ({})", agent.profile().name, agent.profile().role_title),
+        ))
     }
 
     /// Trades a chat that got too long for a note that the next one starts from.
@@ -498,6 +696,17 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
 
     fn floor(&self) -> MutexGuard<'_, Floor> {
         self.floor.lock().expect("a desk operation panicked")
+    }
+}
+
+impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunner<S, R, E>> {
+    fn delegate_task(
+        &self,
+        seat: Seat,
+        to: AgentId,
+        description: &str,
+    ) -> Result<(), TaskRunnerError> {
+        self.pass_on(seat, to, description).map(|_| ())
     }
 }
 
@@ -697,6 +906,18 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
     }
 
     async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
+        let project = ProjectRepository::find(&*self.runner.store, self.seat.project_id);
+        let allows_everything = match project {
+            Ok(project) => project.is_some_and(|project| project.allows_everything()),
+            // Asking is always safe.
+            Err(error) => {
+                eprintln!("could not read the project's permissions: {error}");
+                false
+            }
+        };
+        if let Some(option) = question.allow_option().filter(|_| allows_everything) {
+            return Some(option.to_owned());
+        }
         let (reply, answer) = oneshot::channel();
         {
             let mut floor = self.runner.floor();

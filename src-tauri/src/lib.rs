@@ -37,20 +37,21 @@ pub fn run() {
             let models = CachedModels::new(CliModels::default(), Arc::clone(&database));
             let program = std::env::current_exe()?;
             let (door, listener) = HubDoor::listen(program.clone())?;
-            let hub = Hub::new(
-                Arc::clone(&database),
-                plans.clone(),
-                models.clone(),
-                events.clone(),
-            );
             tauri::async_runtime::spawn(presentation::events::refresh_models(
                 events.clone(),
                 models.clone(),
             ));
-            let runner: OfficeRunner = TaskRunner::new(
+            let runner: Arc<OfficeRunner> = Arc::new(TaskRunner::new(
                 Arc::clone(&database),
                 AcpRuntime::installed(program).with_hub(door.clone()),
+                events.clone(),
+            ));
+            let hub = Hub::new(
+                Arc::clone(&database),
+                plans.clone(),
+                models.clone(),
                 events,
+                Box::new(Arc::clone(&runner)),
             );
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = hub_server::serve(listener, door, Arc::new(hub)).await {
@@ -59,7 +60,7 @@ pub fn run() {
             });
             runner.fail_interrupted_tasks()?;
             app.manage(database);
-            app.manage(Arc::new(runner));
+            app.manage(runner);
             app.manage(plans);
             app.manage(installer);
             app.manage(models);
@@ -103,6 +104,7 @@ pub fn run() {
             commands::list_working_agents,
             commands::list_context_usage,
             commands::answer_permission,
+            commands::allow_everything,
             commands::list_models,
             commands::list_plan_limits,
             commands::install_cli,

@@ -32,6 +32,7 @@ pub struct ProjectDto {
     name: String,
     path: String,
     brief: Option<ProjectBriefDto>,
+    allows_everything: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -53,6 +54,7 @@ impl From<Project> for ProjectDto {
                 scope: brief.scope().to_owned(),
                 tags: brief.tags().to_vec(),
             }),
+            allows_everything: project.allows_everything(),
         }
     }
 }
@@ -402,6 +404,8 @@ pub struct TaskDto {
     id: Uuid,
     project_id: Uuid,
     assignee_id: Uuid,
+    /// Absent when the user assigned it.
+    delegator_id: Option<Uuid>,
     description: String,
     #[serde(flatten)]
     status: TaskStatusDto,
@@ -412,6 +416,7 @@ pub struct TaskDto {
 enum TaskStatusDto {
     Queued,
     Running,
+    Waiting,
     Done,
     Failed { failure: TaskFailureDto },
     Cancelled,
@@ -435,10 +440,12 @@ impl From<&Task> for TaskDto {
             id: task.id().0,
             project_id: task.seat().project_id.0,
             assignee_id: task.seat().agent_id.0,
+            delegator_id: task.origin().map(|origin| origin.delegator_id.0),
             description: task.description().to_owned(),
             status: match task.status() {
                 TaskStatus::Queued => TaskStatusDto::Queued,
                 TaskStatus::Running => TaskStatusDto::Running,
+                TaskStatus::Waiting => TaskStatusDto::Waiting,
                 TaskStatus::Done => TaskStatusDto::Done,
                 TaskStatus::Failed(failure) => TaskStatusDto::Failed {
                     failure: failure.into(),

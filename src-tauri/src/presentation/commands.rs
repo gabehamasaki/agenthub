@@ -368,6 +368,17 @@ pub fn answer_permission(
     Ok(runner.answer_permission(seat(project_id, agent_id), permission_id, option_id)?)
 }
 
+#[tauri::command(async)]
+pub fn allow_everything(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    allows: bool,
+) -> Result<ProjectDto, CommandError> {
+    Ok(runner
+        .allow_everything(ProjectId(project_id), allows)?
+        .into())
+}
+
 #[tauri::command]
 pub async fn list_models(
     models: State<'_, CachedModels>,

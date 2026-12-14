@@ -86,6 +86,16 @@ pub struct PermissionQuestion {
 }
 
 impl PermissionQuestion {
+    /// `None` when there is a choice to make, which only the user can.
+    pub fn allow_option(&self) -> Option<&str> {
+        let mut allowing = self
+            .options
+            .iter()
+            .filter(|option| option.kind == PermissionKind::AllowOnce);
+        let only = allowing.next()?;
+        allowing.next().is_none().then_some(&only.id)
+    }
+
     pub fn reject_option(self) -> Option<String> {
         self.options
             .into_iter()

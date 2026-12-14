@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::seat::Seat;
+use super::{agent::AgentId, seat::Seat};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TaskId(pub Uuid);
@@ -9,6 +9,8 @@ pub struct TaskId(pub Uuid);
 pub enum TaskStatus {
     Queued,
     Running,
+    /// For the tasks that were delegated from this one.
+    Waiting,
     Done,
     Failed(TaskFailure),
     Cancelled,
@@ -29,10 +31,19 @@ pub enum TaskFailure {
     Unexpected(String),
 }
 
+/// The task that this one came from, and who delegated it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Origin {
+    pub task_id: TaskId,
+    pub delegator_id: AgentId,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     id: TaskId,
     seat: Seat,
+    /// `None` when the user assigned it.
+    origin: Option<Origin>,
     description: String,
     status: TaskStatus,
 }
@@ -47,6 +58,23 @@ pub enum TaskError {
 
 impl Task {
     pub fn assign(seat: Seat, description: &str) -> Result<Self, TaskError> {
+        Self::queue(seat, None, description)
+    }
+
+    /// Passes work from this task to someone else in the same project.
+    pub fn delegate(&self, to: AgentId, description: &str) -> Result<Self, TaskError> {
+        let seat = Seat {
+            agent_id: to,
+            ..self.seat
+        };
+        let origin = Origin {
+            task_id: self.id,
+            delegator_id: self.seat.agent_id,
+        };
+        Self::queue(seat, Some(origin), description)
+    }
+
+    fn queue(seat: Seat, origin: Option<Origin>, description: &str) -> Result<Self, TaskError> {
         let description = description.trim();
         if description.is_empty() {
             return Err(TaskError::BlankDescription);
@@ -54,16 +82,24 @@ impl Task {
         Ok(Self::restore(
             TaskId(Uuid::new_v4()),
             seat,
+            origin,
             description.to_owned(),
             TaskStatus::Queued,
         ))
     }
 
     /// Rebuilds a task that was already validated when it was assigned.
-    pub fn restore(id: TaskId, seat: Seat, description: String, status: TaskStatus) -> Self {
+    pub fn restore(
+        id: TaskId,
+        seat: Seat,
+        origin: Option<Origin>,
+        description: String,
+        status: TaskStatus,
+    ) -> Self {
         Self {
             id,
             seat,
+            origin,
             description,
             status,
         }
@@ -74,6 +110,24 @@ impl Task {
             return Err(TaskError::InvalidTransition);
         }
         self.status = TaskStatus::Running;
+        Ok(())
+    }
+
+    /// Until everything delegated from this task is closed.
+    pub fn wait(&mut self) -> Result<(), TaskError> {
+        if self.status != TaskStatus::Running {
+            return Err(TaskError::InvalidTransition);
+        }
+        self.status = TaskStatus::Waiting;
+        Ok(())
+    }
+
+    /// Goes back to the queue, for the agent to read the results.
+    pub fn resume(&mut self) -> Result<(), TaskError> {
+        if self.status != TaskStatus::Waiting {
+            return Err(TaskError::InvalidTransition);
+        }
+        self.status = TaskStatus::Queued;
         Ok(())
     }
 
@@ -94,11 +148,22 @@ impl Task {
     }
 
     fn close(&mut self, status: TaskStatus) -> Result<(), TaskError> {
-        if !matches!(self.status, TaskStatus::Queued | TaskStatus::Running) {
+        if !self.is_open() {
             return Err(TaskError::InvalidTransition);
         }
         self.status = status;
         Ok(())
+    }
+
+    pub fn is_open(&self) -> bool {
+        matches!(
+            self.status,
+            TaskStatus::Queued | TaskStatus::Running | TaskStatus::Waiting
+        )
+    }
+
+    pub fn origin(&self) -> Option<Origin> {
+        self.origin
     }
 
     pub fn id(&self) -> TaskId {
@@ -121,7 +186,7 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{agent::AgentId, project::ProjectId};
+    use crate::domain::project::ProjectId;
 
     fn seat() -> Seat {
         Seat {
@@ -153,6 +218,26 @@ mod tests {
         assert_eq!(task.start(), Err(TaskError::InvalidTransition));
         task.complete().unwrap();
         assert_eq!(task.status(), &TaskStatus::Done);
+    }
+
+    #[test]
+    fn whoever_delegates_waits_and_goes_back_to_the_queue() {
+        let mut task = task();
+        assert_eq!(task.wait(), Err(TaskError::InvalidTransition));
+        task.start().unwrap();
+        let passed_on = task
+            .delegate(AgentId(Uuid::new_v4()), "Fix the tests")
+            .unwrap();
+        let origin = passed_on.origin().unwrap();
+        assert_eq!(
+            (origin.task_id, origin.delegator_id),
+            (task.id(), task.seat().agent_id)
+        );
+        assert_eq!(passed_on.seat().project_id, task.seat().project_id);
+        task.wait().unwrap();
+        assert_eq!(task.complete(), Err(TaskError::InvalidTransition));
+        task.resume().unwrap();
+        assert_eq!(task.status(), &TaskStatus::Queued);
     }
 
     #[test]
