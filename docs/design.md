@@ -49,6 +49,11 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - O app manda a lista de arquivos junto do pedido e nega toda permissão durante a leitura.
 - A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Resposta inválida vira erro; nada é corrigido em silêncio.
 
+### CEO e contratação (entrega 13, proposta)
+- O primeiro guaxinim de um time novo é o CEO: não responde a ninguém. Ele entra no lugar da proposta de time inteiro.
+- O CEO pede uma contratação pela ferramenta `request_hire` (cargo, instruções, CLI, modelo, esforço e motivo). Nada é criado antes de o usuário aprovar; ele pode editar o pedido ou recusar com um motivo.
+- O pedido fica gravado e não prende o turno do CEO. A resposta do usuário inicia um novo turno dele, que segue com o trabalho.
+
 ### Planos e login
 - O painel Planos mostra os limites de 5 horas e semanal de cada CLI. É lido ao abrir o app, ao fim de cada tarefa e por botão.
 - Cada CLI aparece como ela mesma conta: Claude em % usado, Antigravity em % disponível.
@@ -92,7 +97,9 @@ agenthub/
 
 ## Tela e arte
 
-- **Centro:** a sala. **Direita:** conversa, tarefas e permissões do guaxinim selecionado. **Esquerda:** projetos e equipe. Textos em pt-BR.
+- **Estrutura:** faixa de projetos à esquerda, páginas e planos no topo, sala no centro, time embaixo e painel do guaxinim à direita. Uma página só entra no menu quando funciona. Textos em pt-BR.
+- **Temas:** claro (dia fora do escritório) e escuro (noite). Segue o sistema até o usuário escolher.
+- **Planos:** os medidores mostram quanto **resta**, nas duas CLIs. O do topo usa a janela mais apertada e, quando a CLI separa limites por grupo de modelos, o grupo mais livre.
 - **Comportamento:** ocioso passeia; trabalhando fica na mesa digitando; com permissão pendente mostra `!` e aceita clique; ao delegar, anda até o colega; visitante fica na entrada. O balão mostra a ação atual.
 - **CLI:** identificada pela cor da plaquinha de nome. Assim não é preciso duplicar sprites.
 - **Sala:** uma mesa por guaxinim, e o tamanho acompanha o time. O canvas desenha só a arte; cada guaxinim tem por cima um botão HTML com plaquinha e balão, o que dá clique, teclado e texto nítido.
@@ -123,8 +130,15 @@ agenthub/
 7. **Onboarding.** Um agente lê o projeto e propõe o time; o usuário revisa antes de criar.
 8. **Sprites no Noct.** Primeiro só o guaxinim dev, para você aprovar o estilo; depois as outras roupas e os móveis.
 9. **Sala isométrica.** Canvas 2D, ordenação por profundidade, animações ligadas à atividade real, clique para selecionar.
-10. **Delegação.** Servidor MCP, regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-11. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+10. **Nova estrutura e temas.** Projetos, páginas, time, planos e painel no visual aprovado, claro e escuro.
+11. **Chat e leitor de Markdown.** Respostas formatadas, código colorido, ações agrupadas, leitor de arquivos `.md`.
+12. **Modelo e esforço por guaxinim.** Listas lidas da CLI; os níveis de esforço dependem do modelo escolhido.
+13. **CEO e contratação.** Servidor MCP do app e pedido de contratação com aprovação do usuário.
+14. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+15. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
+16. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim.
+17. **Pesquisador.** Pesquisa na internet com relatório e fontes.
+18. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
