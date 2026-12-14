@@ -1,14 +1,14 @@
 //! Offers the tools of `application::hub` to the CLIs, as an MCP server.
 //!
-//! The CLI starts `agenthub mcp`, which only carries bytes between its own pipes and the socket
-//! of the running app. Each turn gets a pass that says who is calling and expires with it.
+//! The CLI starts `agenthub mcp`, which only carries bytes between its own pipes and a loopback
+//! port of the running app. Each turn gets a pass that says who is calling and expires with it.
 
 use std::{
     collections::HashMap,
-    env, fs,
+    env,
     io::{self, Write},
-    os::unix::net::{UnixListener, UnixStream},
-    path::{Path, PathBuf},
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    path::PathBuf,
     process,
     sync::{Arc, Mutex, MutexGuard},
     thread,
@@ -39,19 +39,23 @@ const FALLBACK_VERSION: &str = "2025-06-18";
 /// Where the agents of this app get in.
 #[derive(Clone)]
 pub struct HubDoor {
-    socket: PathBuf,
+    address: SocketAddr,
     program: PathBuf,
     passes: Arc<Mutex<HashMap<String, Seat>>>,
 }
 
 impl HubDoor {
-    /// `program` is this app, or whatever answers to `mcp` the same way.
-    pub fn new(socket: PathBuf, program: PathBuf) -> Self {
-        Self {
-            socket,
+    /// `program` is this app, or whatever answers to `mcp` the same way. Any local process can
+    /// reach the port, so only the passes let it in.
+    pub fn listen(program: PathBuf) -> io::Result<(Self, TcpListener)> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        listener.set_nonblocking(true)?;
+        let door = Self {
+            address: listener.local_addr()?,
             program,
             passes: Arc::default(),
-        }
+        };
+        Ok((door, listener))
     }
 
     pub(super) fn let_in(&self, seat: Seat) -> HubPass {
@@ -60,22 +64,6 @@ impl HubDoor {
         HubPass {
             door: self.clone(),
             code,
-        }
-    }
-
-    pub fn listen(&self) -> io::Result<UnixListener> {
-        // Left by an app that was killed and had the same process id.
-        if self.socket.exists() {
-            fs::remove_file(&self.socket)?;
-        }
-        let listener = UnixListener::bind(&self.socket)?;
-        listener.set_nonblocking(true)?;
-        Ok(listener)
-    }
-
-    pub fn close(&self) {
-        if let Err(error) = fs::remove_file(&self.socket) {
-            eprintln!("could not remove {}: {error}", self.socket.display());
         }
     }
 
@@ -97,7 +85,7 @@ impl HubPass {
             acp::McpServerStdio::new(SERVER_NAME, &self.door.program)
                 .args(vec!["mcp".into()])
                 .env(vec![
-                    variable(SOCKET_VARIABLE, self.door.socket.display().to_string()),
+                    variable(SOCKET_VARIABLE, self.door.address.to_string()),
                     variable(PASS_VARIABLE, self.code.clone()),
                 ]),
         )
@@ -120,14 +108,14 @@ pub(super) fn is_hub_tool(name: &str) -> bool {
 
 /// Runs until the app closes.
 pub async fn serve<S: HubStore, A, E: OfficeEvents>(
-    listener: UnixListener,
+    listener: TcpListener,
     door: HubDoor,
     hub: Arc<Hub<S, A, E>>,
 ) -> io::Result<()>
 where
     A: PlanAccounts + Send + Sync + 'static,
 {
-    let listener = net::UnixListener::from_std(listener)?;
+    let listener = net::TcpListener::from_std(listener)?;
     loop {
         let (stream, _) = listener.accept().await?;
         let (door, hub) = (door.clone(), Arc::clone(&hub));
@@ -140,7 +128,7 @@ where
 }
 
 async fn attend<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
-    stream: net::UnixStream,
+    stream: net::TcpStream,
     door: &HubDoor,
     hub: &Hub<S, A, E>,
 ) -> io::Result<()> {
@@ -226,7 +214,7 @@ async fn call_tool<S: HubStore, A: PlanAccounts, E: OfficeEvents>(
 pub fn relay() -> io::Result<()> {
     let read_variable =
         |name: &str| env::var(name).map_err(|_| io::Error::other(format!("missing {name}")));
-    let mut socket = UnixStream::connect(Path::new(&read_variable(SOCKET_VARIABLE)?))?;
+    let mut socket = TcpStream::connect(read_variable(SOCKET_VARIABLE)?)?;
     writeln!(socket, "{}", read_variable(PASS_VARIABLE)?)?;
     let mut answers = socket.try_clone()?;
     thread::spawn(move || {

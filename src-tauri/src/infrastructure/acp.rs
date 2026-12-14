@@ -1,7 +1,14 @@
 //! Runs agents through the Agent Client Protocol. See `docs/acp-findings.md` for the
 //! behaviors of each CLI that this module depends on.
 
-use std::{env, path::Path, sync::Arc, time::Duration};
+use std::{
+    env,
+    ffi::OsString,
+    io,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use agent_client_protocol::{
     AcpAgent, AcpAgentConfig, Agent, Client, Error, ErrorCode, on_receive_notification,
@@ -13,7 +20,10 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use super::hub_server::{HubDoor, HubPass, is_hub_tool};
+use super::{
+    hub_server::{HubDoor, HubPass, is_hub_tool},
+    process::windowless,
+};
 use crate::{
     application::ports::{
         AgentRuntime, PermissionKind, PermissionOption, PermissionQuestion, RuntimeError,
@@ -36,28 +46,30 @@ const CANCEL_GRACE_PERIOD: Duration = Duration::from_secs(5);
 pub struct AcpRuntime {
     claude: AcpAgentConfig,
     antigravity: AcpAgentConfig,
+    launcher: PathBuf,
     /// Without it, the agents do not get the tools of the app.
     hub: Option<HubDoor>,
 }
 
-impl Default for AcpRuntime {
-    fn default() -> Self {
+impl AcpRuntime {
+    /// `launcher` is this app, or whatever answers to `run-in` the same way.
+    pub fn new(claude: AcpAgentConfig, antigravity: AcpAgentConfig, launcher: PathBuf) -> Self {
+        Self {
+            claude,
+            antigravity,
+            launcher,
+            hub: None,
+        }
+    }
+
+    pub fn installed(launcher: PathBuf) -> Self {
         Self::new(
             // The process ends with the turn and would take background commands with it.
             AcpAgentConfig::new("claude-agent-acp")
                 .env("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1"),
             AcpAgentConfig::new("agy").arg("acp"),
+            launcher,
         )
-    }
-}
-
-impl AcpRuntime {
-    pub fn new(claude: AcpAgentConfig, antigravity: AcpAgentConfig) -> Self {
-        Self {
-            claude,
-            antigravity,
-            hub: None,
-        }
     }
 
     pub fn with_hub(mut self, hub: HubDoor) -> Self {
@@ -77,14 +89,22 @@ impl AgentRuntime for AcpRuntime {
             Provider::Claude => &self.claude,
             Provider::Antigravity => &self.antigravity,
         };
-        if !is_installed(config.command()) {
+        let Some(program) = find_program(config.command()) else {
             let program = config.command().display().to_string();
             return Err(RuntimeError::ProgramNotFound(program));
-        }
-        let config = match request.provider {
-            Provider::Claude => config.clone(),
-            Provider::Antigravity => started_in(config, &request.directory),
         };
+        // Antigravity describes files relative to the directory its process started in, not to
+        // the session's one. The ACP crate cannot set that directory, so `run-in` does it.
+        let started = match request.provider {
+            Provider::Claude => AcpAgentConfig::new(program),
+            Provider::Antigravity => AcpAgentConfig::new(&self.launcher)
+                .arg("run-in")
+                .arg(request.directory.display().to_string())
+                .arg(program.display().to_string()),
+        };
+        let config = started
+            .args(config.arguments().to_vec())
+            .envs(config.environment().clone());
 
         let hub_pass = self.hub.as_ref().map(|hub| hub.let_in(request.seat));
         let mcp_servers: Vec<_> = hub_pass.iter().map(HubPass::mcp_server).collect();
@@ -136,23 +156,44 @@ impl AgentRuntime for AcpRuntime {
     }
 }
 
-pub(super) fn is_installed(program: &Path) -> bool {
-    if program.components().count() > 1 {
-        return program.is_file();
+/// The full path, since only a shell finds `agy.cmd` when asked for `agy` on Windows. There, the
+/// name without an extension is usually a script for the Unix-like shells.
+pub(super) fn find_program(program: &Path) -> Option<PathBuf> {
+    let extensions = env::var("PATHEXT").unwrap_or_default();
+    let mut names: Vec<OsString> = extensions
+        .split(';')
+        .filter(|extension| !extension.is_empty())
+        .map(|extension| {
+            let mut name = program.as_os_str().to_owned();
+            name.push(extension);
+            name
+        })
+        .collect();
+    if names.is_empty() || program.extension().is_some() {
+        names.push(program.into());
     }
-    env::var_os("PATH")
-        .is_some_and(|path| env::split_paths(&path).any(|dir| dir.join(program).is_file()))
+    let folders = match program.components().count() {
+        1 => env::split_paths(&env::var_os("PATH")?).collect(),
+        _ => vec![PathBuf::new()],
+    };
+    folders
+        .iter()
+        .flat_map(|folder| names.iter().map(move |name| folder.join(name)))
+        .find(|path| path.is_file())
 }
 
-/// Antigravity describes files relative to the directory its process started in, not to the
-/// session's one. The ACP crate cannot set that directory, so `env` does it.
-fn started_in(config: &AcpAgentConfig, directory: &Path) -> AcpAgentConfig {
-    AcpAgentConfig::new("env")
-        .arg("-C")
-        .arg(directory.display().to_string())
-        .arg(config.command().display().to_string())
-        .args(config.arguments().to_vec())
-        .envs(config.environment().clone())
+/// What `agenthub run-in <directory> <program> [arguments]` does. Returns the program's exit code.
+pub fn run_in(mut arguments: impl Iterator<Item = OsString>) -> io::Result<i32> {
+    let (Some(directory), Some(program)) = (arguments.next(), arguments.next()) else {
+        return Err(io::Error::other(
+            "usage: agenthub run-in <directory> <program> [arguments]",
+        ));
+    };
+    let status = windowless(program)
+        .args(arguments)
+        .current_dir(directory)
+        .status()?;
+    Ok(status.code().unwrap_or(1))
 }
 
 async fn open_session(

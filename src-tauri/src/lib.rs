@@ -31,19 +31,12 @@ pub fn run() {
             let database = Arc::new(SqliteDatabase::open(&data_directory.join("agenthub.db"))?);
             let events = TauriEvents(app.handle().clone());
             let plans = CliPlans::default();
-            // Each window has its own agents, and the path of a socket cannot be long.
-            let socket = format!("agenthub-{}.sock", std::process::id());
-            let folder = app
-                .path()
-                .runtime_dir()
-                .or_else(|_| app.path().temp_dir())?;
-            let door = HubDoor::new(folder.join(socket), std::env::current_exe()?);
+            let program = std::env::current_exe()?;
+            let (door, listener) = HubDoor::listen(program.clone())?;
             let hub = Hub::new(Arc::clone(&database), plans.clone(), events.clone());
-            let listener = door.listen()?;
-            app.manage(door.clone());
             let runner: OfficeRunner = TaskRunner::new(
                 Arc::clone(&database),
-                AcpRuntime::default().with_hub(door.clone()),
+                AcpRuntime::installed(program).with_hub(door.clone()),
                 events,
             );
             tauri::async_runtime::spawn(async move {
@@ -117,6 +110,5 @@ async fn stop_agents_and_exit(app: AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
     app.state::<CliPlans>().shut_down().await;
-    app.state::<HubDoor>().close();
     app.exit(0);
 }

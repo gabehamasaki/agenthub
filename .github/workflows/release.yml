@@ -4,16 +4,25 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
 
 jobs:
   publish:
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
       - name: Check that the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
@@ -22,6 +31,7 @@ jobs:
           fi
 
       - name: Install system libraries
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf cmake
@@ -40,6 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
 
       - run: pnpm install --frozen-lockfile
 
@@ -47,7 +58,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: AgentHub ${{ github.ref_name }}
-          releaseBody: Baixe o .deb abaixo e instale com `sudo apt install ./AgentHub_*_amd64.deb`.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('AgentHub {0}', github.ref_name) || '' }}
+          releaseBody: |
+            Linux: baixe o `.deb` e instale com `sudo apt install ./AgentHub_*_amd64.deb`.
+            Windows: baixe e rode o `AgentHub_*_x64-setup.exe`.
           releaseDraft: true
+          uploadWorkflowArtifacts: true

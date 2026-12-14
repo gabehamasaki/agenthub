@@ -44,7 +44,11 @@ pub(super) fn list_project_files(
                 let path = entry.path();
                 let relative = path.strip_prefix(root).unwrap_or(&path);
                 if accepts(relative) {
-                    files.push(relative.display().to_string());
+                    // Windows separates with `\`, and the user and the agents see one form only.
+                    let parts = relative
+                        .components()
+                        .map(|part| part.as_os_str().to_string_lossy());
+                    files.push(parts.collect::<Vec<_>>().join("/"));
                 }
             } else if !name.starts_with('.') && !SKIPPED_FOLDERS.contains(&&*name) {
                 folders.push_back(entry.path());

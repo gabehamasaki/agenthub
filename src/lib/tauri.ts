@@ -37,7 +37,7 @@ const MESSAGES: Record<string, string> = {
   loginNotStarted: "Esse login expirou. Clique em Entrar para gerar outro link.",
   voiceDownloadFailed: "O download da voz falhou. Confira a internet e tente de novo.",
   voiceNotInstalled: "A voz ainda não foi baixada.",
-  voiceUnsupported: "Por enquanto, a leitura em voz alta só funciona no Linux.",
+  voiceUnsupported: "Por enquanto, a leitura em voz alta só funciona no Linux e no Windows.",
   voiceFailed: "O motor de voz falhou. Tente de novo.",
   nothingHeard: "Não ouvi nenhuma palavra. Fale mais perto do microfone e tente de novo.",
   invalidAudio: "A gravação veio num formato que o app não lê.",
