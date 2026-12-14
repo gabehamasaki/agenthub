@@ -2,7 +2,7 @@ import type { ToolKind } from "../../../types/tool-kind";
 
 export type TaskFailure =
   | { code: "interrupted" | "refused" | "limitReached" | "programNotFound" | "loginRequired" }
-  | { code: "unexpected"; detail: string };
+  | { code: "modelUnavailable" | "unexpected"; detail: string };
 
 export type Task = {
   id: string;

@@ -18,6 +18,7 @@ const EMPTY_AGENT: Draft = {
   instructions: "",
   outfit: "dev",
   provider: "claude",
+  model: null,
   contextLimitTokens: 120_000,
   reportsTo: null,
 };

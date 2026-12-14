@@ -117,6 +117,13 @@ function FailureMessage({ failure, installHelp }: { failure: TaskFailure; instal
       return <p className="error">A CLI deste guaxinim não está instalada. {installHelp}</p>;
     case "loginRequired":
       return <p className="error">A CLI pede login. Entre pelo painel Planos e envie de novo.</p>;
+    case "modelUnavailable":
+      return (
+        <p className="error">
+          A CLI não oferece mais o modelo ou esforço “{failure.detail}”. Escolha outro no Perfil e envie
+          de novo.
+        </p>
+      );
     case "unexpected":
       return (
         <div className="error">

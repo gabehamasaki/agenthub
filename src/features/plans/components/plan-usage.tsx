@@ -24,14 +24,16 @@ export function PlanUsage({ provider, name }: { provider: PlanProvider; name: st
     <section className="plan" data-provider={provider}>
       <header>
         <h3>{name}</h3>
-        <button
-          type="button"
-          className="refresh"
-          disabled={limits.isFetching}
-          onClick={() => void limits.refetch()}
-        >
-          {limits.isFetching ? "Lendo…" : "Atualizar"}
-        </button>
+        {limits.error && (
+          <button
+            type="button"
+            className="refresh"
+            disabled={limits.isFetching}
+            onClick={() => void limits.refetch()}
+          >
+            {limits.isFetching ? "Lendo…" : "Ler de novo"}
+          </button>
+        )}
       </header>
       {limits.error && <p className="error">{limits.error.message}</p>}
       {isLoggedOut && <PlanLogin provider={provider} />}

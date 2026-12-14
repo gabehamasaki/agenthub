@@ -6,6 +6,7 @@ import {
   PROVIDER_LABELS,
   type Provider,
 } from "../types/agent";
+import { ModelFields } from "./model-fields";
 
 interface Member {
   id: string;
@@ -71,7 +72,7 @@ export function AgentFields({ agentId, value, team, nameAction, onChange }: Agen
         Executado por
         <select
           value={value.provider}
-          onChange={(event) => onChange({ provider: event.target.value as Provider })}
+          onChange={(event) => onChange({ provider: event.target.value as Provider, model: null })}
         >
           {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
@@ -80,6 +81,11 @@ export function AgentFields({ agentId, value, team, nameAction, onChange }: Agen
           ))}
         </select>
       </label>
+      <ModelFields
+        provider={value.provider}
+        value={value.model}
+        onChange={(model) => onChange({ model })}
+      />
       <label>
         Roupa
         <select

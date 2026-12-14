@@ -1,12 +1,20 @@
 export type Outfit = "leader" | "dev" | "qa" | "designer";
 export type Provider = "claude" | "antigravity";
 
+export interface ModelChoice {
+  id: string;
+  /** `null` uses the model's default level. */
+  effort: string | null;
+}
+
 export interface AgentInput {
   name: string;
   roleTitle: string;
   instructions: string;
   outfit: Outfit;
   provider: Provider;
+  /** `null` uses the model that the CLI is set to. */
+  model: ModelChoice | null;
   contextLimitTokens: number;
   reportsTo: string | null;
 }

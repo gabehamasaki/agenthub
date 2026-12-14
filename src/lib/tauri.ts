@@ -23,6 +23,7 @@ const MESSAGES: Record<string, string> = {
   permissionNotFound: "Esse pedido já foi respondido ou cancelado.",
   programNotFound: "A CLI não está instalada.",
   loginRequired: "Você não está logado nesta CLI.",
+  modelUnavailable: "A CLI não oferece mais o modelo escolhido.",
   alreadyScanning: "Este projeto já está sendo lido.",
   unreadableDirectory: "Não consegui ler a pasta do projeto. Confira se ela ainda existe.",
   documentNotFound: "Esse documento não existe mais neste projeto.",
@@ -31,7 +32,7 @@ const MESSAGES: Record<string, string> = {
   unreadableDocument: "Não consegui ler esse documento. Confira as permissões do arquivo.",
   scanLimitReached: "A CLI atingiu o limite antes de terminar. Tente com a outra ou mais tarde.",
   invalidProposal: "O agente não devolveu um time válido. Tente de novo ou monte à mão.",
-  cliFailure: "A CLI não respondeu como esperado. Tente atualizar.",
+  cliFailure: "A CLI não respondeu como esperado. Tente de novo.",
   loginNotStarted: "Esse login expirou. Clique em Entrar para gerar outro link.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
