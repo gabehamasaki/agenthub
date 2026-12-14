@@ -1,8 +1,35 @@
-# AgentHub
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Três guaxinins trabalhando num pedaço de escritório isométrico" width="320">
+</p>
 
-Escritório isométrico onde cada projeto é uma sala e cada agente de CLI (Claude Code, Antigravity) é um guaxinim com um cargo, capaz de delegar tarefas pelo organograma.
+<h1 align="center">AgentHub</h1>
 
-App desktop em Rust (Tauri) + React. O desenho completo está em [docs/design.md](docs/design.md).
+<p align="center">Um escritório isométrico onde cada agente de CLI é um guaxinim com cargo, mesa e voz.</p>
+
+Rodar vários agentes ao mesmo tempo, cada um no seu terminal, não deixa ver quem está trabalhando, quem está parado e quem espera uma permissão. No AgentHub, cada projeto é uma sala e cada agente (Claude Code ou Antigravity) é um guaxinim do time. Você conversa com ele, aprova as permissões e acompanha o trabalho pela sala.
+
+![A sala do projeto Pulo, com o time e a conversa da Nina aberta](docs/assets/screenshot.png)
+
+## O que já faz
+
+- **Salas e times.** Cada projeto é uma sala. Um time pode atender vários projetos, mas cada guaxinim trabalha em um por vez, e as outras salas mostram onde ele está.
+- **CEO e onboarding.** O primeiro guaxinim é o CEO. Ele lê o projeto, propõe o time (ou um time novo só para aquele projeto) e você revisa antes de contratar.
+- **Conversa.** Respostas em Markdown, código colorido, ações agrupadas, `/` para skills e `@` para arquivos.
+- **Permissões.** Todo pedido do agente chega a você, com as opções que ele ofereceu. O app nunca liga os modos que pulam permissões.
+- **Contexto e planos.** Uso de contexto por guaxinim, troca de sessão com nota de passagem, e os limites de 5 horas e semanal de cada CLI.
+- **Voz.** Dite mensagens (Whisper) e ouça as respostas (Piper), cada guaxinim com sua voz. Tudo roda na sua máquina; os modelos são baixados na primeira vez, depois de você aceitar.
+
+O plano completo, com as próximas entregas, está em [docs/design.md](docs/design.md).
+
+## Instalar
+
+Baixe o `.deb` da [última versão](../../releases/latest) e instale:
+
+```bash
+sudo apt install ./AgentHub_*_amd64.deb
+```
+
+Por enquanto só há versão para Linux. No Windows, o app roda no WSL e aparece pelo WSLg.
 
 ## Agentes
 
@@ -20,4 +47,15 @@ Requer Rust, Node, pnpm, as [bibliotecas do Tauri](https://tauri.app/start/prere
 - `cargo test` em `src-tauri/`: testes do núcleo
 - `AGENTHUB_VOICE_DIR=<pasta> cargo test --test voice -- --ignored`: baixa os modelos de voz (cerca de 400 MB) e confere que o que o Piper fala o Whisper entende
 
-Os dados ficam em `~/.local/share/dev.hamasaki.agenthub/agenthub.db`, e os modelos de voz em `voice/`, na mesma pasta.
+Os dados ficam em `~/.local/share/dev.hamasaki.agenthub/agenthub.db`, e os modelos de voz em `voice/`, na mesma pasta. Os sprites e a logo são desenhados com o NoctAssetForge; as fontes estão em [art/](art/).
+
+## Publicar uma versão
+
+1. Atualize a versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
+2. Crie e envie a tag com a mesma versão:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+O workflow [release](.github/workflows/release.yml) compila o app e cria a release como rascunho, com o `.deb` anexado. Revise e publique pelo GitHub. Se a tag não bater com a versão do app, o workflow para antes de compilar.
