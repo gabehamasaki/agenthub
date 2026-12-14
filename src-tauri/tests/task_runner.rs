@@ -1,0 +1,415 @@
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use agenthub_lib::{
+    application::{
+        create_agent::create_agent,
+        create_project::create_project,
+        ports::{
+            AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
+            PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
+        },
+        task_runner::{TaskRunner, TaskRunnerError},
+        update_agent::update_agent,
+    },
+    domain::{
+        agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+        chat::ContextUsage,
+        conversation::{Entry, EntryContent, ToolStatus},
+        repositories::{ChatRepository, ConversationRepository, TaskRepository},
+        task::{Task, TaskFailure, TaskId, TaskStatus},
+    },
+    infrastructure::sqlite::SqliteDatabase,
+};
+use tempfile::TempDir;
+use tokio::sync::Semaphore;
+use tokio_util::sync::CancellationToken;
+
+/// Prompt, session id and role instructions of a turn.
+type ReceivedTurn = (String, Option<String>, String);
+
+/// Acts according to the prompt instead of calling a model.
+#[derive(Clone)]
+struct ScriptedRuntime {
+    requests: Arc<Mutex<Vec<ReceivedTurn>>>,
+    /// "wait" prompts finish only when the test adds a permit.
+    gate: Arc<Semaphore>,
+}
+
+impl AgentRuntime for ScriptedRuntime {
+    async fn run_turn(
+        &self,
+        request: TurnRequest,
+        cancel: CancellationToken,
+        observer: Arc<impl TurnObserver>,
+    ) -> Result<TurnOutcome, RuntimeError> {
+        self.requests.lock().unwrap().push((
+            request.prompt.clone(),
+            request.session_id.clone(),
+            request.role_instructions,
+        ));
+        let session_id = match request.prompt.as_str() {
+            "lose chat" => "chat-2".to_owned(),
+            _ => request.session_id.unwrap_or("chat-1".into()),
+        };
+        observer.on_update(TurnUpdate::ChatOpened { session_id });
+        let tool = |status| TurnUpdate::Tool {
+            call_id: "call".into(),
+            title: (status == ToolStatus::Running).then(|| "cargo test".into()),
+            status: Some(status),
+        };
+        match request.prompt.as_str() {
+            "wait" => {
+                observer.on_update(tool(ToolStatus::Running));
+                tokio::select! {
+                    permit = self.gate.acquire() => { permit.unwrap().forget(); }
+                    () = cancel.cancelled() => return Ok(TurnOutcome::Cancelled),
+                }
+                Ok(TurnOutcome::Completed)
+            }
+            "ask" => {
+                let option = |id: &str, kind| PermissionOption {
+                    id: id.into(),
+                    label: id.into(),
+                    kind,
+                };
+                let answer = observer
+                    .ask_permission(PermissionQuestion {
+                        title: "mkdir docs".into(),
+                        detail: None,
+                        options: vec![
+                            option("yes", PermissionKind::AllowOnce),
+                            option("no", PermissionKind::RejectOnce),
+                        ],
+                    })
+                    .await;
+                let Some(answer) = answer else {
+                    return Ok(TurnOutcome::Cancelled);
+                };
+                observer.on_update(TurnUpdate::Text(format!("answer: {answer}")));
+                Ok(TurnOutcome::Completed)
+            }
+            "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
+            _ => {
+                observer.on_update(TurnUpdate::Text("Vou ".into()));
+                observer.on_update(TurnUpdate::Text("testar.".into()));
+                observer.on_update(tool(ToolStatus::Running));
+                observer.on_update(tool(ToolStatus::Completed));
+                observer.on_update(TurnUpdate::Text("Passou.".into()));
+                observer.on_update(TurnUpdate::ContextMeasured(USAGE));
+                Ok(TurnOutcome::Completed)
+            }
+        }
+    }
+}
+
+const USAGE: ContextUsage = ContextUsage {
+    used_tokens: 48_399,
+    window_tokens: 1_000_000,
+};
+
+#[derive(Clone, Default)]
+struct RecordedEvents(Arc<Mutex<Vec<LiveAgent>>>);
+
+impl OfficeEvents for RecordedEvents {
+    fn task_changed(&self, _: &Task) {}
+    fn entry_changed(&self, _: AgentId, _: &Entry) {}
+    fn agent_changed(&self, agent: &LiveAgent) {
+        self.0.lock().unwrap().push(agent.clone());
+    }
+}
+
+struct Office {
+    _directory: TempDir,
+    db: Arc<SqliteDatabase>,
+    runtime: ScriptedRuntime,
+    events: RecordedEvents,
+    runner: Arc<TaskRunner<SqliteDatabase, ScriptedRuntime, RecordedEvents>>,
+    zeca: Agent,
+    duda: Agent,
+}
+
+fn profile(name: &str) -> AgentProfile {
+    AgentProfile {
+        name: name.into(),
+        role_title: "Dev".into(),
+        instructions: "Escreva testes.".into(),
+        outfit: Outfit::Dev,
+        provider: Provider::Claude,
+    }
+}
+
+impl Office {
+    fn open() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let db = Arc::new(SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap());
+        let project = create_project(&*db, "AgentHub", directory.path().into()).unwrap();
+        let hire = |name| create_agent(&*db, &*db, project.id(), profile(name), None).unwrap();
+        let (zeca, duda) = (hire("Zeca"), hire("Duda"));
+        let runtime = ScriptedRuntime {
+            requests: Arc::default(),
+            gate: Arc::new(Semaphore::new(0)),
+        };
+        let events = RecordedEvents::default();
+        let runner = TaskRunner::new(Arc::clone(&db), runtime.clone(), events.clone());
+        Self {
+            _directory: directory,
+            db,
+            runtime,
+            events,
+            runner: Arc::new(runner),
+            zeca,
+            duda,
+        }
+    }
+
+    fn assign(&self, agent: &Agent, prompt: &str) -> TaskId {
+        self.runner.assign_task(agent.id(), prompt).unwrap().id()
+    }
+
+    fn status(&self, id: TaskId) -> TaskStatus {
+        self.db.find_task(id).unwrap().unwrap().status().clone()
+    }
+
+    fn prompts(&self) -> Vec<String> {
+        let requests = self.runtime.requests.lock().unwrap();
+        requests.iter().map(|(prompt, ..)| prompt.clone()).collect()
+    }
+
+    fn contents(&self, agent: &Agent) -> Vec<EntryContent> {
+        let entries = self.db.entries_of(agent.id()).unwrap();
+        entries.into_iter().map(|entry| entry.content).collect()
+    }
+
+    async fn until(&self, what: &str, condition: impl Fn() -> bool) {
+        for _ in 0..500 {
+            if condition() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("timed out waiting until {what}");
+    }
+
+    async fn until_idle(&self) {
+        self.until("everyone is idle", || {
+            self.runner.working_agents().is_empty()
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn records_the_conversation_in_order() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "test it");
+    office.until_idle().await;
+
+    assert_eq!(office.status(task), TaskStatus::Done);
+    assert_eq!(
+        office.contents(&office.zeca),
+        [
+            EntryContent::Text("Vou testar.".into()),
+            EntryContent::Tool {
+                title: "cargo test".into(),
+                status: ToolStatus::Completed
+            },
+            EntryContent::Text("Passou.".into()),
+        ]
+    );
+    let activities: Vec<_> = {
+        let events = office.events.0.lock().unwrap();
+        events.iter().map(|live| live.activity.clone()).collect()
+    };
+    let using_tool = AgentActivity::UsingTool {
+        title: "cargo test".into(),
+    };
+    assert_eq!(
+        activities,
+        [
+            AgentActivity::Thinking,
+            using_tool,
+            AgentActivity::Thinking,
+            AgentActivity::Idle
+        ]
+    );
+}
+
+#[tokio::test]
+async fn one_agent_works_in_order_while_others_work_in_parallel() {
+    let office = Office::open();
+    let first = office.assign(&office.zeca, "wait");
+    let second = office.assign(&office.zeca, "second");
+    let other = office.assign(&office.duda, "other");
+    office
+        .until("Duda finishes", || office.status(other) == TaskStatus::Done)
+        .await;
+
+    assert_eq!(office.status(first), TaskStatus::Running);
+    assert_eq!(office.status(second), TaskStatus::Queued);
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+    assert_eq!(office.status(second), TaskStatus::Done);
+    let zeca: Vec<_> = office
+        .prompts()
+        .into_iter()
+        .filter(|p| p != "other")
+        .collect();
+    assert_eq!(zeca, ["wait", "second"]);
+}
+
+#[tokio::test]
+async fn continues_the_same_chat_with_the_role_of_the_agent() {
+    let office = Office::open();
+    office.assign(&office.zeca, "first");
+    office.assign(&office.zeca, "second");
+    office.until_idle().await;
+
+    let requests = office.runtime.requests.lock().unwrap().clone();
+    assert_eq!(requests[0].1, None);
+    assert_eq!(requests[1].1.as_deref(), Some("chat-1"));
+    assert!(requests[0].2.contains("You are Zeca, Dev"));
+    assert!(requests[0].2.contains("Escreva testes."));
+    let chat = office.db.chat_of(office.zeca.id()).unwrap().unwrap();
+    assert_eq!(chat.context, Some(USAGE));
+}
+
+#[tokio::test]
+async fn tells_the_user_when_the_previous_chat_is_lost() {
+    let office = Office::open();
+    office.assign(&office.zeca, "first");
+    office.assign(&office.zeca, "lose chat");
+    office.until_idle().await;
+
+    let losses = office.contents(&office.zeca);
+    let losses = losses.iter().filter(|c| **c == EntryContent::ChatLost);
+    assert_eq!(losses.count(), 1);
+    let chat = office.db.chat_of(office.zeca.id()).unwrap().unwrap();
+    assert_eq!(chat.session_id, "chat-2");
+}
+
+#[tokio::test]
+async fn switching_cli_starts_a_new_chat() {
+    let office = Office::open();
+    office.assign(&office.zeca, "first");
+    office.until_idle().await;
+    let antigravity = AgentProfile {
+        provider: Provider::Antigravity,
+        ..profile("Zeca")
+    };
+    update_agent(&*office.db, office.zeca.id(), antigravity, None).unwrap();
+    office.assign(&office.zeca, "second");
+    office.until_idle().await;
+
+    assert_eq!(office.runtime.requests.lock().unwrap()[1].1, None);
+}
+
+#[tokio::test]
+async fn waits_for_the_answer_to_a_permission() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "ask");
+    let pending = || {
+        let working = office.runner.working_agents();
+        working
+            .first()
+            .and_then(|live| live.permissions.first().cloned())
+    };
+    office
+        .until("permission is asked", || pending().is_some())
+        .await;
+    let id = pending().unwrap().id;
+
+    let answer = |option: &str| {
+        office
+            .runner
+            .answer_permission(office.zeca.id(), id, option.into())
+    };
+    assert!(matches!(
+        answer("unknown"),
+        Err(TaskRunnerError::PermissionNotFound)
+    ));
+    answer("no").unwrap();
+    assert!(matches!(
+        answer("yes"),
+        Err(TaskRunnerError::PermissionNotFound)
+    ));
+    office.until_idle().await;
+    assert_eq!(office.status(task), TaskStatus::Done);
+    assert_eq!(
+        office.contents(&office.zeca),
+        [EntryContent::Text("answer: no".into())]
+    );
+}
+
+#[tokio::test]
+async fn cancels_running_waiting_and_queued_tasks() {
+    let office = Office::open();
+    let running = office.assign(&office.zeca, "wait");
+    let queued = office.assign(&office.zeca, "never runs");
+    let asking = office.assign(&office.duda, "ask");
+    office
+        .until("Zeca uses a tool and Duda asks", || {
+            !office.contents(&office.zeca).is_empty()
+                && office
+                    .runner
+                    .working_agents()
+                    .iter()
+                    .any(|live| !live.permissions.is_empty())
+        })
+        .await;
+    for task in [queued, running, asking] {
+        office.runner.cancel_task(task).unwrap();
+    }
+    office.until_idle().await;
+
+    for task in [queued, running, asking] {
+        assert_eq!(office.status(task), TaskStatus::Cancelled);
+    }
+    assert!(!office.prompts().contains(&"never runs".into()));
+    assert_eq!(
+        office.contents(&office.zeca),
+        [EntryContent::Tool {
+            title: "cargo test".into(),
+            status: ToolStatus::Failed
+        }]
+    );
+    assert!(matches!(
+        office.runner.cancel_task(running),
+        Err(TaskRunnerError::Invalid(_))
+    ));
+}
+
+#[tokio::test]
+async fn a_crash_fails_the_task_and_the_queue_goes_on() {
+    let office = Office::open();
+    let crashed = office.assign(&office.zeca, "crash");
+    let next = office.assign(&office.zeca, "next");
+    office.until_idle().await;
+
+    assert_eq!(
+        office.status(crashed),
+        TaskStatus::Failed(TaskFailure::Unexpected("exit status 1".into()))
+    );
+    assert_eq!(office.status(next), TaskStatus::Done);
+}
+
+#[tokio::test]
+async fn tasks_left_by_a_previous_run_fail_as_interrupted() {
+    let office = Office::open();
+    let mut running = Task::assign(office.zeca.id(), "running").unwrap();
+    running.start().unwrap();
+    let queued = Task::assign(office.zeca.id(), "queued").unwrap();
+    for task in [&running, &queued] {
+        office.db.save_task(task).unwrap();
+    }
+    office.runner.fail_interrupted_tasks().unwrap();
+
+    for task in [running, queued] {
+        assert_eq!(
+            office.status(task.id()),
+            TaskStatus::Failed(TaskFailure::Interrupted)
+        );
+    }
+}
