@@ -38,6 +38,11 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - **Se a nota falhar,** o chat continua o mesmo e a troca é tentada de novo após a próxima tarefa concluída.
 - **Na tela:** um anel mostra quanto do limite foi usado, e a conversa marca o começo do chat novo, com a nota visível.
 
+### Planos e login
+- O painel Planos mostra os limites de 5 horas e semanal de cada CLI. É lido ao abrir o app, ao fim de cada tarefa e por botão.
+- Cada CLI aparece como ela mesma conta: Claude em % usado, Antigravity em % disponível.
+- O login é o da própria CLI: o app abre o link, recebe o código e o repassa. As credenciais ficam só na CLI.
+
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
 - Um agente executa uma tarefa por vez; as demais ficam na fila.

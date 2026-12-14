@@ -25,8 +25,9 @@ Testado em 2026-12-14 com `claude-agent-acp` 0.117.1 (Claude Code 2.1.346) e `ag
 - **Um processo por turno.** Abrir o processo e retomar a sessão leva de 1 a 1,5 s. Como o processo morre no fim do turno, comandos em segundo plano morreriam junto: o Claude roda com `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, e aí executa em primeiro plano.
 - **Pasta do processo.** O Antigravity descreve arquivos relativos à pasta onde o processo nasceu, não ao `cwd` da sessão. Iniciar o processo na pasta do projeto.
 - **Sessão inexistente** ao retomar: erro `-32002` no Claude e `-32603` no Antigravity.
-- **Limites do plano.** O Claude responde `quota/status` (janelas `five_hour` e `seven_day`, com percentual usado e horário de renovação), mas só com uma sessão aberta. O Antigravity não tem isso no ACP; `agy usage --json` traz o percentual restante por grupo de modelos, em cerca de 3 s e sem gastar tokens.
-- **Login.** Os dois anunciam `authMethods` no `initialize`. O do Claude é do tipo `terminal` (`--cli auth login --claudeai`); o do Antigravity inclui login com Google.
+- **Limites do plano.** O Claude responde `quota/status` (janelas `five_hour` e `seven_day`, com percentual **usado**), mas só com uma sessão aberta, que não precisa de mensagem. A primeira resposta pode ser um valor antigo que a CLI guardou: ler de novo 2 s depois. O Antigravity não tem isso no ACP; `agy usage --json` traz a fração **restante** por grupo de modelos. Nenhum dos dois gasta tokens.
+- **Login.** `claude-agent-acp --cli auth login --claudeai` e `agy acp --login` imprimem um link e leem o código pela entrada padrão, sem terminal. Com código incompleto, o Claude reclama e pergunta de novo em vez de encerrar. O adaptador abre um segundo processo: encerrar o grupo inteiro. Deslogado, o Claude ainda abre sessão; conferir com `auth/status`.
+- **Navegador no WSL.** As CLIs não o encontram sem `xdg-open`, então o app abre o link.
 - **Visitantes.** Sessões abertas pelo adaptador aparecem em `claude agents --json` como `interactive`. Filtrar pelo `sessionId`.
 
 ## Cuidados

@@ -6,7 +6,7 @@ App desktop em Rust (Tauri) + React. O desenho completo está em [docs/design.md
 
 ## Agentes
 
-O app usa as CLIs já instaladas e logadas na sua máquina:
+O app usa as CLIs instaladas na sua máquina. O login pode ser feito nelas ou pelo painel Planos:
 
 - **Claude Code**: precisa também do adaptador, `npm install -g @agentclientprotocol/claude-agent-acp@0.117.1`
 - **Antigravity**: o comando `agy` no PATH
