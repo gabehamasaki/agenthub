@@ -1,11 +1,13 @@
 import { useCallback, useState } from "react";
 import { useCeo } from "../features/agents/api/ceo";
 import { useLiveAgents } from "../features/agents/api/live-agents";
+import { useModelEvents } from "../features/agents/api/models";
 import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
 import { DocumentReader } from "../features/documents/components/document-reader";
+import { usePlanAccess } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
 import { type Project, useProjectEvents, useProjects } from "../features/projects/api/projects";
 import { NewProjectDialog } from "../features/projects/components/new-project-dialog";
@@ -13,13 +15,18 @@ import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
 import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
+import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
+import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 
 type ProjectPage = TeamPage | "documents";
 type Page = ProjectPage | "prompts";
+
+/** Set once the user answered the first-launch setup, so it is never offered again. */
+const PREPARED_KEY = "agenthub-prepared";
 
 const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Sala" },
@@ -40,9 +47,12 @@ export function App() {
   useConversationEvents();
   useProjectEvents();
   useProposalEvents();
+  useModelEvents();
+  const [isPrepared, setIsPrepared] = useState(() => localStorage.getItem(PREPARED_KEY) !== null);
   const liveAgents = useLiveAgents();
   const projects = useProjects();
   const ceo = useCeo();
+  const access = usePlanAccess();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [page, setPage] = useState<Page>("room");
   const [panel, setPanel] = useState<string | null>(null);
@@ -87,9 +97,19 @@ export function App() {
         <header className="top-bar">
           <p className="brand">AgentHub</p>
           <PlanMeters />
+          <DownloadStatus />
           <ThemeToggle />
         </header>
-        <CeoCreation />
+        {isPrepared ? (
+          <CeoCreation provider={access.claude || !access.antigravity ? "claude" : "antigravity"} />
+        ) : (
+          <OfficeSetup
+            onDone={() => {
+              localStorage.setItem(PREPARED_KEY, "yes");
+              setIsPrepared(true);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -120,6 +140,7 @@ export function App() {
           </nav>
         )}
         <PlanMeters />
+        <DownloadStatus />
         <button
           type="button"
           className="button prompts-toggle"

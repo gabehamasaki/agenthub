@@ -1860,3 +1860,65 @@ dialog.window:not([open]) {
   padding: 2px 8px;
   font-size: 13px;
 }
+
+.download-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.download-status progress {
+  width: 120px;
+}
+
+.office-setup .choice {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.office-setup .choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.office-setup .choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.character-creation > .office-setup {
+  width: min(100%, 480px);
+  max-height: 100%;
+}
+
+.plan-connection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  background: var(--well);
+}
+
+.plan-connection header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-connection h2 {
+  font-size: 15px;
+}
+
+.plan-connection .connected {
+  font-weight: 600;
+}

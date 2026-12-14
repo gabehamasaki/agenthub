@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useSuggestedName } from "../api/agents";
 import { useCreateCeo } from "../api/ceo";
-import type { AgentInput } from "../types/agent";
+import type { AgentInput, Provider } from "../types/agent";
 import { NameField } from "./name-field";
 import { RunnerPicker } from "./runner-picker";
 
 /** The first screen of the app: the user creates who will run the company. */
-export function CeoCreation() {
+export function CeoCreation({ provider }: { provider: Provider }) {
   const createCeo = useCreateCeo();
   const suggestedName = useSuggestedName(null, true);
   const [typedName, setTypedName] = useState<string>();
   const [runner, setRunner] = useState<Pick<AgentInput, "provider" | "model">>({
-    provider: "claude",
+    provider,
     model: null,
   });
   const name = typedName ?? suggestedName.data ?? "";

@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   taskAlreadyFinished: "Essa tarefa já terminou.",
   permissionNotFound: "Esse pedido já foi respondido ou cancelado.",
   programNotFound: "A CLI não está instalada.",
+  installFailed: "A instalação não terminou. Confira a internet e tente de novo.",
   loginRequired: "Você não está logado nesta CLI.",
   modelUnavailable: "A CLI não oferece mais o modelo escolhido.",
   unreadableDirectory: "Não consegui ler a pasta do projeto. Confira se ela ainda existe.",

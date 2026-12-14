@@ -1,5 +1,5 @@
 import { hasErrorCode } from "../../../lib/tauri";
-import { usePlanLimitEvents, usePlanLimits } from "../api/plans";
+import { usePlanAccess, usePlanLimitEvents, usePlanLimits } from "../api/plans";
 import type { PlanProvider } from "../types/plan";
 import { remainingInPlan } from "../utils/remaining";
 import { Meter } from "./meter";
@@ -10,11 +10,15 @@ const DETAILS_ID = "plan-details";
 /** What is left of each plan, always in sight. Clicking shows every limit and the login. */
 export function PlanMeters() {
   usePlanLimitEvents();
+  const access = usePlanAccess();
+  // Who uses only one CLI does not need the other in sight. Clicking still shows both.
+  const hasOnlyClaude = access.claude && !access.antigravity;
+  const hasOnlyAntigravity = access.antigravity && !access.claude;
   return (
     <>
       <button type="button" className="plan-meters" popoverTarget={DETAILS_ID} title="Ver os limites">
-        <PlanMeter provider="claude" name="Claude" />
-        <PlanMeter provider="antigravity" name="Antigravity" />
+        {!hasOnlyAntigravity && <PlanMeter provider="claude" name="Claude" />}
+        {!hasOnlyClaude && <PlanMeter provider="antigravity" name="Antigravity" />}
       </button>
       <section id={DETAILS_ID} popover="auto" className="window popover plans" aria-label="Planos">
         <h2 className="window-title">Planos</h2>

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { callCommand } from "../../../lib/tauri";
@@ -9,6 +9,7 @@ export interface DownloadProgress {
 }
 
 const dictationKey = ["missing-dictation"];
+const installVoicesKey = ["install-voices"];
 const speechKey = (agentId: string) => ["missing-speech", agentId];
 
 /** Megabytes to download before dictating, or `null` when it is ready. */
@@ -42,6 +43,43 @@ export function useInstallSpeech(agentId: string) {
     // Another agent may share the engine or the speaker.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["missing-speech"] }),
   });
+}
+
+export interface MissingVoices {
+  /** Megabytes, or `null` when it is ready. */
+  dictation: number | null;
+  speech: number | null;
+}
+
+export function useMissingVoices() {
+  return useQuery({
+    queryKey: ["missing-voices"],
+    queryFn: () => callCommand<MissingVoices>("missing_voices"),
+  });
+}
+
+/** Keeps going after the screen that started it closes. */
+export function useInstallVoices() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: installVoicesKey,
+    mutationFn: (choice: { dictation: boolean; speech: boolean }) => callCommand<null>("install_voices", choice),
+    onSettled: () =>
+      Promise.all(
+        [["missing-voices"], dictationKey, ["missing-speech"]].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+/** The download that `useInstallVoices` started, from any screen. */
+export function useVoicesInstall() {
+  const installs = useMutationState({
+    filters: { mutationKey: installVoicesKey },
+    select: ({ state }) => ({ isPending: state.status === "pending", error: state.error }),
+  });
+  return installs.at(-1);
 }
 
 /** `audio` is mono, at 16 kHz. */

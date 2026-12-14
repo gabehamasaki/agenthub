@@ -23,9 +23,27 @@ export function usePlanLimits(provider: PlanProvider) {
   });
 }
 
+/** Whether the user can work with each CLI. A failed reading does not keep it from working. */
+export function usePlanAccess(): Record<PlanProvider, boolean> {
+  const claude = usePlanLimits("claude");
+  const antigravity = usePlanLimits("antigravity");
+  const hasAccess = ({ isPending, error }: typeof claude) =>
+    !isPending && !NEEDS_THE_USER.some((code) => hasErrorCode(error, code));
+  return { claude: hasAccess(claude), antigravity: hasAccess(antigravity) };
+}
+
 /** Reads the limits again whenever a task ends, since it spent some of them. */
 export function usePlanLimitEvents() {
   useRefetchAfterTask(ALL_PLANS);
+}
+
+/** Takes minutes, since both CLIs are large downloads. */
+export function useInstallCli(provider: PlanProvider) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => callCommand<null>("install_cli", { provider }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: planKey(provider) }),
+  });
 }
 
 /** Opens the CLI's login page in the browser and resolves to its link. */

@@ -1,0 +1,48 @@
+import type { MissingVoices } from "../api/voice";
+
+export interface VoiceSelection {
+  dictation: boolean;
+  speech: boolean;
+}
+
+interface VoiceChoiceProps {
+  missing: MissingVoices;
+  value: VoiceSelection;
+  onChange: (value: VoiceSelection) => void;
+}
+
+/** Offered on the first launch, so nobody waits for the models mid-conversation. */
+export function VoiceChoice({ missing, value, onChange }: VoiceChoiceProps) {
+  return (
+    <>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={value.dictation}
+          disabled={missing.dictation === null}
+          onChange={(event) => onChange({ ...value, dictation: event.target.checked })}
+        />
+        <span>
+          <strong>Ditar mensagens</strong>
+          <small>{missing.dictation === null ? "Já baixado." : `Whisper, ${missing.dictation} MB.`}</small>
+        </span>
+      </label>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={value.speech}
+          disabled={missing.speech === null}
+          onChange={(event) => onChange({ ...value, speech: event.target.checked })}
+        />
+        <span>
+          <strong>Ouvir as respostas</strong>
+          <small>
+            {missing.speech === null
+              ? "Já baixado."
+              : `Piper com quatro vozes, para cada guaxinim ter a sua, ${missing.speech} MB.`}
+          </small>
+        </span>
+      </label>
+    </>
+  );
+}
