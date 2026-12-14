@@ -76,11 +76,11 @@ Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um p
 - A revisão avisa que é um time novo. Ao contratar, o time é criado com todos, o projeto passa a ele e o time anterior segue nos outros projetos. Como na troca de time, só acontece sem tarefas abertas do time anterior nesta sala.
 
 ### O que o CEO ainda vai fazer
-- **Escolher modelo e esforço** na proposta. Hoje ela traz só a CLI, porque listar os modelos do Claude leva cerca de 9 s; o usuário escolhe ao revisar.
 
 ### Voz
 Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que cada recurso é usado, depois de o usuário aceitar e ver o tamanho. O download vai para um arquivo `.part` e só vale se o tamanho bater.
 
+- **Primeira abertura.** A tela "Preparar o escritório" oferece baixar o ditado (148 MB) e as quatro vozes com o motor (281 MB). O download continua com a tela fechada, com o progresso ou o erro no topo. Quem recusou ainda pode baixar pelos botões Ditar e Ouvir.
 - **Ditar.** O botão Ditar do chat grava pelo microfone da própria tela, a 16 kHz, até o usuário clicar em Parar. O Whisper (modelo `base`, 148 MB) transcreve e o texto entra na caixa, onde o cursor estava, para o usuário revisar antes de enviar. No Linux, o app liga o microfone do WebKit e libera só pedidos de áudio.
 - **Ouvir.** Cada resposta terminada tem um botão Ouvir. O app tira código e formatação do Markdown, e o Piper lê o texto (cerca de 0,4 s por frase). Uma resposta toca por vez.
 - **Uma voz por guaxinim.** O Piper tem quatro vozes em português, todas masculinas (Cadu, Faber, Jeff e Edresson, de 63 MB cada). Com variações de tom, viram oito vozes. Para mudar o tom sem mudar o ritmo, o Piper lê mais devagar e o app toca o áudio mais rápido, na mesma proporção. Sem escolha no Perfil, cada guaxinim recebe uma voz fixa, tirada do seu id.
@@ -131,7 +131,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto, com o modelo de cada candidato, e se ela pede um time novo), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto, com o modelo de cada candidato, e se ela pede um time novo), `edited_prompts`, `cli_models` (a última lista de modelos de cada CLI), `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -185,7 +185,7 @@ agenthub/
 16. **Voz.** Ditar mensagens (Whisper) e ouvir respostas (Piper), processado na máquina do usuário. Cada guaxinim tem sua voz.
 17. **Onboarding guiado.** Analisar a pasta, conversar com o CEO ou explicar por escrito. O CEO escolhe a CLI, o modelo e o esforço de cada contratação.
 18. **Windows.** App nativo, com instalador NSIS (`-setup.exe`) feito no CI ao lado do `.deb`, e as CLIs instaladas no Windows. O `agenthub mcp` fala com o app por uma porta TCP local (127.0.0.1), protegida pelo passe de cada turno, no lugar do socket Unix. As CLIs são achadas no PATH com as extensões do `PATHEXT` (`claude-agent-acp.cmd`), e o Antigravity começa na pasta do projeto pelo `agenthub run-in`, que troca o `env -C`. O Piper usa o `.zip` do Windows, aberto pelo `tar` do sistema, e os programas abrem sem janela de console. A verificar: a interface no Windows, que o CI só compila, e projetos dentro de uma distro do WSL.
-19. **Preparação e modelos guardados.** Na primeira vez, antes do CEO, o app oferece baixar o ditado e as vozes, em segundo plano. As listas de modelos ficam no banco, aparecem na hora e só mudam quando a CLI traz uma lista diferente.
+19. **Preparação e modelos guardados.** Na primeira abertura, antes do CEO, o usuário conecta pelo menos um plano (Claude Code ou Antigravity) e escolhe se quer as vozes. A CLI que faltar é instalada por um botão, sem administrador: o Antigravity pelo instalador oficial do Google, e o adaptador do Claude pelo npm, com um Node só do app na pasta de dados (cerca de 600 MB). Quem usa uma CLI só vê apenas ela no topo, e o CEO já nasce nela. As listas de modelos ficam no banco e aparecem na hora; o app pergunta às CLIs uma vez a cada abertura e só troca a lista que mudou.
 20. **Prédio da empresa.** Um escritório só para todos os projetos: cada projeto é uma área de baias, e reunião, descanso, refeitório, sala do CEO e salas dos diretores são de todos. Cada guaxinim vai ao lugar que combina com o que está fazendo. Começa pela arte no Noct, para aprovação.
 21. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
 22. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.

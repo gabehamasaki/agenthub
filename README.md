@@ -32,8 +32,10 @@ Baixe o instalador da [última versão](../../releases/latest):
 
 O app usa as CLIs instaladas na sua máquina. O login pode ser feito nelas ou pelo painel Planos:
 
-- **Claude Code**: precisa também do adaptador, `npm install -g @agentclientprotocol/claude-agent-acp@0.117.1`
-- **Antigravity**: o comando `agy` no PATH
+- **Claude Code**, pelo adaptador `@agentclientprotocol/claude-agent-acp` 0.117.1
+- **Antigravity**, pelo comando `agy`
+
+Se faltar alguma, a primeira abertura tem um botão que instala e depois pede o login. Uma das duas já basta.
 
 ## Desenvolvimento
 
