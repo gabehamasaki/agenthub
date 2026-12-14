@@ -11,6 +11,10 @@ const MESSAGES: Record<string, string> = {
   managerOutsideProject: "O gestor precisa ser do mesmo projeto.",
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",
   agentNotFound: "Esse guaxinim não existe mais.",
+  blankDescription: "Escreva o que o guaxinim deve fazer.",
+  taskNotFound: "Essa tarefa não existe mais.",
+  taskAlreadyFinished: "Essa tarefa já terminou.",
+  permissionNotFound: "Esse pedido já foi respondido ou cancelado.",
 };
 
 function toError(cause: unknown): Error {

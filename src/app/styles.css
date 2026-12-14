@@ -196,8 +196,129 @@ textarea {
   flex-wrap: nowrap;
 }
 
-.agent-form {
-  width: 340px;
+.agent-panel {
+  width: clamp(360px, 34vw, 480px);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding-block: 4px;
+}
+
+.tabs button {
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tabs .close {
+  margin-left: auto;
+}
+
+.conversation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.thread-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 120px;
+  padding-right: 12px;
+  overflow-y: auto;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bubble,
+.answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.tool {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-left: 4px solid var(--fur-shade);
+  font-size: 13px;
+}
+
+.tool[data-status="running"] {
+  border-color: var(--lamp-shade);
+}
+
+.tool[data-status="failed"] {
+  border-color: var(--danger);
+}
+
+.tool-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool span:last-child {
+  flex: none;
+}
+
+.notice {
+  padding: 8px 10px;
+  border-left: 4px solid var(--lamp-shade);
+  background: var(--paper);
+}
+
+.permission {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 3px solid var(--lamp-shade);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+pre {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.composer {
+  flex: none;
+}
+
+.composer .button {
+  align-self: flex-end;
 }
 
 .hint {
@@ -289,6 +410,22 @@ textarea {
   font-size: 17px;
 }
 
-.nameplate .provider {
+.nameplate .activity {
+  overflow: hidden;
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameplate[data-activity="thinking"] .activity,
+.nameplate[data-activity="usingTool"] .activity {
+  font-weight: 700;
+}
+
+.nameplate[data-activity="asking"] .activity {
+  justify-self: start;
+  padding: 0 6px;
+  background: var(--danger);
+  color: var(--paper);
+  font-weight: 700;
 }

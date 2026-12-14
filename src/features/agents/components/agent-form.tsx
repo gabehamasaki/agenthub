@@ -13,8 +13,7 @@ interface AgentFormProps {
   projectId: string;
   team: Agent[];
   agent?: Agent;
-  onSaved: (agent: Agent) => void;
-  onClose: () => void;
+  onSaved?: (agent: Agent) => void;
 }
 
 const EMPTY_AGENT: AgentInput = {
@@ -33,7 +32,7 @@ function reportsToAgent(candidate: Agent, agentId: string, team: Agent[]): boole
   return manager !== undefined && reportsToAgent(manager, agentId, team);
 }
 
-export function AgentForm({ projectId, team, agent, onSaved, onClose }: AgentFormProps) {
+export function AgentForm({ projectId, team, agent, onSaved }: AgentFormProps) {
   const saveAgent = useSaveAgent(projectId, agent?.id);
   const [draft, setDraft] = useState<AgentInput>(agent ?? EMPTY_AGENT);
   const managers = agent
@@ -46,8 +45,6 @@ export function AgentForm({ projectId, team, agent, onSaved, onClose }: AgentFor
   }
 
   return (
-    <section className="window agent-form">
-      <h2 className="window-title">{agent ? "Editar guaxinim" : "Novo guaxinim"}</h2>
       <form
         className="form"
         onSubmit={(event) => {
@@ -125,12 +122,8 @@ export function AgentForm({ projectId, team, agent, onSaved, onClose }: AgentFor
           <button type="submit" className="button primary" disabled={saveAgent.isPending}>
             {agent ? "Salvar alterações" : "Adicionar à equipe"}
           </button>
-          <button type="button" className="button" onClick={onClose}>
-            Fechar
-          </button>
           {saveAgent.isSuccess && <span role="status">Alterações salvas</span>}
         </div>
       </form>
-    </section>
   );
 }

@@ -1,0 +1,18 @@
+export type TaskFailure =
+  | { code: "interrupted" | "refused" | "limitReached" | "programNotFound" | "loginRequired" }
+  | { code: "unexpected"; detail: string };
+
+export type Task = {
+  id: string;
+  assigneeId: string;
+  description: string;
+} & (
+  | { status: "queued" | "running" | "done" | "cancelled" }
+  | { status: "failed"; failure: TaskFailure }
+);
+
+export type Entry = { id: string; agentId: string; taskId: string } & (
+  | { kind: "text"; text: string }
+  | { kind: "tool"; title: string; status: "running" | "completed" | "failed" }
+  | { kind: "chatLost" }
+);
