@@ -6,6 +6,7 @@ import { Face } from "../features/agents/components/face";
 import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/types/agent";
 import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
+import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
 
 const INSTALL_HELP: Record<Provider, string> = {
@@ -34,6 +35,11 @@ export function AgentPanel({
 }: AgentPanelProps) {
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
+  const prompts = usePrompts();
+  const isCeo = agent.teamId === null;
+  const skills = (prompts.data ?? [])
+    .filter(({ isSkill, onlyCeo }) => isSkill && (isCeo || !onlyCeo))
+    .map(({ id, description }) => ({ name: id, description }));
 
   return (
     <section className="window agent-panel" data-wide={isWide} aria-label={agent.name}>
@@ -79,6 +85,7 @@ export function AgentPanel({
           installHelp={INSTALL_HELP[agent.provider]}
           avatar={<Face outfit={agent.outfit} />}
           onOpenDocument={onOpenDocument}
+          skills={skills}
         >
           {live?.permissions.map((permission) => (
             <PermissionRequest

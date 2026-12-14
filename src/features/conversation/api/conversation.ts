@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
 import type { Entry, Task } from "../types/conversation";
@@ -38,5 +38,15 @@ export function useAssignTask(projectId: string, agentId: string) {
 export function useCancelTask() {
   return useMutation({
     mutationFn: (taskId: string) => callCommand<null>("cancel_task", { taskId }),
+  });
+}
+
+/** Files of the project whose path contains `query`, for the composer to suggest. */
+export function useProjectFiles(projectId: string, query: string | null) {
+  return useQuery({
+    queryKey: ["project-files", projectId, query],
+    queryFn: () => callCommand<string[]>("find_project_files", { projectId, query }),
+    enabled: query !== null,
+    placeholderData: keepPreviousData,
   });
 }

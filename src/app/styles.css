@@ -527,6 +527,45 @@ pre {
   resize: none;
 }
 
+.composer {
+  position: relative;
+}
+
+.mention-menu {
+  position: absolute;
+  right: 14px;
+  bottom: 100%;
+  left: 14px;
+  z-index: 3;
+  max-height: 260px;
+  margin-bottom: 6px;
+  padding: 4px 0;
+  overflow-y: auto;
+  background: var(--window);
+  box-shadow:
+    0 -3px var(--line),
+    0 3px var(--line),
+    -3px 0 var(--line),
+    3px 0 var(--line);
+}
+
+.mention-menu li {
+  display: grid;
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mention-menu [aria-selected="true"] {
+  background: var(--well);
+  box-shadow: inset 6px 0 var(--lamp);
+}
+
+.mention-menu .empty {
+  color: var(--soft);
+  cursor: default;
+}
+
 .composer .error {
   width: 100%;
 }

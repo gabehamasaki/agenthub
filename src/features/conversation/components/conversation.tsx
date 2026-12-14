@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useEntries, useTasks } from "../api/conversation";
-import { TaskComposer } from "./task-composer";
+import { type Skill, TaskComposer } from "./task-composer";
 import { TaskThread } from "./task-thread";
 
 interface ConversationProps {
@@ -12,6 +12,8 @@ interface ConversationProps {
   /** The agent's face, beside its answers. */
   avatar: ReactNode;
   onOpenDocument: (path: string) => void;
+  /** What the user may name with `/`. */
+  skills: Skill[];
   /** Shown right above the composer, e.g. permission requests. */
   children?: ReactNode;
 }
@@ -25,6 +27,7 @@ export function Conversation({
   installHelp,
   avatar,
   onOpenDocument,
+  skills,
   children,
 }: ConversationProps) {
   const tasks = useTasks(projectId, agentId);
@@ -72,6 +75,7 @@ export function Conversation({
         projectId={projectId}
         agentId={agentId}
         agentName={agentName}
+        skills={skills}
         onAssigned={() => {
           followsBottom.current = true;
         }}

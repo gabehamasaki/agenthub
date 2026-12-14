@@ -7,6 +7,8 @@ export interface Prompt {
   title: string;
   /** Skills are read by the agents when they need them. The app itself sends the others. */
   isSkill: boolean;
+  /** A skill that only the CEO gets. */
+  onlyCeo: boolean;
   description: string;
   placeholders: string[];
   text: string;
