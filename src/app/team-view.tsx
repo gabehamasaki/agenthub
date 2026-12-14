@@ -4,6 +4,7 @@ import { useContextUsage } from "../features/agents/api/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { OrgChart } from "../features/agents/components/org-chart";
+import { TeamOnboarding } from "../features/agents/components/team-onboarding";
 import type { Project } from "../features/projects/api/projects";
 import { ProjectTeam } from "../features/projects/components/project-team";
 import { AgentPanel } from "./agent-panel";
@@ -30,7 +31,14 @@ export function TeamView({ project, liveAgents }: TeamViewProps) {
         <ProjectTeam project={project} />
         {error && <p className="error">{error.message}</p>}
         {agents.data?.length === 0 && (
-          <p className="empty">A sala está vazia. Adicione o primeiro guaxinim da equipe.</p>
+          <p className="empty">A sala está vazia. Monte o time com um agente ou à mão.</p>
+        )}
+        {agents.data && (
+          <TeamOnboarding
+            projectId={project.id}
+            teamId={project.teamId}
+            isTeamEmpty={agents.data.length === 0}
+          />
         )}
         <OrgChart
           agents={agents.data ?? []}

@@ -3,7 +3,7 @@ import { callCommand } from "../../../lib/tauri";
 import type { Agent, AgentInput } from "../types/agent";
 import { contextUsageKey } from "./context-usage";
 
-const agentsKey = (teamId: string) => ["agents", teamId];
+export const agentsKey = (teamId: string) => ["agents", teamId];
 
 export function useAgents(teamId: string) {
   return useQuery({
