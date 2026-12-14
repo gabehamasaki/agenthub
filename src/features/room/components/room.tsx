@@ -47,9 +47,12 @@ function Office({ members, selectedId, onSelect, sprites }: RoomProps & { sprite
     if (member.id !== selectedId || !viewport.current) return;
     if (member.id === shownId.current && actor.motion !== "walk") return;
     shownId.current = member.id;
+    if (!canvas.current) return;
     const { clientWidth, clientHeight } = viewport.current;
-    const middle = feet.y - CHARACTER.height / 2;
-    viewport.current.scrollTo(feet.x * zoom - clientWidth / 2, middle * zoom - clientHeight / 2);
+    const { offsetLeft, offsetTop } = canvas.current;
+    const x = offsetLeft + feet.x * zoom;
+    const y = offsetTop + (feet.y - CHARACTER.height / 2) * zoom;
+    viewport.current.scrollTo(x - clientWidth / 2, y - clientHeight / 2);
   }
 
   useScene(canvas, sprites, plan, members, (actors) => {

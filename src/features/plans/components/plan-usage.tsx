@@ -1,6 +1,8 @@
 import { hasErrorCode } from "../../../lib/tauri";
 import { usePlanLimits } from "../api/plans";
 import type { PlanLimit, PlanProvider } from "../types/plan";
+import { remainingPercent } from "../utils/remaining";
+import { Meter } from "./meter";
 import { PlanLogin } from "./plan-login";
 
 const WINDOW_LABELS = { fiveHours: "5 horas", weekly: "Semanal" };
@@ -40,35 +42,21 @@ export function PlanUsage({ provider, name }: { provider: PlanProvider; name: st
             {group && <p>{group}</p>}
             {limits.data
               ?.filter((limit) => limit.group === group)
-              .map((limit) => (
-                <LimitBar
-                  key={limit.window}
-                  limit={limit}
-                  showsRemaining={provider === "antigravity"}
-                />
-              ))}
+              .map((limit) => <LimitBar key={limit.window} limit={limit} />)}
           </div>
         ))}
     </section>
   );
 }
 
-interface LimitBarProps {
-  limit: PlanLimit;
-  /** Each CLI counts its own way: Claude what was spent, Antigravity what is left. */
-  showsRemaining: boolean;
-}
-
-function LimitBar({ limit, showsRemaining }: LimitBarProps) {
-  const percent = Math.round(showsRemaining ? 100 - limit.usedPercent : limit.usedPercent);
+function LimitBar({ limit }: { limit: PlanLimit }) {
+  const percent = remainingPercent(limit);
   return (
-    <label className="limit" data-spent={limit.usedPercent >= 100}>
+    <div className="limit" data-spent={percent === 0}>
       <span>{WINDOW_LABELS[limit.window]}</span>
-      <span className="share">
-        {percent}% {showsRemaining ? "disponível" : "usado"}
-      </span>
-      <progress max={100} value={percent} />
+      <span className="share">{percent}% livre</span>
+      <Meter percent={percent} label={`${percent}% livre`} />
       {limit.resetsAt && <small>{describeReset(limit.resetsAt)}</small>}
-    </label>
+    </div>
   );
 }

@@ -1,21 +1,52 @@
 :root {
-  --ink: #1b2136;
-  --dusk: #3a4a73;
-  --dusk-deep: #2c3a5e;
-  --fur: #dfe3ea;
-  --fur-shade: #b4bccb;
-  --paper: #f8f9fb;
   --lamp: #ffc94a;
   --lamp-shade: #d99a1f;
-  --claude: #c75f2e;
-  --antigravity: #2f6fd0;
-  --danger: #a3202c;
+  /* Text over the lamp color, and over the selected name in the room. */
+  --on-lamp: #1b2136;
   --display: "Pixelify Sans Variable", sans-serif;
 
   font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
   font-size: 15px;
   line-height: 1.45;
-  color: var(--ink);
+  color: var(--text);
+}
+
+/* Daytime outside the office. */
+:root[data-theme="light"] {
+  --line: #1b2136;
+  --text: #1b2136;
+  --soft: #4c5878;
+  --window: #e6ebf2;
+  --bar: #c3cddd;
+  --well: #f9fafc;
+  --key: #ffffff;
+  --key-shade: #b4bfd0;
+  --sky: #a5c3de;
+  --sky-tile: #97b7d5;
+  --claude: #c75f2e;
+  --antigravity: #2f6fd0;
+  --danger: #a3202c;
+  --danger-text: #a3202c;
+  color-scheme: light;
+}
+
+/* Night outside the office. */
+:root[data-theme="dark"] {
+  --line: #0c101e;
+  --text: #e8ecf5;
+  --soft: #a5b1cd;
+  --window: #27314d;
+  --bar: #344061;
+  --well: #1a2138;
+  --key: #43517a;
+  --key-shade: #2b3657;
+  --sky: #1f2947;
+  --sky-tile: #19223d;
+  --claude: #ec8a58;
+  --antigravity: #6ea3f2;
+  --danger: #c63b45;
+  --danger-text: #ffabab;
+  color-scheme: dark;
 }
 
 * {
@@ -46,35 +77,6 @@ textarea {
 :focus-visible {
   outline: 3px solid var(--lamp);
   outline-offset: 2px;
-}
-
-.office {
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) auto;
-  gap: 16px;
-  height: 100vh;
-  padding: 16px;
-  /* Faint isometric floor, the same 2:1 tile the room will use. */
-  background:
-    linear-gradient(26.565deg, transparent 49%, var(--dusk-deep) 49% 51%, transparent 51%) 0 0 / 64px 32px,
-    linear-gradient(-26.565deg, transparent 49%, var(--dusk-deep) 49% 51%, transparent 51%) 0 0 / 64px 32px,
-    var(--dusk);
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-}
-
-.project-list {
-  flex: 1;
-}
-
-.plans {
-  flex: none;
-  max-height: 60vh;
 }
 
 .plan {
@@ -115,51 +117,18 @@ textarea {
   font-size: 13px;
 }
 
-.limit {
-  display: grid;
-  grid-template-columns: 1fr auto;
-}
-
-.limit progress,
-.limit small {
-  grid-column: 1 / -1;
-}
-
-.limit progress {
-  appearance: none;
-  width: 100%;
-  height: 10px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
-}
-
-.limit progress::-webkit-progress-bar {
-  background: var(--paper);
-}
-
-.limit progress::-webkit-progress-value {
-  background: var(--provider);
-}
-
-.limit[data-spent="true"] progress::-webkit-progress-value {
-  background: var(--danger);
-}
-
-.limit[data-spent="true"] .share {
-  color: var(--danger);
-  font-weight: 700;
-}
-
 /* Stepped pixel corners: the outline is drawn by four shadows, leaving the corners open. */
 .window,
 .button,
+.portrait,
+.team-dock,
 .nameplate {
   border: 0;
   box-shadow:
-    0 -3px var(--ink),
-    0 3px var(--ink),
-    -3px 0 var(--ink),
-    3px 0 var(--ink);
+    0 -3px var(--line),
+    0 3px var(--line),
+    -3px 0 var(--line),
+    3px 0 var(--line);
 }
 
 .window {
@@ -169,7 +138,7 @@ textarea {
   margin: 3px;
   padding: 0 14px 14px;
   overflow-y: auto;
-  background: var(--fur);
+  background: var(--window);
 }
 
 .window-title {
@@ -178,8 +147,8 @@ textarea {
   z-index: 1;
   margin: 0 -14px;
   padding: 8px 14px;
-  border-bottom: 3px solid var(--ink);
-  background: var(--fur-shade);
+  border-bottom: 3px solid var(--line);
+  background: var(--bar);
   font: 600 20px/1.2 var(--display);
   overflow-wrap: anywhere;
 }
@@ -188,14 +157,15 @@ textarea {
   flex: none;
   margin: 3px;
   padding: 6px 14px;
-  background: var(--paper);
-  border-bottom: 3px solid var(--fur-shade);
+  background: var(--key);
+  border-bottom: 3px solid var(--key-shade);
   font-weight: 600;
   cursor: pointer;
 }
 
 .button.primary {
   background: var(--lamp);
+  color: var(--on-lamp);
   border-bottom-color: var(--lamp-shade);
 }
 
@@ -211,48 +181,6 @@ textarea {
 .button:disabled {
   opacity: 0.6;
   cursor: default;
-}
-
-.project-item {
-  display: block;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.project-item:hover {
-  background: var(--fur-shade);
-}
-
-.project-item[aria-current="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.project-item strong,
-.path {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.path {
-  font-size: 13px;
-  opacity: 0.8;
-}
-
-.busy {
-  display: inline-block;
-  margin-top: 4px;
-  padding: 0 6px;
-  background: var(--lamp);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .form {
@@ -278,10 +206,24 @@ textarea {
   width: 100%;
   min-width: 0;
   padding: 7px 9px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   border-radius: 0;
-  background: var(--paper);
+  background: var(--well);
   font-weight: 400;
+}
+
+/* The system draws its own list in gray, out of both palettes. */
+.form select {
+  appearance: none;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 18px center,
+    right 12px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
 }
 
 .form textarea {
@@ -300,10 +242,6 @@ textarea {
   flex-wrap: nowrap;
 }
 
-.agent-panel {
-  width: clamp(360px, 34vw, 480px);
-}
-
 .tabs {
   display: flex;
   gap: 4px;
@@ -318,12 +256,8 @@ textarea {
 }
 
 .tabs button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.tabs .close {
-  margin-left: auto;
+  background: var(--bar);
+  font-weight: 700;
 }
 
 .conversation {
@@ -360,8 +294,8 @@ textarea {
   align-self: flex-end;
   max-width: 88%;
   padding: 8px 12px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
+  border: 2px solid var(--line);
+  background: var(--well);
 }
 
 .tool {
@@ -369,7 +303,7 @@ textarea {
   gap: 10px;
   justify-content: space-between;
   padding: 4px 10px;
-  border-left: 4px solid var(--fur-shade);
+  border-left: 4px solid var(--key-shade);
   font-size: 13px;
 }
 
@@ -394,7 +328,7 @@ textarea {
 .notice {
   padding: 8px 10px;
   border-left: 4px solid var(--lamp-shade);
-  background: var(--paper);
+  background: var(--well);
 }
 
 .notice summary {
@@ -413,7 +347,7 @@ textarea {
   gap: 8px;
   padding: 10px 12px;
   border: 3px solid var(--lamp-shade);
-  background: var(--paper);
+  background: var(--well);
   overflow-wrap: anywhere;
 }
 
@@ -441,43 +375,8 @@ pre {
 .error {
   padding: 8px 10px;
   border-left: 4px solid var(--danger);
-  background: var(--paper);
-  color: var(--danger);
-}
-
-.stage {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 20px;
-  overflow: auto;
-}
-
-.stage-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  max-width: 100%;
-}
-
-.button[aria-pressed="true"] {
-  background: var(--ink);
-  border-bottom-color: var(--ink);
-  color: var(--paper);
-}
-
-.room {
-  flex: 1;
-  align-self: stretch;
-  min-height: 360px;
-  overflow: auto;
-}
-
-.room-floor {
-  position: relative;
-  margin: auto;
+  background: var(--well);
+  color: var(--danger-text);
 }
 
 .room-floor canvas {
@@ -495,6 +394,7 @@ pre {
   padding: 0;
   border: 0;
   background: none;
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -525,15 +425,16 @@ pre {
   gap: 6px;
   max-width: 140px;
   padding: 1px 6px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   border-left: 8px solid var(--provider);
-  background: var(--paper);
+  background: var(--well);
   font-size: 13px;
   font-weight: 700;
 }
 
 .character[aria-pressed="true"] .plate {
   background: var(--lamp);
+  color: var(--on-lamp);
 }
 
 .character .plate > span,
@@ -554,35 +455,20 @@ pre {
   gap: 6px;
   max-width: 180px;
   padding: 2px 8px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
+  border: 2px solid var(--line);
+  background: var(--well);
   font-size: 13px;
 }
 
 .character .balloon[data-asking="true"] {
   max-width: none;
   background: var(--danger);
-  color: var(--paper);
+  color: #fff;
   font-weight: 700;
 }
 
 .character .balloon strong {
   font: 700 24px/1 var(--display);
-}
-
-.project-team {
-  width: 340px;
-  max-width: 100%;
-  padding: 12px;
-  border: 3px solid var(--ink);
-  background: var(--fur);
-}
-
-.onboarding {
-  width: min(100%, 420px);
-  padding: 14px;
-  border: 3px solid var(--ink);
-  background: var(--fur);
 }
 
 .onboarding > .button {
@@ -602,22 +488,12 @@ pre {
   gap: 10px;
 }
 
-/* A long proposal must not hide how to accept it. The offset covers the padding of the stage. */
-.review > .actions {
-  position: sticky;
-  bottom: -20px;
-  margin: 0 -14px -14px;
-  padding: 12px 14px;
-  border-top: 2px solid var(--ink);
-  background: var(--fur);
-}
-
 .candidate {
   --provider: var(--claude);
   padding: 10px 12px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   border-left: 8px solid var(--provider);
-  background: var(--paper);
+  background: var(--well);
 }
 
 .candidate[data-provider="antigravity"] {
@@ -645,12 +521,6 @@ pre {
   margin-top: 10px;
 }
 
-.empty {
-  font: 500 24px/1.3 var(--display);
-  color: var(--paper);
-  max-width: 24ch;
-}
-
 .org-chart {
   display: flex;
   flex-direction: column;
@@ -672,7 +542,7 @@ pre {
   top: 26px;
   left: -28px;
   width: 25px;
-  border-top: 3px solid var(--fur-shade);
+  border-top: 3px solid var(--soft);
 }
 
 .org-chart .org-chart > li::after {
@@ -681,7 +551,7 @@ pre {
   top: -18px;
   bottom: 0;
   left: -28px;
-  border-left: 3px solid var(--fur-shade);
+  border-left: 3px solid var(--soft);
 }
 
 .org-chart .org-chart > li:last-child::after {
@@ -698,7 +568,7 @@ pre {
   max-width: 320px;
   padding: 8px 14px;
   border-left: 10px solid var(--provider);
-  background: var(--paper);
+  background: var(--well);
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -710,6 +580,7 @@ pre {
 
 .nameplate[aria-pressed="true"] {
   background: var(--lamp);
+  color: var(--on-lamp);
 }
 
 .nameplate strong {
@@ -727,12 +598,12 @@ pre {
 
 .context-ring circle {
   fill: none;
-  stroke: var(--fur-shade);
+  stroke: var(--key-shade);
   stroke-width: 6;
 }
 
 .context-ring .used {
-  stroke: var(--ink);
+  stroke: currentColor;
 }
 
 .context-ring .over {
@@ -756,6 +627,568 @@ pre {
   justify-self: start;
   padding: 0 6px;
   background: var(--danger);
-  color: var(--paper);
+  color: #fff;
   font-weight: 700;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+  /* The "fi" of this font reads as an "A". */
+  font-variant-ligatures: none;
+}
+
+small {
+  color: var(--soft);
+}
+
+.office {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 72px minmax(0, 1fr);
+  height: 100vh;
+  overflow: hidden;
+  /* Faint isometric floor, the same 2:1 tile as the room. */
+  background:
+    linear-gradient(26.565deg, transparent 49%, var(--sky-tile) 49% 51%, transparent 51%) 0 0 / 64px 32px,
+    linear-gradient(-26.565deg, transparent 49%, var(--sky-tile) 49% 51%, transparent 51%) 0 0 / 64px 32px,
+    var(--sky);
+}
+
+.project-rail {
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-right: 3px solid var(--line);
+  background: var(--window);
+}
+
+.project-tile {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: 600 20px/1 var(--display);
+}
+
+.project-tile[aria-current="true"] {
+  background: var(--lamp);
+  border-bottom-color: var(--lamp-shade);
+  color: var(--on-lamp);
+}
+
+.project-tile[data-activity]::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 12px;
+  height: 12px;
+  border: 2px solid var(--line);
+  background: var(--lamp);
+}
+
+.project-tile[data-activity="asking"]::after,
+.team-dock [data-state="asking"]::after {
+  content: "!";
+  min-width: 18px;
+  height: 18px;
+  background: var(--danger);
+  color: #fff;
+  font: 700 15px/14px var(--display);
+  text-align: center;
+}
+
+.add-project {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 600 28px/1 var(--display);
+  cursor: pointer;
+}
+
+.add-project:hover,
+.hire:hover {
+  color: var(--text);
+}
+
+.top-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 28px;
+  min-height: 60px;
+  padding: 0 20px;
+  border-bottom: 3px solid var(--line);
+  background: var(--window);
+}
+
+.project-heading,
+.plan-meters {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-heading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.project-heading > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-heading strong {
+  font: 600 22px/1.2 var(--display);
+}
+
+.project-heading span {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.pages {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.pages button {
+  position: relative;
+  top: 3px;
+  padding: 8px 16px 13px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 600 18px/1.2 var(--display);
+  cursor: pointer;
+}
+
+.pages button:hover {
+  color: var(--text);
+}
+
+.pages [aria-current="page"] {
+  background: var(--bar);
+  box-shadow:
+    0 -3px var(--line),
+    -3px 0 var(--line),
+    3px 0 var(--line);
+  color: var(--text);
+}
+
+.plan-meters {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.plan-meter {
+  --provider: var(--claude);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-meter[data-provider="antigravity"] {
+  --provider: var(--antigravity);
+}
+
+.meter {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 2px solid var(--line);
+  background: var(--well);
+}
+
+.meter i {
+  width: 5px;
+  height: 7px;
+}
+
+.meter [data-lit="true"] {
+  background: var(--provider);
+}
+
+.theme-toggle {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 38px;
+  padding: 0;
+}
+
+.popover {
+  position: fixed;
+  inset: 70px auto auto auto;
+  max-height: calc(100vh - 90px);
+  color: inherit;
+}
+
+/* The display of a window would keep a closed popover or dialog on screen. */
+.popover:not(:popover-open),
+dialog.window:not([open]) {
+  display: none;
+}
+
+.project-details {
+  left: 88px;
+  width: 340px;
+}
+
+.plans {
+  right: 20px;
+  width: 320px;
+}
+
+.path {
+  color: var(--soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.limit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+}
+
+.limit .meter,
+.limit small {
+  grid-column: 1 / -1;
+}
+
+.limit .meter i {
+  flex: 1;
+  height: 8px;
+}
+
+.limit .share {
+  font-weight: 700;
+}
+
+.limit[data-spent="true"] .share {
+  color: var(--danger-text);
+}
+
+.new-project,
+.welcome {
+  width: min(440px, 100%);
+  color: inherit;
+}
+
+.new-project {
+  margin: auto;
+}
+
+.new-project::backdrop {
+  background: rgb(12 16 30 / 60%);
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  min-height: 0;
+}
+
+.app-error {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The room goes on behind the panel instead of ending at a straight cut before it. */
+.stage:not(:last-child) {
+  margin-right: -28px;
+}
+
+.stage:not(:last-child) .team-dock {
+  left: calc(50% - 14px);
+  max-width: calc(100% - 74px);
+}
+
+.stage-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px 28px 130px;
+  overflow: auto;
+}
+
+/* A proposal for a team that already has someone floats over the room. */
+.stage-notice {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  max-height: calc(100% - 140px);
+  overflow: auto;
+}
+
+.empty {
+  max-width: 24ch;
+  margin: 0;
+  font: 600 28px/1.25 var(--display);
+}
+
+.onboarding {
+  width: min(100%, 420px);
+  padding: 14px;
+  border: 3px solid var(--line);
+  background: var(--window);
+}
+
+.review {
+  width: min(100%, 560px);
+}
+
+/* A long proposal must not hide how to accept it. */
+.review > .actions {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -14px -14px;
+  padding: 12px 14px;
+  border-top: 2px solid var(--line);
+  background: var(--window);
+}
+
+.room {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 72px 24px 124px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.room-floor {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
+.face {
+  --face-scale: 1;
+  display: block;
+  flex: none;
+  width: calc(44px * var(--face-scale));
+  height: calc(54px * var(--face-scale));
+  background-position: calc(-10px * var(--face-scale)) calc(-3px * var(--face-scale));
+  background-size: calc(1536px * var(--face-scale)) calc(80px * var(--face-scale));
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.team-dock {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  max-width: calc(100% - 46px);
+  display: flex;
+  overflow-x: auto;
+  background: var(--window);
+  transform: translateX(-50%);
+}
+
+.team-dock button {
+  --provider: var(--claude);
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 80px;
+  padding: 8px 4px 4px;
+  border: 0;
+  border-bottom: 5px solid var(--provider);
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.team-dock [data-provider="antigravity"] {
+  --provider: var(--antigravity);
+}
+
+.team-dock button > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-dock button:hover {
+  background: var(--bar);
+}
+
+.team-dock button:focus-visible {
+  outline-offset: -3px;
+}
+
+.team-dock [aria-pressed="true"],
+.team-dock [aria-pressed="true"]:hover {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.team-dock [data-state="working"]::after,
+.team-dock [data-state="asking"]::after {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 2px solid var(--line);
+}
+
+.team-dock [data-state="working"]::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--lamp);
+}
+
+.team-dock .hire {
+  border-color: transparent;
+  color: var(--soft);
+}
+
+.hire strong {
+  font: 600 32px/54px var(--display);
+}
+
+.agent-panel {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  gap: 0;
+  width: clamp(380px, 38vw, 540px);
+  margin: 19px 19px 19px 3px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.agent-panel[data-wide="true"] {
+  width: min(62vw, 860px);
+}
+
+.agent-panel > .window-title {
+  position: static;
+  flex: none;
+  margin: 0;
+}
+
+.agent-panel h2 {
+  font: inherit;
+}
+
+.panel-title {
+  display: flex;
+  justify-content: space-between;
+}
+
+.agent-header {
+  --provider: var(--claude);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  font: inherit;
+}
+
+.agent-header[data-provider="antigravity"] {
+  --provider: var(--antigravity);
+}
+
+.portrait {
+  flex: none;
+  width: 88px;
+  height: 74px;
+  margin: 3px;
+  overflow: hidden;
+  background: var(--provider);
+}
+
+.portrait .face {
+  --face-scale: 2;
+}
+
+.identity {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity h2 {
+  font: 600 25px/1.2 var(--display);
+}
+
+.agent-header .context-ring {
+  flex: none;
+  width: 38px;
+}
+
+.panel-actions {
+  display: flex;
+  align-self: flex-start;
+  gap: 12px;
+}
+
+.panel-actions button,
+.close {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.panel-actions button:hover {
+  text-decoration: underline;
+}
+
+.panel-actions .close,
+.close {
+  font-size: 22px;
+  line-height: 18px;
+}
+
+.agent-panel .conversation,
+.panel-form {
+  padding: 14px;
+}
+
+.panel-form {
+  overflow-y: auto;
+}
+
+.agent-panel > .tabs {
+  padding: 8px 14px 0;
 }

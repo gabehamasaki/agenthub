@@ -67,7 +67,7 @@ export function AgentForm({ teamId, team, agent, onSaved }: AgentFormProps) {
         )}
         <div className="actions">
           <button type="submit" className="button primary" disabled={saveAgent.isPending}>
-            {agent ? "Salvar alterações" : "Adicionar à equipe"}
+            {agent ? "Salvar alterações" : "Contratar"}
           </button>
           {saveAgent.isSuccess && <span role="status">Alterações salvas</span>}
         </div>

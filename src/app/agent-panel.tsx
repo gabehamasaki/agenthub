@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
-import type { Agent, Provider } from "../features/agents/types/agent";
+import { ContextRing } from "../features/agents/components/context-ring";
+import { Face } from "../features/agents/components/face";
+import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/types/agent";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { Conversation } from "../features/conversation/components/conversation";
 
@@ -15,27 +17,47 @@ interface AgentPanelProps {
   agent: Agent;
   team: Agent[];
   live?: LiveAgent;
+  usedTokens: number;
   onClose: () => void;
 }
 
-export function AgentPanel({ projectId, agent, team, live, onClose }: AgentPanelProps) {
+export function AgentPanel({ projectId, agent, team, live, usedTokens, onClose }: AgentPanelProps) {
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
+  const [isWide, setIsWide] = useState(false);
 
   return (
-    <section className="window agent-panel" aria-label={agent.name}>
-      <header className="window-title tabs">
+    <section className="window agent-panel" data-wide={isWide} aria-label={agent.name}>
+      <header className="window-title agent-header" data-provider={agent.provider}>
+        <div className="portrait">
+          <Face outfit={agent.outfit} />
+        </div>
+        <div className="identity">
+          <h2>{agent.name}</h2>
+          <p>{agent.roleTitle}</p>
+          <small>{PROVIDER_LABELS[agent.provider]}</small>
+        </div>
+        <ContextRing usedTokens={usedTokens} limitTokens={agent.contextLimitTokens} />
+        <div className="panel-actions">
+          <button type="button" onClick={() => setIsWide(!isWide)}>
+            {isWide ? "Estreitar" : "Alargar"}
+          </button>
+          <button type="button" className="close" aria-label="Fechar painel" onClick={onClose}>
+            ×
+          </button>
+        </div>
+      </header>
+      <div className="tabs">
         <button type="button" aria-pressed={tab === "conversation"} onClick={() => setTab("conversation")}>
           Conversa
         </button>
         <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
           Perfil
         </button>
-        <button type="button" className="close" aria-label="Fechar painel" onClick={onClose}>
-          ×
-        </button>
-      </header>
+      </div>
       {tab === "profile" ? (
-        <AgentForm teamId={agent.teamId} team={team} agent={agent} />
+        <div className="panel-form">
+          <AgentForm teamId={agent.teamId} team={team} agent={agent} />
+        </div>
       ) : (
         <Conversation
           projectId={projectId}

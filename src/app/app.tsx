@@ -2,18 +2,26 @@ import { useState } from "react";
 import { useLiveAgents } from "../features/agents/api/live-agents";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
-import { useProjects } from "../features/projects/api/projects";
-import { PlansPanel } from "../features/plans/components/plans-panel";
-import { ProjectList } from "../features/projects/components/project-list";
-import { TeamView } from "./team-view";
+import { PlanMeters } from "../features/plans/components/plan-meters";
+import { type Project, useProjects } from "../features/projects/api/projects";
+import { NewProjectDialog } from "../features/projects/components/new-project-dialog";
+import { ProjectForm } from "../features/projects/components/project-form";
+import { ProjectHeading } from "../features/projects/components/project-heading";
+import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
+import { type Page, TeamView } from "./team-view";
+import { ThemeToggle } from "./theme-toggle";
 
-/** Someone working or waiting for an answer in a project that is not on screen. */
-function describeProjects(liveAgents: LiveAgent[]): Map<string, string> {
+const PAGES: { id: Page; label: string }[] = [
+  { id: "room", label: "Sala" },
+  { id: "orgChart", label: "Organograma" },
+];
+
+function projectActivity(liveAgents: LiveAgent[]): Map<string, ProjectActivity> {
   const working = liveAgents.filter(({ activity }) => activity.type !== "idle");
   const asking = working.filter(({ permissions }) => permissions.length > 0);
   return new Map([
-    ...working.map(({ projectId }) => [projectId, "Trabalhando"] as const),
-    ...asking.map(({ projectId }) => [projectId, "Precisa da sua permissão"] as const),
+    ...working.map(({ projectId }) => [projectId, "working"] as const),
+    ...asking.map(({ projectId }) => [projectId, "asking"] as const),
   ]);
 }
 
@@ -22,20 +30,60 @@ export function App() {
   const liveAgents = useLiveAgents();
   const projects = useProjects();
   const [chosenId, setChosenId] = useState<string | null>(null);
+  const [page, setPage] = useState<Page>("room");
+  const [isAdding, setIsAdding] = useState(false);
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
+  const error = projects.error ?? liveAgents.error;
+
+  function open(created: Project) {
+    setIsAdding(false);
+    setChosenId(created.id);
+  }
 
   return (
     <div className="office">
-      <aside className="sidebar">
-        {liveAgents.error && <p className="error">{liveAgents.error.message}</p>}
-        <ProjectList
-          selectedId={project?.id ?? null}
-          activity={describeProjects(liveAgents.data ?? [])}
-          onSelect={setChosenId}
-        />
-        <PlansPanel />
-      </aside>
-      {project && <TeamView key={project.id} project={project} liveAgents={liveAgents.data ?? []} />}
+      <ProjectRail
+        projects={projects.data ?? []}
+        selectedId={project?.id ?? null}
+        activity={projectActivity(liveAgents.data ?? [])}
+        onSelect={setChosenId}
+        onAdd={() => setIsAdding(true)}
+      />
+      <header className="top-bar">
+        {project && <ProjectHeading project={project} />}
+        {project && (
+          <nav className="pages" aria-label="Páginas">
+            {PAGES.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={id === page ? "page" : undefined}
+                onClick={() => setPage(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <PlanMeters />
+        <ThemeToggle />
+      </header>
+      <div className="workspace">
+        {error && <p className="error app-error">{error.message}</p>}
+        {project && (
+          <TeamView key={project.id} project={project} page={page} liveAgents={liveAgents.data ?? []} />
+        )}
+        {projects.data?.length === 0 && (
+          <main className="stage-scroll">
+            <section className="window welcome">
+              <h1 className="window-title">Abra sua primeira sala</h1>
+              <p>Cada projeto é uma pasta sua e vira uma sala para a equipe.</p>
+              <ProjectForm onCreated={open} />
+            </section>
+          </main>
+        )}
+      </div>
+      {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>
   );
 }
