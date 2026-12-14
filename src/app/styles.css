@@ -1306,7 +1306,7 @@ small {
   left: calc(32 * var(--pixel));
   width: calc(64 * var(--pixel));
   height: calc(80 * var(--pixel));
-  background: url("/sprites/characters/leader.png") 0 0 / calc(1536 * var(--pixel)) 100% no-repeat;
+  background: url("/sprites/characters/michael.png") 0 0 / auto 100% no-repeat;
   image-rendering: pixelated;
   animation: breathe 1.33s steps(4) infinite;
 }
@@ -1693,7 +1693,7 @@ dialog.window:not([open]) {
   width: calc(44px * var(--face-scale));
   height: calc(54px * var(--face-scale));
   background-position: calc(-10px * var(--face-scale)) calc(-3px * var(--face-scale));
-  background-size: calc(1536px * var(--face-scale)) calc(80px * var(--face-scale));
+  background-size: auto calc(80px * var(--face-scale));
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
