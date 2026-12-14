@@ -3,18 +3,18 @@ use uuid::Uuid;
 
 use crate::{
     application::{
-        hire_team::NewMember,
         ports::{
             AgentActivity, LiveAgent, Model, PendingPermission, PermissionKind, PermissionOption,
             PlanLimit, PlanWindow,
         },
+        prompts::{CurrentPrompt, PromptKind},
         team_choice::TeamChoice,
-        team_scout::Candidate,
     },
     domain::{
         agent::{Agent, AgentProfile, ModelChoice, Outfit, Provider},
         chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+        hiring::{Candidate, NewMember},
         project::Project,
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -22,13 +22,21 @@ use crate::{
     },
 };
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectDto {
     id: Uuid,
     team_id: Uuid,
     name: String,
     path: String,
+    brief: Option<ProjectBriefDto>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ProjectBriefDto {
+    pub kind: String,
+    pub scope: String,
+    pub tags: Vec<String>,
 }
 
 impl From<Project> for ProjectDto {
@@ -38,6 +46,11 @@ impl From<Project> for ProjectDto {
             team_id: project.team_id().0,
             name: project.name().to_owned(),
             path: project.path().display().to_string(),
+            brief: project.brief().map(|brief| ProjectBriefDto {
+                kind: brief.kind().to_owned(),
+                scope: brief.scope().to_owned(),
+                tags: brief.tags().to_vec(),
+            }),
         }
     }
 }
@@ -202,7 +215,7 @@ impl From<Agent> for AgentDto {
     }
 }
 
-/// Someone suggested for a team. `id` and `reports_to` are keys valid only within the suggestion.
+/// Someone suggested for a team. `reports_to` is the `id` of another candidate or of an agent.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CandidateDto {
@@ -600,6 +613,37 @@ impl From<PlanLimit> for PlanLimitDto {
             },
             used_percent: limit.used_percent,
             resets_at: limit.resets_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptDto {
+    id: &'static str,
+    title: &'static str,
+    is_skill: bool,
+    description: &'static str,
+    placeholders: &'static [&'static str],
+    text: String,
+    is_edited: bool,
+}
+
+impl From<CurrentPrompt> for PromptDto {
+    fn from(current: CurrentPrompt) -> Self {
+        let CurrentPrompt {
+            prompt,
+            text,
+            is_edited,
+        } = current;
+        Self {
+            id: prompt.id,
+            title: prompt.title,
+            is_skill: prompt.kind != PromptKind::Base,
+            description: prompt.description,
+            placeholders: prompt.placeholders,
+            text,
+            is_edited,
         }
     }
 }

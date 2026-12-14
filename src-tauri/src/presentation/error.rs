@@ -6,16 +6,20 @@ use crate::{
         create_agent::CreateAgentError,
         create_ceo::CreateCeoError,
         create_project::CreateProjectError,
+        describe_project::DescribeProjectError,
         documents::DocumentError,
         hire_team::HireTeamError,
         ports::{LoginError, RuntimeError},
+        prompts::PromptError,
         task_runner::TaskRunnerError,
         team_choice::TeamChoiceError,
-        team_scout::ProposeTeamError,
         update_agent::UpdateAgentError,
     },
     domain::{
-        agent::AgentError, project::ProjectError, repositories::RepositoryError, task::TaskError,
+        agent::AgentError,
+        project::{BriefError, ProjectError},
+        repositories::RepositoryError,
+        task::TaskError,
         team::TeamError,
     },
 };
@@ -158,20 +162,24 @@ impl From<LoginError> for CommandError {
     }
 }
 
-impl From<ProposeTeamError> for CommandError {
-    fn from(error: ProposeTeamError) -> Self {
+impl From<DescribeProjectError> for CommandError {
+    fn from(error: DescribeProjectError) -> Self {
         let code = match error {
-            ProposeTeamError::ProjectNotFound => "projectNotFound",
-            ProposeTeamError::AlreadyScanning => "alreadyScanning",
-            ProposeTeamError::UnreadableDirectory(_) => "unreadableDirectory",
-            ProposeTeamError::Cancelled => "scanCancelled",
-            ProposeTeamError::LimitReached => "scanLimitReached",
-            ProposeTeamError::InvalidAnswer(_) => "invalidProposal",
-            ProposeTeamError::Runtime(error) => return error.into(),
-            ProposeTeamError::Repository(error) => return error.into(),
+            DescribeProjectError::Invalid(BriefError::BlankKind) => "blankProjectKind",
+            DescribeProjectError::ProjectNotFound => "projectNotFound",
+            DescribeProjectError::Repository(error) => return error.into(),
         };
-        // The cause of a bad answer is not on screen, and it is the only clue to fix the prompt.
-        eprintln!("no team was proposed: {error}");
+        Self::new(code, &error)
+    }
+}
+
+impl From<PromptError> for CommandError {
+    fn from(error: PromptError) -> Self {
+        let code = match error {
+            PromptError::NotFound(_) => "promptNotFound",
+            PromptError::Blank => "blankPrompt",
+            PromptError::Repository(error) => return error.into(),
+        };
         Self::new(code, &error)
     }
 }
@@ -198,7 +206,7 @@ impl From<HireTeamError> for CommandError {
             HireTeamError::UnknownManager(_) | HireTeamError::RepeatedKey(_) => {
                 Self::new("invalidProposal", &error)
             }
-            HireTeamError::TeamNotFound => Self::new("teamNotFound", &error),
+            HireTeamError::ProjectNotFound => Self::new("projectNotFound", &error),
             HireTeamError::Repository(error) => error.into(),
         }
     }

@@ -2,34 +2,57 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{OptionalExtension, Row, params};
 
-use super::{SqliteDatabase, parse_uuid};
+use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
-    project::{Project, ProjectId},
+    project::{Project, ProjectBrief, ProjectId},
     repositories::{ProjectRepository, RepositoryError},
     team::TeamId,
 };
 
+/// The tags come as a JSON list, in order.
+const SELECT_PROJECTS: &str = "
+    SELECT project.id, project.team_id, project.name, project.path, project.kind, project.scope,
+           (SELECT json_group_array(tag) FROM
+               (SELECT tag FROM project_tags WHERE project_id = project.id ORDER BY position))
+    FROM projects AS project";
+
 impl ProjectRepository for SqliteDatabase {
     fn save(&self, project: &Project) -> Result<(), RepositoryError> {
-        self.connection().execute(
-            "INSERT INTO projects (id, team_id, name, path) VALUES (?1, ?2, ?3, ?4)
+        let id = project.id().0.to_string();
+        let brief = project.brief();
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "INSERT INTO projects (id, team_id, name, path, kind, scope)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (id) DO UPDATE SET
-                 team_id = excluded.team_id, name = excluded.name, path = excluded.path",
+                 team_id = excluded.team_id, name = excluded.name, path = excluded.path,
+                 kind = excluded.kind, scope = excluded.scope",
             params![
-                project.id().0.to_string(),
+                id,
                 project.team_id().0.to_string(),
                 project.name(),
-                path_text(project.path())?
+                path_text(project.path())?,
+                brief.map(ProjectBrief::kind),
+                brief.map_or("", ProjectBrief::scope),
             ],
         )?;
-        Ok(())
+        transaction.execute("DELETE FROM project_tags WHERE project_id = ?1", [&id])?;
+        let tags = brief.map_or(&[][..], ProjectBrief::tags);
+        for (position, tag) in (0_i64..).zip(tags) {
+            transaction.execute(
+                "INSERT INTO project_tags (project_id, position, tag) VALUES (?1, ?2, ?3)",
+                params![id, position, tag],
+            )?;
+        }
+        Ok(transaction.commit()?)
     }
 
     fn find(&self, id: ProjectId) -> Result<Option<Project>, RepositoryError> {
         Ok(self
             .connection()
             .query_row(
-                "SELECT id, team_id, name, path FROM projects WHERE id = ?1",
+                &format!("{SELECT_PROJECTS} WHERE project.id = ?1"),
                 [id.0.to_string()],
                 read_project,
             )
@@ -40,7 +63,7 @@ impl ProjectRepository for SqliteDatabase {
         Ok(self
             .connection()
             .query_row(
-                "SELECT id, team_id, name, path FROM projects WHERE path = ?1",
+                &format!("{SELECT_PROJECTS} WHERE project.path = ?1"),
                 [path_text(path)?],
                 read_project,
             )
@@ -49,8 +72,9 @@ impl ProjectRepository for SqliteDatabase {
 
     fn list(&self) -> Result<Vec<Project>, RepositoryError> {
         let connection = self.connection();
-        let mut statement = connection
-            .prepare("SELECT id, team_id, name, path FROM projects ORDER BY created_at, rowid")?;
+        let mut statement = connection.prepare(&format!(
+            "{SELECT_PROJECTS} ORDER BY project.created_at, project.rowid"
+        ))?;
         let projects = statement
             .query_map([], read_project)?
             .collect::<Result<_, _>>()?;
@@ -67,10 +91,20 @@ fn read_project(row: &Row) -> rusqlite::Result<Project> {
     let id: String = row.get(0)?;
     let team_id: String = row.get(1)?;
     let path: String = row.get(3)?;
+    let kind: Option<String> = row.get(4)?;
+    let scope: String = row.get(5)?;
+    let tags: String = row.get(6)?;
+    let tags: Vec<String> =
+        serde_json::from_str(&tags).map_err(|error| invalid_column(6, error))?;
+    let brief = kind
+        .map(|kind| ProjectBrief::new(&kind, &scope, &tags))
+        .transpose()
+        .map_err(|error| invalid_column(4, error))?;
     Ok(Project::restore(
         ProjectId(parse_uuid(0, &id)?),
         TeamId(parse_uuid(1, &team_id)?),
         row.get(2)?,
         PathBuf::from(path),
+        brief,
     ))
 }

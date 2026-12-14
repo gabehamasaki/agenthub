@@ -6,21 +6,21 @@ use uuid::Uuid;
 use super::{
     dto::{
         AgentDto, AgentInput, CandidateDto, ContextUsageDto, EntryDto, LiveAgentDto,
-        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectDto, ProviderDto, TaskDto,
-        TeamChoiceInput, TeamDto,
+        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
+        PromptDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
     },
     error::CommandError,
     events::TauriEvents,
 };
 use crate::{
-    application::{self, ports::PlanAccounts, task_runner::TaskRunner, team_scout::TeamScout},
+    application::{self, ports::PlanAccounts, task_runner::TaskRunner},
     domain::{
         agent::AgentId,
         agent_name,
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            TaskRepository, TeamRepository,
+            ProposalRepository, TaskRepository, TeamRepository,
         },
         seat::Seat,
         task::TaskId,
@@ -30,7 +30,6 @@ use crate::{
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
-pub type OfficeScout = TeamScout<AcpRuntime, CliPlans>;
 
 fn seat(project_id: Uuid, agent_id: Uuid) -> Seat {
     Seat {
@@ -171,36 +170,76 @@ pub fn update_agent(
     Ok(updated.into())
 }
 
-#[tauri::command]
-pub async fn propose_team(
+#[tauri::command(async)]
+pub fn describe_project(
     database: State<'_, Arc<SqliteDatabase>>,
-    scout: State<'_, OfficeScout>,
     project_id: Uuid,
-    provider: ProviderDto,
+    brief: ProjectBriefDto,
+) -> Result<ProjectDto, CommandError> {
+    let ProjectBriefDto { kind, scope, tags } = brief;
+    let project = application::describe_project::describe_project(
+        &**database,
+        ProjectId(project_id),
+        &kind,
+        &scope,
+        &tags,
+    )?;
+    Ok(project.into())
+}
+
+#[tauri::command(async)]
+pub fn list_candidates(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
 ) -> Result<Vec<CandidateDto>, CommandError> {
-    let candidates = scout
-        .propose_team(&**database, ProjectId(project_id), provider.into())
-        .await?;
+    let candidates = database.proposal_of(ProjectId(project_id))?;
     Ok(candidates.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]
-pub fn cancel_team_proposal(scout: State<'_, OfficeScout>, project_id: Uuid) {
-    scout.cancel(ProjectId(project_id));
+pub fn discard_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<(), CommandError> {
+    Ok(database.save_proposal(ProjectId(project_id), &[])?)
 }
 
 #[tauri::command(async)]
 pub fn hire_team(
     database: State<'_, Arc<SqliteDatabase>>,
-    team_id: Uuid,
+    project_id: Uuid,
     members: Vec<NewMemberInput>,
 ) -> Result<(), CommandError> {
     Ok(application::hire_team::hire_team(
         &**database,
-        &**database,
-        TeamId(team_id),
+        ProjectId(project_id),
         members.into_iter().map(Into::into).collect(),
     )?)
+}
+
+#[tauri::command(async)]
+pub fn list_prompts(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<Vec<PromptDto>, CommandError> {
+    let prompts = application::prompts::list_prompts(&**database)?;
+    Ok(prompts.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn save_prompt(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: String,
+    text: String,
+) -> Result<(), CommandError> {
+    Ok(application::prompts::save_prompt(&**database, &id, &text)?)
+}
+
+#[tauri::command(async)]
+pub fn reset_prompt(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: String,
+) -> Result<(), CommandError> {
+    Ok(application::prompts::reset_prompt(&**database, &id)?)
 }
 
 #[tauri::command(async)]

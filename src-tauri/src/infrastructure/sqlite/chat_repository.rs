@@ -2,8 +2,8 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use super::{
     SqliteDatabase,
-    agent_repository::{parse_provider, provider_text},
-    invalid_column, parse_uuid, seat_params,
+    agent_repository::{provider_text, read_provider},
+    parse_uuid, seat_params,
 };
 use crate::domain::{
     agent::AgentId,
@@ -76,7 +76,6 @@ impl ChatRepository for SqliteDatabase {
 fn read_chat(row: &Row) -> rusqlite::Result<Chat> {
     let project_id: String = row.get(0)?;
     let agent_id: String = row.get(1)?;
-    let provider: String = row.get(2)?;
     let used: Option<i64> = row.get(4)?;
     let window: Option<i64> = row.get(5)?;
     Ok(Chat {
@@ -84,8 +83,7 @@ fn read_chat(row: &Row) -> rusqlite::Result<Chat> {
             project_id: ProjectId(parse_uuid(0, &project_id)?),
             agent_id: AgentId(parse_uuid(1, &agent_id)?),
         },
-        provider: parse_provider(&provider)
-            .ok_or_else(|| invalid_column(2, format!("unknown provider: {provider}")))?,
+        provider: read_provider(row, 2)?,
         session_id: row.get(3)?,
         context: used.zip(window).map(|(used, window)| ContextUsage {
             used_tokens: used.cast_unsigned(),

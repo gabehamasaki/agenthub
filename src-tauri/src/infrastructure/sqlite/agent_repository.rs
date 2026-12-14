@@ -101,8 +101,6 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
 fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let id: String = row.get(0)?;
     let team_id: Option<String> = row.get(1)?;
-    let outfit: String = row.get(5)?;
-    let provider: String = row.get(6)?;
     let reports_to: Option<String> = row.get(7)?;
     let model: Option<String> = row.get(8)?;
     let effort: Option<String> = row.get(9)?;
@@ -110,10 +108,8 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         name: row.get(2)?,
         role_title: row.get(3)?,
         instructions: row.get(4)?,
-        outfit: parse_outfit(&outfit)
-            .ok_or_else(|| invalid_column(5, format!("unknown outfit: {outfit}")))?,
-        provider: parse_provider(&provider)
-            .ok_or_else(|| invalid_column(6, format!("unknown provider: {provider}")))?,
+        outfit: read_outfit(row, 5)?,
+        provider: read_provider(row, 6)?,
         model: model.map(|model| ModelChoice { model, effort }),
     };
     let team_id = team_id
@@ -130,7 +126,18 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     ))
 }
 
-fn outfit_text(outfit: Outfit) -> &'static str {
+pub(super) fn read_outfit(row: &Row, column: usize) -> rusqlite::Result<Outfit> {
+    let outfit: String = row.get(column)?;
+    parse_outfit(&outfit).ok_or_else(|| invalid_column(column, format!("unknown outfit: {outfit}")))
+}
+
+pub(super) fn read_provider(row: &Row, column: usize) -> rusqlite::Result<Provider> {
+    let provider: String = row.get(column)?;
+    parse_provider(&provider)
+        .ok_or_else(|| invalid_column(column, format!("unknown provider: {provider}")))
+}
+
+pub(super) fn outfit_text(outfit: Outfit) -> &'static str {
     match outfit {
         Outfit::Leader => "leader",
         Outfit::Dev => "dev",
@@ -156,7 +163,7 @@ pub(super) fn provider_text(provider: Provider) -> &'static str {
     }
 }
 
-pub(super) fn parse_provider(value: &str) -> Option<Provider> {
+fn parse_provider(value: &str) -> Option<Provider> {
     match value {
         "claude" => Some(Provider::Claude),
         "antigravity" => Some(Provider::Antigravity),

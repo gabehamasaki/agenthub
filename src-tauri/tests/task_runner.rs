@@ -9,11 +9,13 @@ use agenthub_lib::{
         create_agent::create_agent,
         create_ceo::create_ceo,
         create_project::create_project,
+        describe_project::describe_project,
         ports::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
         },
-        task_runner::{HANDOFF_PROMPT, TaskRunner, TaskRunnerError},
+        prompts::save_prompt,
+        task_runner::{TaskRunner, TaskRunnerError},
         team_choice::TeamChoice,
         update_agent::update_agent,
     },
@@ -21,7 +23,7 @@ use agenthub_lib::{
         agent::{Agent, AgentProfile, Outfit, Provider},
         chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
-        project::Project,
+        project::{Project, ProjectId},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
@@ -93,6 +95,10 @@ impl ScriptedRuntime {
     }
 }
 
+fn is_handoff(prompt: &str) -> bool {
+    prompt.starts_with("This chat is about to be replaced")
+}
+
 fn permission_question() -> PermissionQuestion {
     let option = |id: &str, kind| PermissionOption {
         id: id.into(),
@@ -122,7 +128,7 @@ impl AgentRuntime for ScriptedRuntime {
             request.session_id.clone(),
             request.role_instructions,
         ));
-        if request.prompt == HANDOFF_PROMPT {
+        if is_handoff(&request.prompt) {
             let session_id = request.session_id.expect("a handoff needs a chat");
             return self.write_handoff(session_id, cancel, observer).await;
         }
@@ -195,6 +201,8 @@ impl OfficeEvents for RecordedEvents {
     fn context_changed(&self, _: Seat, context: Option<ContextUsage>) {
         self.1.lock().unwrap().push(context);
     }
+    fn project_changed(&self, _: &Project) {}
+    fn proposal_changed(&self, _: ProjectId) {}
     fn agent_changed(&self, agent: &LiveAgent) {
         self.0.lock().unwrap().push(agent.clone());
     }
@@ -372,7 +380,7 @@ async fn continues_the_same_chat_with_the_role_of_the_agent() {
     let requests = office.runtime.requests.lock().unwrap().clone();
     assert_eq!(requests[0].1, None);
     assert_eq!(requests[1].1.as_deref(), Some("chat-1"));
-    assert!(requests[0].2.contains("You are Zeca, Dev"));
+    assert!(requests[0].2.contains("Você é Zeca, Dev"));
     assert!(requests[0].2.contains("Escreva testes."));
     let chat = office
         .db
@@ -434,7 +442,7 @@ async fn the_ceo_works_on_projects_of_any_team() {
         assert_eq!(office.status(task.id()), TaskStatus::Done);
     }
     let requests = office.runtime.requests.lock().unwrap();
-    assert!(requests[1].2.contains("You are Cacau, CEO of the company"));
+    assert!(requests[1].2.contains("Você é Cacau, CEO da empresa"));
     assert!(matches!(
         office
             .runner
@@ -581,11 +589,11 @@ async fn a_full_chat_is_replaced_by_a_note_before_the_next_task() {
     let [_, handoff, next, last] = requests.as_slice() else {
         panic!("unexpected turns: {requests:?}");
     };
-    assert_eq!(handoff.0, HANDOFF_PROMPT);
+    assert!(is_handoff(&handoff.0));
     assert_eq!(handoff.1.as_deref(), Some("chat-1"));
     assert!(!handoff.2.contains("Falta o cupom."));
     assert_eq!((next.0.as_str(), next.1.as_deref()), ("next", None));
-    assert!(next.2.starts_with("You are Zeca, Dev"));
+    assert!(next.2.starts_with("Você é Zeca, Dev"));
     assert!(next.2.ends_with("Falta o cupom."));
     // Resuming rebuilds the instructions, so the note goes along in every turn.
     assert_eq!(last.1.as_deref(), Some("chat-1"));
@@ -724,9 +732,9 @@ async fn one_agent_works_on_two_projects_at_once_without_mixing_them() {
     office.until_idle().await;
     let requests = office.runtime.requests.lock().unwrap();
     let role_for = |prompt: &str| &requests.iter().find(|turn| turn.0 == prompt).unwrap().2;
-    assert!(role_for("next").contains("project \"Shop\""));
+    assert!(role_for("next").contains("projeto \"Shop\""));
     assert!(role_for("next").ends_with("Falta o cupom."));
-    assert!(role_for("back here").contains("project \"AgentHub\""));
+    assert!(role_for("back here").contains("projeto \"AgentHub\""));
     assert!(!role_for("back here").contains("Falta o cupom."));
 }
 
@@ -745,4 +753,24 @@ async fn only_the_team_of_the_project_takes_its_tasks() {
         Err(TaskRunnerError::AgentOutsideProject)
     ));
     assert_eq!(db.tasks_of(seat).unwrap(), []);
+}
+
+#[tokio::test]
+async fn instructions_carry_the_description_and_the_users_edits() {
+    let office = Office::open();
+    let tags = ["react".to_owned()];
+    let project = office.project.id();
+    describe_project(&*office.db, project, "Loja online", "Vende café.", &tags).unwrap();
+    office.assign(&office.zeca, "hello");
+    office.until_idle().await;
+    save_prompt(&*office.db, "role", "Aja como {name}. {unknown}").unwrap();
+    office.assign(&office.zeca, "again");
+    office.until_idle().await;
+
+    let requests = office.runtime.requests.lock().unwrap();
+    let default = &requests[0].2;
+    assert!(default.contains("Tipo do projeto: Loja online\nEscopo: Vende café.\nTags: react"));
+    assert!(default.contains("Escreva testes."));
+    assert!(default.contains("- readme:") && !default.contains("- onboarding:"));
+    assert_eq!(requests[1].2, "Aja como Zeca. {unknown}");
 }

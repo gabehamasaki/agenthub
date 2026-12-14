@@ -1,0 +1,474 @@
+//! The tools that the agents use to talk to the app. `infrastructure::hub_server` offers them
+//! through MCP.
+
+use std::{collections::HashMap, sync::Arc};
+
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use super::{
+    describe_project::{DescribeProjectError, describe_project},
+    hire_team::{HireTeamError, build_agents},
+    ports::{OfficeEvents, PlanAccounts, RuntimeError},
+    project_files::list_project_files,
+    prompts::{render, skills_for},
+};
+use crate::domain::{
+    agent::{Agent, AgentProfile, Outfit, Provider},
+    agent_name::suggest_name,
+    hiring::{Candidate, NewMember},
+    project::Project,
+    repositories::{
+        AgentRepository, ProjectRepository, PromptRepository, ProposalRepository, RepositoryError,
+    },
+    seat::Seat,
+};
+
+const VIEW_PROJECT: &str = "view_project";
+const LIST_FILES: &str = "list_files";
+const USE_SKILL: &str = "use_skill";
+const DESCRIBE_PROJECT: &str = "describe_project";
+const REQUEST_HIRE: &str = "request_hire";
+
+/// Every tool of the hub, whoever may use it.
+pub const TOOL_NAMES: &[&str] = &[
+    VIEW_PROJECT,
+    LIST_FILES,
+    USE_SKILL,
+    DESCRIBE_PROJECT,
+    REQUEST_HIRE,
+];
+
+pub struct HubTool {
+    pub name: &'static str,
+    pub description: String,
+    /// JSON Schema of the arguments.
+    pub input: Value,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum HubError {
+    /// The agent reads the message and can correct the call.
+    #[error("{0}")]
+    Refused(String),
+    #[error(transparent)]
+    Repository(#[from] RepositoryError),
+}
+
+pub trait HubStore:
+    ProjectRepository + AgentRepository + ProposalRepository + PromptRepository + Send + Sync + 'static
+{
+}
+
+impl<T> HubStore for T where
+    T: ProjectRepository
+        + AgentRepository
+        + ProposalRepository
+        + PromptRepository
+        + Send
+        + Sync
+        + 'static
+{
+}
+
+pub struct Hub<S, A, E> {
+    store: Arc<S>,
+    accounts: A,
+    events: E,
+}
+
+impl<S: HubStore, A: PlanAccounts, E: OfficeEvents> Hub<S, A, E> {
+    pub fn new(store: Arc<S>, accounts: A, events: E) -> Self {
+        Self {
+            store,
+            accounts,
+            events,
+        }
+    }
+
+    pub fn tools(&self, seat: Seat) -> Result<Vec<HubTool>, HubError> {
+        let is_ceo = self.agent(seat)?.is_ceo();
+        let mut tools = vec![
+            HubTool {
+                name: VIEW_PROJECT,
+                description: "Shows what this project is, who works on it and, for the CEO, the \
+                              CLIs that can run new agents and the open hiring proposal."
+                    .into(),
+                input: json!({ "type": "object", "properties": {} }),
+            },
+            HubTool {
+                name: LIST_FILES,
+                description: "Lists the files of this project, without dependencies and build \
+                              results. At most 400, from the root down. Use it instead of the \
+                              terminal."
+                    .into(),
+                input: json!({ "type": "object", "properties": {} }),
+            },
+            HubTool {
+                name: USE_SKILL,
+                description: format!(
+                    "Returns the steps of one of the owner's skills. Follow them. Skills:\n{}",
+                    describe_skills(is_ceo)
+                ),
+                input: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "enum": skills_for(is_ceo).map(|skill| skill.id).collect::<Vec<_>>(),
+                        },
+                    },
+                    "required": ["name"],
+                }),
+            },
+        ];
+        if is_ceo {
+            tools.extend([describe_project_tool(), request_hire_tool()]);
+        }
+        Ok(tools)
+    }
+
+    pub async fn call(&self, seat: Seat, name: &str, arguments: Value) -> Result<String, HubError> {
+        let agent = self.agent(seat)?;
+        let project = self.project(seat)?;
+        match name {
+            VIEW_PROJECT => self.view_project(&agent, &project).await,
+            LIST_FILES => list_files(&project),
+            USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
+            DESCRIBE_PROJECT if agent.is_ceo() => {
+                self.describe_project(&project, &read_arguments(arguments)?)
+            }
+            REQUEST_HIRE if agent.is_ceo() => {
+                self.request_hire(&agent, &project, read_arguments(arguments)?)
+                    .await
+            }
+            _ => Err(HubError::Refused(format!("unknown tool: {name}"))),
+        }
+    }
+
+    fn agent(&self, seat: Seat) -> Result<Agent, HubError> {
+        AgentRepository::find(&*self.store, seat.agent_id)?
+            .ok_or_else(|| HubError::Refused("this agent no longer exists".into()))
+    }
+
+    fn project(&self, seat: Seat) -> Result<Project, HubError> {
+        ProjectRepository::find(&*self.store, seat.project_id)?
+            .ok_or_else(|| HubError::Refused("this project no longer exists".into()))
+    }
+
+    async fn view_project(&self, agent: &Agent, project: &Project) -> Result<String, HubError> {
+        let team = self.store.list_by_team(project.team_id())?;
+        let ceo = self.store.find_ceo()?;
+        let name_of = |id| {
+            team.iter()
+                .find(|member| Some(member.id()) == id)
+                .or(ceo.as_ref())
+                .map(|member| member.profile().name.clone())
+        };
+        let members: Vec<_> = team
+            .iter()
+            .map(|member| {
+                let profile = member.profile();
+                json!({
+                    "name": profile.name,
+                    "role": profile.role_title,
+                    "cli": provider_key(profile.provider),
+                    "reportsTo": name_of(member.reports_to()),
+                    "instructions": profile.instructions,
+                })
+            })
+            .collect();
+        let description = project.brief().map(
+            |brief| json!({ "kind": brief.kind(), "scope": brief.scope(), "tags": brief.tags() }),
+        );
+        let mut view = json!({
+            "project": project.name(),
+            "description": description,
+            "ceo": ceo.as_ref().map(|ceo| &ceo.profile().name),
+            "team": members,
+        });
+        if agent.is_ceo() {
+            let proposal = self.store.proposal_of(project.id())?;
+            let proposed = proposal.iter().map(|Candidate { member, reason }| {
+                json!({
+                    "key": member.key,
+                    "role": member.profile.role_title,
+                    "reportsTo": member.manager,
+                    "reason": reason,
+                })
+            });
+            view["openProposal"] = proposed.collect();
+            let clis = self.usable_providers(agent.profile().provider).await;
+            view["availableClis"] = clis.into_iter().map(provider_key).collect();
+        }
+        Ok(format!("{view:#}"))
+    }
+
+    fn use_skill(&self, agent: &Agent, input: SkillInput) -> Result<String, HubError> {
+        let skill = skills_for(agent.is_ceo())
+            .find(|skill| skill.id == input.name)
+            .ok_or_else(|| HubError::Refused(format!("unknown skill: {}", input.name)))?;
+        Ok(render(&*self.store, skill, &[])?)
+    }
+
+    fn describe_project(
+        &self,
+        project: &Project,
+        input: &DescriptionInput,
+    ) -> Result<String, HubError> {
+        let DescriptionInput { kind, scope, tags } = input;
+        let described =
+            describe_project(&*self.store, project.id(), kind, scope, tags).map_err(|error| {
+                match error {
+                    DescribeProjectError::Repository(error) => HubError::Repository(error),
+                    error => HubError::Refused(error.to_string()),
+                }
+            })?;
+        self.events.project_changed(&described);
+        Ok("Saved. The owner sees it and can correct it.".into())
+    }
+
+    /// Hires nobody: the user reviews the proposal first.
+    async fn request_hire(
+        &self,
+        ceo: &Agent,
+        project: &Project,
+        input: HireInput,
+    ) -> Result<String, HubError> {
+        if input.agents.is_empty() {
+            return Err(HubError::Refused("the proposal has nobody".into()));
+        }
+        let usable = self.usable_providers(ceo.profile().provider).await;
+        let team = self.store.list_by_team(project.team_id())?;
+        let candidates = read_candidates(input.agents, ceo, &team, &usable)?;
+        let members = candidates.iter().map(|candidate| candidate.member.clone());
+        build_agents(project.team_id(), &team, members.collect()).map_err(|error| match error {
+            HireTeamError::Repository(error) => HubError::Repository(error),
+            error => HubError::Refused(error.to_string()),
+        })?;
+        self.store.save_proposal(project.id(), &candidates)?;
+        self.events.proposal_changed(project.id());
+        Ok("The owner is reviewing the proposal on screen. Nobody was hired yet.".into())
+    }
+
+    /// The CLI that runs the CEO, plus the other one when the user can use it.
+    async fn usable_providers(&self, own: Provider) -> Vec<Provider> {
+        let other = match own {
+            Provider::Claude => Provider::Antigravity,
+            Provider::Antigravity => Provider::Claude,
+        };
+        match self.accounts.limits(other).await {
+            Err(RuntimeError::ProgramNotFound(_) | RuntimeError::LoginRequired) => vec![own],
+            // Not knowing the limits does not keep the CLI from working.
+            Ok(_) | Err(RuntimeError::ModelUnavailable(_) | RuntimeError::Unexpected(_)) => {
+                vec![own, other]
+            }
+        }
+    }
+}
+
+pub(super) fn describe_skills(is_ceo: bool) -> String {
+    let lines: Vec<_> = skills_for(is_ceo)
+        .map(|skill| format!("  - {}: {}", skill.id, skill.description))
+        .collect();
+    lines.join("\n")
+}
+
+fn describe_project_tool() -> HubTool {
+    HubTool {
+        name: DESCRIBE_PROJECT,
+        description: "Saves what this project is, replacing the previous description. The owner \
+                      sees it and can correct it. Write in the owner's language."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "kind": { "type": "string", "description": "What the project is, in a few words" },
+                "scope": {
+                    "type": "string",
+                    "description": "Who it is for, what it does and what it leaves out",
+                },
+                "tags": { "type": "array", "items": { "type": "string" } },
+            },
+            "required": ["kind", "scope", "tags"],
+        }),
+    }
+}
+
+fn request_hire_tool() -> HubTool {
+    HubTool {
+        name: REQUEST_HIRE,
+        description: "Proposes people for the team of this project. The owner reviews, edits and \
+                      approves them on screen. Replaces the open proposal, so send everyone in \
+                      one call. Do not name them: the app does. Write in the owner's language."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "agents": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "description": "Short identifier, unique in this proposal",
+                            },
+                            "role": {
+                                "type": "string",
+                                "description": "Job title with at most 4 words",
+                            },
+                            "instructions": { "type": "string" },
+                            "outfit": {
+                                "type": "string",
+                                "enum": ["leader", "dev", "qa", "designer"],
+                            },
+                            "cli": { "type": "string", "enum": ["claude", "antigravity"] },
+                            "reportsTo": {
+                                "type": "string",
+                                "description": "Key of someone in this proposal or name of \
+                                                someone in the team. Leave out for who reports \
+                                                to you",
+                            },
+                            "reason": {
+                                "type": "string",
+                                "description": "One sentence telling the owner why the project \
+                                                needs this person",
+                            },
+                        },
+                        "required": ["key", "role", "instructions", "outfit", "cli", "reason"],
+                    },
+                },
+            },
+            "required": ["agents"],
+        }),
+    }
+}
+
+#[derive(Deserialize)]
+struct SkillInput {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct DescriptionInput {
+    kind: String,
+    scope: String,
+    tags: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct HireInput {
+    agents: Vec<CandidateInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CandidateInput {
+    key: String,
+    role: String,
+    instructions: String,
+    outfit: OutfitInput,
+    cli: String,
+    reports_to: Option<String>,
+    reason: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum OutfitInput {
+    Leader,
+    Dev,
+    Qa,
+    Designer,
+}
+
+fn read_arguments<T: DeserializeOwned>(arguments: Value) -> Result<T, HubError> {
+    serde_json::from_value(arguments).map_err(|error| HubError::Refused(error.to_string()))
+}
+
+fn read_candidates(
+    proposed: Vec<CandidateInput>,
+    ceo: &Agent,
+    team: &[Agent],
+    usable: &[Provider],
+) -> Result<Vec<Candidate>, HubError> {
+    let mut names: Vec<String> = team
+        .iter()
+        .chain([ceo])
+        .map(|agent| agent.profile().name.clone())
+        .collect();
+    // The keys of the agent repeat between proposals, and the screen tells candidates apart by them.
+    let mut keys = HashMap::new();
+    for person in &proposed {
+        let key = Uuid::new_v4().to_string();
+        if keys.insert(person.key.clone(), key).is_some() {
+            return Err(HubError::Refused(format!("repeated key: {}", person.key)));
+        }
+    }
+    let manager_of = |reports_to: &str| {
+        if let Some(key) = keys.get(reports_to) {
+            return Ok(Some(key.clone()));
+        }
+        if reports_to == ceo.profile().name {
+            return Ok(None);
+        }
+        team.iter()
+            .find(|member| member.profile().name == reports_to)
+            .map(|member| Some(member.id().0.to_string()))
+            .ok_or_else(|| HubError::Refused(format!("nobody is called {reports_to}")))
+    };
+    let mut candidates = Vec::new();
+    for person in proposed {
+        let provider = usable
+            .iter()
+            .copied()
+            .find(|provider| provider_key(*provider) == person.cli)
+            .ok_or_else(|| HubError::Refused(format!("unavailable CLI: {}", person.cli)))?;
+        let taken: Vec<&str> = names.iter().map(String::as_str).collect();
+        let name = suggest_name(&taken);
+        names.push(name.clone());
+        let manager = match person.reports_to.as_deref() {
+            None | Some("") => None,
+            Some(reports_to) => manager_of(reports_to)?,
+        };
+        candidates.push(Candidate {
+            member: NewMember {
+                key: keys[&person.key].clone(),
+                profile: AgentProfile {
+                    name,
+                    role_title: person.role,
+                    instructions: person.instructions,
+                    outfit: match person.outfit {
+                        OutfitInput::Leader => Outfit::Leader,
+                        OutfitInput::Dev => Outfit::Dev,
+                        OutfitInput::Qa => Outfit::Qa,
+                        OutfitInput::Designer => Outfit::Designer,
+                    },
+                    provider,
+                    model: None,
+                },
+                manager,
+            },
+            reason: person.reason,
+        });
+    }
+    Ok(candidates)
+}
+
+fn list_files(project: &Project) -> Result<String, HubError> {
+    let files = list_project_files(project.path(), |_| true)
+        .map_err(|error| HubError::Refused(format!("could not list the files: {error}")))?;
+    if files.is_empty() {
+        return Ok("The folder is empty.".into());
+    }
+    Ok(files.join("\n"))
+}
+
+fn provider_key(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Claude => "claude",
+        Provider::Antigravity => "antigravity",
+    }
+}

@@ -4,6 +4,7 @@ use super::{
     agent::{Agent, AgentId},
     chat::Chat,
     conversation::Entry,
+    hiring::Candidate,
     project::{Project, ProjectId},
     seat::Seat,
     task::{Task, TaskId},
@@ -63,4 +64,23 @@ pub trait ChatRepository {
     /// Chats the agents will continue, which excludes those from a CLI they no longer use.
     fn current_chats(&self) -> Result<Vec<Chat>, RepositoryError>;
     fn delete_chat(&self, seat: Seat) -> Result<(), RepositoryError>;
+}
+
+/// The hires that the CEO proposed and the user has not answered, one proposal per project.
+pub trait ProposalRepository {
+    /// Replaces the open proposal. Without candidates, closes it.
+    fn save_proposal(
+        &self,
+        project_id: ProjectId,
+        candidates: &[Candidate],
+    ) -> Result<(), RepositoryError>;
+    /// Empty when there is no proposal.
+    fn proposal_of(&self, project_id: ProjectId) -> Result<Vec<Candidate>, RepositoryError>;
+}
+
+/// Only the prompts that the user changed.
+pub trait PromptRepository {
+    fn edited_prompt(&self, id: &str) -> Result<Option<String>, RepositoryError>;
+    fn save_prompt(&self, id: &str, text: &str) -> Result<(), RepositoryError>;
+    fn forget_prompt(&self, id: &str) -> Result<(), RepositoryError>;
 }

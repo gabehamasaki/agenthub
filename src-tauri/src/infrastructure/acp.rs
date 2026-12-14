@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
+use super::hub_server::{HubDoor, HubPass, is_hub_tool};
 use crate::{
     application::ports::{
         AgentRuntime, PermissionKind, PermissionOption, PermissionQuestion, RuntimeError,
@@ -35,6 +36,8 @@ const CANCEL_GRACE_PERIOD: Duration = Duration::from_secs(5);
 pub struct AcpRuntime {
     claude: AcpAgentConfig,
     antigravity: AcpAgentConfig,
+    /// Without it, the agents do not get the tools of the app.
+    hub: Option<HubDoor>,
 }
 
 impl Default for AcpRuntime {
@@ -53,7 +56,13 @@ impl AcpRuntime {
         Self {
             claude,
             antigravity,
+            hub: None,
         }
+    }
+
+    pub fn with_hub(mut self, hub: HubDoor) -> Self {
+        self.hub = Some(hub);
+        self
     }
 }
 
@@ -77,6 +86,8 @@ impl AgentRuntime for AcpRuntime {
             Provider::Antigravity => started_in(config, &request.directory),
         };
 
+        let hub_pass = self.hub.as_ref().map(|hub| hub.let_in(request.seat));
+        let mcp_servers: Vec<_> = hub_pass.iter().map(HubPass::mcp_server).collect();
         let updates = Arc::clone(&observer);
         let permissions = Arc::clone(&observer);
         let outcome = Client
@@ -93,6 +104,9 @@ impl AgentRuntime for AcpRuntime {
             )
             .on_receive_request(
                 async move |request: acp::RequestPermissionRequest, responder, connection| {
+                    if let Some(option) = hub_tool_approval(&request) {
+                        return responder.respond(permission_response(Some(option)));
+                    }
                     let observer = Arc::clone(&permissions);
                     // Waiting here would block the updates that arrive meanwhile.
                     connection.spawn(async move {
@@ -107,7 +121,7 @@ impl AgentRuntime for AcpRuntime {
                 async move |connection: ConnectionTo<Agent>| {
                     tokio::select! {
                         () = cancel.cancelled() => Ok(TurnOutcome::Cancelled),
-                        session = open_session(&connection, &request) => {
+                        session = open_session(&connection, &request, mcp_servers) => {
                             let session_id = session?;
                             observer.on_update(TurnUpdate::ChatOpened {
                                 session_id: session_id.to_string(),
@@ -144,6 +158,7 @@ fn started_in(config: &AcpAgentConfig, directory: &Path) -> AcpAgentConfig {
 async fn open_session(
     connection: &ConnectionTo<Agent>,
     request: &TurnRequest,
+    mcp_servers: Vec<acp::McpServer>,
 ) -> Result<acp::SessionId, Error> {
     connection
         .send_request(
@@ -156,12 +171,14 @@ async fn open_session(
         .await?;
 
     let resumed = match &request.session_id {
-        Some(session_id) => resume_session(connection, request, session_id).await,
+        Some(session_id) => {
+            resume_session(connection, request, session_id, mcp_servers.clone()).await
+        }
         None => None,
     };
     let (session_id, options) = match resumed {
         Some(session) => session,
-        None => new_session(connection, request).await?,
+        None => new_session(connection, request, mcp_servers).await?,
     };
     connection
         .send_request(acp::SetSessionModeRequest::new(
@@ -260,9 +277,11 @@ async fn resume_session(
     connection: &ConnectionTo<Agent>,
     request: &TurnRequest,
     session_id: &str,
+    mcp_servers: Vec<acp::McpServer>,
 ) -> Option<(acp::SessionId, ConfigOptions)> {
     let session_id = acp::SessionId::from(session_id.to_owned());
-    let mut resume = acp::ResumeSessionRequest::new(session_id.clone(), request.directory.clone());
+    let mut resume = acp::ResumeSessionRequest::new(session_id.clone(), request.directory.clone())
+        .mcp_servers(mcp_servers);
     (resume.system_prompt, resume.meta) = role_prompt(request);
     let response = connection.send_request(resume).block_task().await;
     match response {
@@ -277,8 +296,9 @@ async fn resume_session(
 async fn new_session(
     connection: &ConnectionTo<Agent>,
     request: &TurnRequest,
+    mcp_servers: Vec<acp::McpServer>,
 ) -> Result<(acp::SessionId, ConfigOptions), Error> {
-    let mut new = acp::NewSessionRequest::new(request.directory.clone());
+    let mut new = acp::NewSessionRequest::new(request.directory.clone()).mcp_servers(mcp_servers);
     (new.system_prompt, new.meta) = role_prompt(request);
     let opened = connection.send_request(new).block_task().await?;
     Ok((opened.session_id, opened.config_options.unwrap_or_default()))
@@ -382,6 +402,37 @@ fn tool_status(status: acp::ToolCallStatus) -> ToolStatus {
         acp::ToolCallStatus::Failed => ToolStatus::Failed,
         _ => ToolStatus::Running,
     }
+}
+
+/// The app's own tools need no permission: what they do is shown to the user, who decides there.
+fn hub_tool_approval(request: &acp::RequestPermissionRequest) -> Option<String> {
+    if !is_hub_tool_call(&request.tool_call) {
+        return None;
+    }
+    request
+        .options
+        .iter()
+        .find(|option| option.kind == acp::PermissionOptionKind::AllowOnce)
+        .map(|option| option.option_id.to_string())
+}
+
+/// Each CLI tells the name in another place: Claude in its extension, and Antigravity in the input
+/// of the call, since its name is always `call_mcp_tool`. The field of the protocol is also read.
+fn is_hub_tool_call(call: &acp::ToolCallUpdate) -> bool {
+    let claude = || {
+        let claude = call.meta.as_ref()?.get("claudeCode")?;
+        claude.get("toolName")?.as_str().map(str::to_owned)
+    };
+    let antigravity = || {
+        let input = call.fields.raw_input.as_ref()?;
+        let server = input.get("ServerName")?.as_str()?;
+        let tool = input.get("ToolName")?.as_str()?;
+        Some(format!("mcp_{server}_{tool}"))
+    };
+    [call.fields.name.clone(), claude(), antigravity()]
+        .into_iter()
+        .flatten()
+        .any(|name| is_hub_tool(&name))
 }
 
 fn permission_question(request: acp::RequestPermissionRequest) -> PermissionQuestion {

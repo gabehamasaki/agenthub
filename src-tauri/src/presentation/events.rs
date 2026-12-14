@@ -1,12 +1,19 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, TaskDto};
+use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, TaskDto};
 use crate::{
     application::ports::{LiveAgent, OfficeEvents},
-    domain::{chat::ContextUsage, conversation::Entry, seat::Seat, task::Task},
+    domain::{
+        chat::ContextUsage,
+        conversation::Entry,
+        project::{Project, ProjectId},
+        seat::Seat,
+        task::Task,
+    },
 };
 
+#[derive(Clone)]
 pub struct TauriEvents(pub AppHandle);
 
 impl TauriEvents {
@@ -33,5 +40,13 @@ impl OfficeEvents for TauriEvents {
 
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>) {
         self.emit("context-changed", ContextUsageDto::new(seat, context));
+    }
+
+    fn project_changed(&self, project: &Project) {
+        self.emit("project-changed", ProjectDto::from(project.clone()));
+    }
+
+    fn proposal_changed(&self, project_id: ProjectId) {
+        self.emit("proposal-changed", project_id.0);
     }
 }

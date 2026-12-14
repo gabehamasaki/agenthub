@@ -5,10 +5,16 @@ mod presentation;
 
 use std::sync::Arc;
 
-use application::{task_runner::TaskRunner, team_scout::TeamScout};
-use infrastructure::{acp::AcpRuntime, models::CliModels, plans::CliPlans, sqlite::SqliteDatabase};
+use application::{hub::Hub, task_runner::TaskRunner};
+use infrastructure::{
+    acp::AcpRuntime,
+    hub_server::{self, HubDoor},
+    models::CliModels,
+    plans::CliPlans,
+    sqlite::SqliteDatabase,
+};
 use presentation::{
-    commands::{self, OfficeRunner, OfficeScout},
+    commands::{self, OfficeRunner},
     events::TauriEvents,
 };
 use tauri::{AppHandle, Manager, RunEvent};
@@ -21,16 +27,31 @@ pub fn run() {
             let data_directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_directory)?;
             let database = Arc::new(SqliteDatabase::open(&data_directory.join("agenthub.db"))?);
+            let events = TauriEvents(app.handle().clone());
+            let plans = CliPlans::default();
+            // Each window has its own agents, and the path of a socket cannot be long.
+            let socket = format!("agenthub-{}.sock", std::process::id());
+            let folder = app
+                .path()
+                .runtime_dir()
+                .or_else(|_| app.path().temp_dir())?;
+            let door = HubDoor::new(folder.join(socket), std::env::current_exe()?);
+            let hub = Hub::new(Arc::clone(&database), plans.clone(), events.clone());
+            let listener = door.listen()?;
+            app.manage(door.clone());
             let runner: OfficeRunner = TaskRunner::new(
                 Arc::clone(&database),
-                AcpRuntime::default(),
-                TauriEvents(app.handle().clone()),
+                AcpRuntime::default().with_hub(door.clone()),
+                events,
             );
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = hub_server::serve(listener, door, Arc::new(hub)).await {
+                    eprintln!("the agents can no longer reach the app: {error}");
+                }
+            });
             runner.fail_interrupted_tasks()?;
             app.manage(database);
             app.manage(Arc::new(runner));
-            let plans = CliPlans::default();
-            app.manage::<OfficeScout>(TeamScout::new(AcpRuntime::default(), plans.clone()));
             app.manage(plans);
             app.manage(CliModels::default());
             Ok(())
@@ -46,9 +67,13 @@ pub fn run() {
             commands::list_agents,
             commands::create_agent,
             commands::update_agent,
-            commands::propose_team,
-            commands::cancel_team_proposal,
+            commands::describe_project,
+            commands::list_candidates,
+            commands::discard_proposal,
             commands::hire_team,
+            commands::list_prompts,
+            commands::save_prompt,
+            commands::reset_prompt,
             commands::list_documents,
             commands::read_document,
             commands::list_tasks,
@@ -80,7 +105,7 @@ pub fn run() {
 async fn stop_agents_and_exit(app: AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
-    app.state::<OfficeScout>().shut_down().await;
     app.state::<CliPlans>().shut_down().await;
+    app.state::<HubDoor>().close();
     app.exit(0);
 }

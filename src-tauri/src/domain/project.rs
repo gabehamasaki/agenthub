@@ -13,6 +13,55 @@ pub struct Project {
     team_id: TeamId,
     name: String,
     path: PathBuf,
+    /// `None` until the CEO or the user describes the project.
+    brief: Option<ProjectBrief>,
+}
+
+/// What the project is. The team and the way it works follow from it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectBrief {
+    kind: String,
+    scope: String,
+    tags: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum BriefError {
+    #[error("the kind of project cannot be blank")]
+    BlankKind,
+}
+
+impl ProjectBrief {
+    /// Tags are written in lowercase, without repeating.
+    pub fn new(kind: &str, scope: &str, tags: &[String]) -> Result<Self, BriefError> {
+        let kind = kind.trim();
+        if kind.is_empty() {
+            return Err(BriefError::BlankKind);
+        }
+        let mut unique: Vec<String> = Vec::new();
+        for tag in tags.iter().map(|tag| tag.trim().to_lowercase()) {
+            if !tag.is_empty() && !unique.contains(&tag) {
+                unique.push(tag);
+            }
+        }
+        Ok(Self {
+            kind: kind.to_owned(),
+            scope: scope.trim().to_owned(),
+            tags: unique,
+        })
+    }
+
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    pub fn scope(&self) -> &str {
+        &self.scope
+    }
+
+    pub fn tags(&self) -> &[String] {
+        &self.tags
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -37,21 +86,37 @@ impl Project {
             team_id,
             name.to_owned(),
             path,
+            None,
         ))
     }
 
     /// Rebuilds a project that was already validated when it was created.
-    pub fn restore(id: ProjectId, team_id: TeamId, name: String, path: PathBuf) -> Self {
+    pub fn restore(
+        id: ProjectId,
+        team_id: TeamId,
+        name: String,
+        path: PathBuf,
+        brief: Option<ProjectBrief>,
+    ) -> Self {
         Self {
             id,
             team_id,
             name,
             path,
+            brief,
         }
     }
 
     pub fn assign_team(&mut self, team_id: TeamId) {
         self.team_id = team_id;
+    }
+
+    pub fn describe(&mut self, brief: ProjectBrief) {
+        self.brief = Some(brief);
+    }
+
+    pub fn brief(&self) -> Option<&ProjectBrief> {
+        self.brief.as_ref()
     }
 
     pub fn id(&self) -> ProjectId {
@@ -83,6 +148,18 @@ mod tests {
     fn trims_the_name() {
         let project = create("  AgentHub ", "/work/agenthub").unwrap();
         assert_eq!(project.name(), "AgentHub");
+    }
+
+    #[test]
+    fn a_brief_needs_a_kind_and_keeps_each_tag_once() {
+        let tags = ["Pixel Art".to_owned(), " pixel art ".into(), " ".into()];
+        let brief = ProjectBrief::new(" Jogo ", "", &tags).unwrap();
+        assert_eq!(brief.kind(), "Jogo");
+        assert_eq!(brief.tags(), ["pixel art"]);
+        assert_eq!(
+            ProjectBrief::new(" ", "x", &tags),
+            Err(BriefError::BlankKind)
+        );
     }
 
     #[test]

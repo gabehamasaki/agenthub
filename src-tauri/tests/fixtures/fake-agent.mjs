@@ -1,4 +1,5 @@
 // A minimal ACP agent. The prompt text chooses what it does.
+import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -24,6 +25,29 @@ const configOptions = () => [
   ...(model === "big" ? [select("effort", "thought_level", "low", ["low", "high"])] : []),
 ];
 
+let mcpServers = [];
+
+/** Calls a tool of the MCP server that came with the session and says the answers. */
+function callHub(sessionId, name, end) {
+  const [{ command, args, env }] = mcpServers;
+  const variables = Object.fromEntries(env.map(({ name, value }) => [name, value]));
+  const server = spawn(command, args, { env: variables, stdio: ["pipe", "pipe", "inherit"] });
+  const ask = (message) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  ask({ id: 1, method: "server/discover" });
+  ask({ id: 2, method: "initialize", params: { protocolVersion: "2025-11-25" } });
+  ask({ method: "notifications/initialized" });
+  ask({ id: 3, method: "tools/list" });
+  ask({ id: 4, method: "tools/call", params: { name, arguments: {} } });
+  createInterface({ input: server.stdout }).on("line", (line) => {
+    const { id, result, error } = JSON.parse(line);
+    log(`hub ${id} ${error?.code ?? result.protocolVersion ?? result.tools?.length ?? JSON.stringify(result)}`);
+    if (id !== 4) return;
+    log(`server ${JSON.stringify(variables)}`);
+    server.stdin.end();
+    server.on("exit", () => end("end_turn"));
+  });
+}
+
 let runningPrompt;
 let permissionPrompt;
 
@@ -38,14 +62,20 @@ function prompt(id, { sessionId, prompt: [{ text }] }) {
     runningPrompt = { id, text };
     return say(sessionId, "working");
   }
-  if (text === "permission") {
+  if (text.startsWith("hub ")) return callHub(sessionId, text.slice(4), end);
+  if (text.startsWith("permission")) {
+    // "permission <name>" tells the name like Claude, "permission input <server> <tool>" like
+    // Antigravity.
+    const [, name, server, tool] = text.split(" ");
+    const named = { name: name === "input" ? "call_mcp_tool" : name };
+    const rawInput = name === "input" ? { ServerName: server, ToolName: tool } : { command: "mkdir docs" };
     permissionPrompt = { id, sessionId };
     return send({
       id: "permission-1",
       method: "session/request_permission",
       params: {
         sessionId,
-        toolCall: { toolCallId: "call", title: "Terminal", rawInput: { command: "mkdir docs" } },
+        toolCall: { toolCallId: "call", title: "Terminal", ...named, rawInput },
         options: [
           { optionId: "yes", name: "Allow", kind: "allow_once" },
           { optionId: "no", name: "Deny", kind: "reject_once" },
@@ -69,6 +99,7 @@ const handlers = {
       return send({ id, error: { code: -32000, message: "Authentication required" } });
     }
     log(`new ${JSON.stringify(params.systemPrompt ?? params._meta)}`);
+    mcpServers = params.mcpServers;
     log(`started in ${process.cwd()}`);
     send({ id, result: { sessionId: "fresh", configOptions: configOptions() } });
   },
@@ -76,6 +107,7 @@ const handlers = {
     if (params.sessionId === "missing") {
       return send({ id, error: { code: -32002, message: "Resource not found" } });
     }
+    mcpServers = params.mcpServers;
     // Like Claude, a resumed chat keeps the last model it used.
     model = "big";
     send({ id, result: { configOptions: configOptions() } });

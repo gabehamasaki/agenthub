@@ -1,0 +1,343 @@
+use std::sync::{Arc, Mutex};
+
+use agenthub_lib::{
+    application::{
+        create_agent::create_agent,
+        create_ceo::create_ceo,
+        create_project::create_project,
+        hire_team::{HireTeamError, hire_team},
+        hub::{Hub, HubError, TOOL_NAMES},
+        ports::{LiveAgent, LoginError, OfficeEvents, PlanAccounts, PlanLimit, RuntimeError},
+        prompts::{PromptError, list_prompts, reset_prompt, save_prompt},
+        team_choice::TeamChoice,
+    },
+    domain::{
+        agent::{Agent, AgentError, AgentProfile, Outfit, Provider},
+        chat::ContextUsage,
+        conversation::Entry,
+        hiring::{Candidate, NewMember},
+        project::{Project, ProjectId},
+        repositories::{AgentRepository, ProjectRepository, ProposalRepository},
+        seat::Seat,
+        task::Task,
+    },
+    infrastructure::sqlite::SqliteDatabase,
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+struct FakeAccounts {
+    has_antigravity: bool,
+}
+
+impl PlanAccounts for FakeAccounts {
+    async fn limits(&self, _: Provider) -> Result<Vec<PlanLimit>, RuntimeError> {
+        match self.has_antigravity {
+            true => Ok(Vec::new()),
+            false => Err(RuntimeError::LoginRequired),
+        }
+    }
+
+    async fn start_login(&self, _: Provider) -> Result<String, RuntimeError> {
+        unreachable!("agents never log in")
+    }
+
+    async fn finish_login(&self, _: Provider, _: &str) -> Result<(), LoginError> {
+        unreachable!("agents never log in")
+    }
+}
+
+#[derive(Clone, Default)]
+struct RecordedEvents(Arc<Mutex<Vec<&'static str>>>);
+
+impl OfficeEvents for RecordedEvents {
+    fn task_changed(&self, _: &Task) {}
+    fn entry_changed(&self, _: Seat, _: &Entry) {}
+    fn agent_changed(&self, _: &LiveAgent) {}
+    fn context_changed(&self, _: Seat, _: Option<ContextUsage>) {}
+    fn project_changed(&self, _: &Project) {
+        self.0.lock().unwrap().push("project");
+    }
+    fn proposal_changed(&self, _: ProjectId) {
+        self.0.lock().unwrap().push("proposal");
+    }
+}
+
+struct Office {
+    directory: TempDir,
+    db: Arc<SqliteDatabase>,
+    hub: Hub<SqliteDatabase, FakeAccounts, RecordedEvents>,
+    events: RecordedEvents,
+    project: Project,
+    ceo: Agent,
+    zeca: Agent,
+}
+
+impl Office {
+    fn open(has_antigravity: bool) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let db = Arc::new(SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap());
+        let team = TeamChoice::New {
+            name: "Produto".into(),
+        };
+        let path = directory.path().join("shop");
+        std::fs::create_dir(&path).unwrap();
+        let project = create_project(&*db, &*db, "Loja", path, team).unwrap();
+        let ceo = create_ceo(&*db, "Bento".into(), Provider::Claude, None).unwrap();
+        let profile = AgentProfile {
+            name: "Zeca".into(),
+            role_title: "Dev".into(),
+            instructions: "Escreva testes.".into(),
+            outfit: Outfit::Dev,
+            provider: Provider::Claude,
+            model: None,
+        };
+        let zeca = create_agent(&*db, &*db, project.team_id(), profile, None).unwrap();
+        let events = RecordedEvents::default();
+        let accounts = FakeAccounts { has_antigravity };
+        let hub = Hub::new(Arc::clone(&db), accounts, events.clone());
+        Self {
+            directory,
+            db,
+            hub,
+            events,
+            project,
+            ceo,
+            zeca,
+        }
+    }
+
+    async fn call(&self, agent: &Agent, tool: &str, input: Value) -> Result<String, HubError> {
+        let seat = Seat {
+            project_id: self.project.id(),
+            agent_id: agent.id(),
+        };
+        self.hub.call(seat, tool, input).await
+    }
+
+    fn proposal(&self) -> Vec<Candidate> {
+        self.db.proposal_of(self.project.id()).unwrap()
+    }
+
+    fn members(&self) -> Vec<NewMember> {
+        self.proposal().into_iter().map(|c| c.member).collect()
+    }
+
+    fn team(&self) -> Vec<Agent> {
+        self.db.list_by_team(self.project.team_id()).unwrap()
+    }
+}
+
+fn person(key: &str, reports_to: Option<&str>) -> Value {
+    json!({
+        "key": key, "role": format!("Cargo {key}"), "instructions": "Rode pnpm test.",
+        "outfit": "dev", "cli": "claude", "reportsTo": reports_to, "reason": "Há testes.",
+    })
+}
+
+fn refusal(result: Result<String, HubError>) -> String {
+    match result {
+        Err(HubError::Refused(reason)) => reason,
+        other => panic!("expected a refusal: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
+    let office = Office::open(true);
+    let names = |agent: &Agent| -> Vec<_> {
+        let seat = Seat {
+            project_id: office.project.id(),
+            agent_id: agent.id(),
+        };
+        let tools = office.hub.tools(seat).unwrap();
+        tools.into_iter().map(|tool| tool.name).collect()
+    };
+    assert_eq!(names(&office.ceo), TOOL_NAMES);
+    assert_eq!(
+        names(&office.zeca),
+        ["view_project", "list_files", "use_skill"]
+    );
+
+    let hire = json!({ "agents": [person("qa", None)] });
+    refusal(office.call(&office.zeca, "request_hire", hire).await);
+    let onboarding = json!({ "name": "onboarding" });
+    refusal(
+        office
+            .call(&office.zeca, "use_skill", onboarding.clone())
+            .await,
+    );
+    let readme = json!({ "name": "readme" });
+    assert!(office.call(&office.zeca, "use_skill", readme).await.is_ok());
+    assert!(
+        office
+            .call(&office.ceo, "use_skill", onboarding)
+            .await
+            .unwrap()
+            .contains("request_hire")
+    );
+}
+
+#[tokio::test]
+async fn the_ceo_describes_the_project() {
+    let office = Office::open(true);
+    let description = json!({ "kind": "Loja online", "scope": "Vende café.", "tags": ["React"] });
+    office
+        .call(&office.ceo, "describe_project", description)
+        .await
+        .unwrap();
+
+    let project = ProjectRepository::find(&*office.db, office.project.id())
+        .unwrap()
+        .unwrap();
+    let brief = project.brief().unwrap();
+    assert_eq!(
+        (brief.kind(), brief.scope()),
+        ("Loja online", "Vende café.")
+    );
+    assert_eq!(brief.tags(), ["react"]);
+    let view = office.call(&office.zeca, "view_project", json!({})).await;
+    assert!(view.unwrap().contains("Vende café."));
+
+    let blank = json!({ "kind": " ", "scope": "", "tags": [] });
+    refusal(office.call(&office.ceo, "describe_project", blank).await);
+    assert_eq!(*office.events.0.lock().unwrap(), ["project"]);
+}
+
+#[tokio::test]
+async fn lists_the_files_without_the_terminal() {
+    let office = Office::open(true);
+    let list = || office.call(&office.zeca, "list_files", json!({}));
+    assert_eq!(list().await.unwrap(), "The folder is empty.");
+    std::fs::write(office.directory.path().join("shop/index.ts"), "").unwrap();
+    assert_eq!(list().await.unwrap(), "index.ts");
+}
+
+#[tokio::test]
+async fn a_proposal_hires_only_after_the_approval() {
+    let office = Office::open(true);
+    let mut qa = person("qa", Some("lead"));
+    qa["outfit"] = "qa".into();
+    qa["cli"] = "antigravity".into();
+    // In any order, with people from the team and the CEO by name.
+    let agents = [
+        qa,
+        person("lead", Some("Bento")),
+        person("dev", Some("Zeca")),
+    ];
+    office
+        .call(&office.ceo, "request_hire", json!({ "agents": agents }))
+        .await
+        .unwrap();
+
+    assert_eq!(office.team(), std::slice::from_ref(&office.zeca));
+    assert_eq!(office.proposal()[0].reason, "Há testes.");
+    assert_eq!(*office.events.0.lock().unwrap(), ["proposal"]);
+    let members = office.members();
+    hire_team(&*office.db, office.project.id(), members.clone()).unwrap();
+
+    let team = office.team();
+    let hired = &team[1..];
+    let profiles: Vec<_> = hired.iter().map(|agent| agent.profile().clone()).collect();
+    let proposed: Vec<_> = members.into_iter().map(|member| member.profile).collect();
+    assert_eq!(profiles, proposed);
+    assert_eq!(profiles[0].outfit, Outfit::Qa);
+    assert_eq!(profiles[0].provider, Provider::Antigravity);
+    let managers: Vec<_> = hired.iter().map(|agent| agent.reports_to()).collect();
+    assert_eq!(
+        managers,
+        [Some(hired[1].id()), None, Some(office.zeca.id())]
+    );
+    let mut names: Vec<_> = team.iter().map(|agent| &agent.profile().name).collect();
+    names.push(&office.ceo.profile().name);
+    names.sort();
+    names.dedup();
+    assert_eq!(names.len(), 5);
+    assert_eq!(office.proposal(), []);
+}
+
+#[tokio::test]
+async fn a_refused_proposal_tells_why_and_keeps_the_open_one() {
+    let office = Office::open(false);
+    let open = json!({ "agents": [person("qa", None)] });
+    office
+        .call(&office.ceo, "request_hire", open)
+        .await
+        .unwrap();
+    let before = office.proposal();
+
+    let mut unavailable_cli = person("lead", None);
+    unavailable_cli["cli"] = "antigravity".into();
+    let mut without_role = person("lead", None);
+    without_role["role"] = " ".into();
+    for (agents, reason) in [
+        (vec![], "nobody"),
+        (vec![person("dev", Some("ghost"))], "ghost"),
+        (vec![person("a", Some("b")), person("b", Some("a"))], ""),
+        (vec![person("a", None), person("a", None)], "repeated key"),
+        (vec![unavailable_cli], "unavailable CLI"),
+        (vec![without_role], ""),
+        (vec![json!({ "key": "a" })], "missing field"),
+    ] {
+        let input = json!({ "agents": agents });
+        let refused = refusal(office.call(&office.ceo, "request_hire", input).await);
+        assert!(refused.contains(reason), "{refused}");
+    }
+    assert_eq!(office.proposal(), before);
+}
+
+#[tokio::test]
+async fn hires_nobody_when_someone_is_invalid() {
+    let office = Office::open(true);
+    let agents = [person("lead", None), person("dev", Some("lead"))];
+    office
+        .call(&office.ceo, "request_hire", json!({ "agents": agents }))
+        .await
+        .unwrap();
+    let mut members = office.members();
+    members[1].profile.name = " ".into();
+
+    let result = hire_team(&*office.db, office.project.id(), members);
+    assert!(matches!(
+        result,
+        Err(HireTeamError::Invalid(AgentError::BlankName))
+    ));
+    assert_eq!(office.team(), std::slice::from_ref(&office.zeca));
+    assert_eq!(office.proposal().len(), 2);
+}
+
+#[tokio::test]
+async fn an_edited_skill_reaches_the_agent_until_it_is_reset() {
+    let office = Office::open(true);
+    let read = || office.call(&office.zeca, "use_skill", json!({ "name": "readme" }));
+    let default = read().await.unwrap();
+    save_prompt(&*office.db, "readme", "Escreva uma linha.").unwrap();
+    assert_eq!(read().await.unwrap(), "Escreva uma linha.");
+    let edited: Vec<_> = list_prompts(&*office.db)
+        .unwrap()
+        .into_iter()
+        .filter(|current| current.is_edited)
+        .map(|current| current.prompt.id)
+        .collect();
+    assert_eq!(edited, ["readme"]);
+
+    reset_prompt(&*office.db, "readme").unwrap();
+    assert_eq!(read().await.unwrap(), default);
+    // Saving the default is the same as never editing.
+    save_prompt(&*office.db, "readme", &default).unwrap();
+    assert!(
+        list_prompts(&*office.db)
+            .unwrap()
+            .iter()
+            .all(|p| !p.is_edited)
+    );
+
+    assert!(matches!(
+        save_prompt(&*office.db, "readme", " "),
+        Err(PromptError::Blank)
+    ));
+    assert!(matches!(
+        save_prompt(&*office.db, "ghost", "x"),
+        Err(PromptError::NotFound(_))
+    ));
+}

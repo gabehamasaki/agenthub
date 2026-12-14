@@ -1,0 +1,164 @@
+//! What the app tells the agents. The user can edit every text; the ones in `prompts/` are the
+//! defaults.
+
+use crate::domain::repositories::{PromptRepository, RepositoryError};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptKind {
+    /// Sent by the app itself.
+    Base,
+    /// Read by the agents, through the `use_skill` tool, when they need it.
+    Skill { only_ceo: bool },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Prompt {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub kind: PromptKind,
+    /// For a skill, agents choose by it.
+    pub description: &'static str,
+    /// Names that the app replaces, written between braces in the text.
+    pub placeholders: &'static [&'static str],
+    default_text: &'static str,
+}
+
+pub const ROLE: &Prompt = &PROMPTS[3];
+pub const CEO: &Prompt = &PROMPTS[4];
+pub const CONTINUATION: &Prompt = &PROMPTS[5];
+pub const HANDOFF: &Prompt = &PROMPTS[6];
+
+const PROMPTS: &[Prompt] = &[
+    Prompt {
+        id: "onboarding",
+        title: "Onboarding",
+        kind: PromptKind::Skill { only_ceo: true },
+        description: "Conhecer um projeto, descrevê-lo e propor o primeiro time.",
+        placeholders: &[],
+        default_text: include_str!("prompts/onboarding.md"),
+    },
+    Prompt {
+        id: "hiring",
+        title: "Contratação",
+        kind: PromptKind::Skill { only_ceo: true },
+        description: "Propor novas contratações ou mudar uma proposta em aberto.",
+        placeholders: &[],
+        default_text: include_str!("prompts/hiring.md"),
+    },
+    Prompt {
+        id: "readme",
+        title: "README",
+        kind: PromptKind::Skill { only_ceo: false },
+        description: "Escrever ou atualizar o README do projeto.",
+        placeholders: &[],
+        default_text: include_str!("prompts/readme.md"),
+    },
+    Prompt {
+        id: "role",
+        title: "Guaxinim do time",
+        kind: PromptKind::Base,
+        description: "Quem é cada guaxinim do time. Acompanha todas as mensagens.",
+        placeholders: &["name", "role", "project", "brief", "instructions", "skills"],
+        default_text: include_str!("prompts/role.md"),
+    },
+    Prompt {
+        id: "ceo",
+        title: "CEO",
+        kind: PromptKind::Base,
+        description: "Quem é o CEO. Acompanha todas as mensagens.",
+        placeholders: &["name", "project", "brief", "instructions", "skills"],
+        default_text: include_str!("prompts/ceo.md"),
+    },
+    Prompt {
+        id: "continuation",
+        title: "Chat novo",
+        kind: PromptKind::Base,
+        description: "Entrega ao chat novo a nota que o guaxinim deixou no anterior.",
+        placeholders: &["note"],
+        default_text: include_str!("prompts/continuation.md"),
+    },
+    Prompt {
+        id: "handoff",
+        title: "Nota de passagem",
+        kind: PromptKind::Base,
+        description: "Pede a nota de passagem quando o contexto do chat enche.",
+        placeholders: &[],
+        default_text: include_str!("prompts/handoff.md"),
+    },
+];
+
+#[derive(Debug, thiserror::Error)]
+pub enum PromptError {
+    #[error("unknown prompt: {0}")]
+    NotFound(String),
+    #[error("a prompt cannot be blank")]
+    Blank,
+    #[error(transparent)]
+    Repository(#[from] RepositoryError),
+}
+
+/// A prompt as it is in use.
+pub struct CurrentPrompt {
+    pub prompt: &'static Prompt,
+    pub text: String,
+    pub is_edited: bool,
+}
+
+pub fn list_prompts(store: &impl PromptRepository) -> Result<Vec<CurrentPrompt>, RepositoryError> {
+    PROMPTS
+        .iter()
+        .map(|prompt| {
+            let edited = store.edited_prompt(prompt.id)?;
+            Ok(CurrentPrompt {
+                prompt,
+                is_edited: edited.is_some(),
+                text: edited.unwrap_or_else(|| prompt.default_text.to_owned()),
+            })
+        })
+        .collect()
+}
+
+/// The default text is not stored, so that it keeps following the app's own version.
+pub fn save_prompt(store: &impl PromptRepository, id: &str, text: &str) -> Result<(), PromptError> {
+    let prompt = PROMPTS
+        .iter()
+        .find(|prompt| prompt.id == id)
+        .ok_or_else(|| PromptError::NotFound(id.into()))?;
+    if text.trim().is_empty() {
+        return Err(PromptError::Blank);
+    }
+    if text.trim() == prompt.default_text.trim() {
+        return Ok(store.forget_prompt(id)?);
+    }
+    Ok(store.save_prompt(id, text)?)
+}
+
+pub fn reset_prompt(store: &impl PromptRepository, id: &str) -> Result<(), RepositoryError> {
+    store.forget_prompt(id)
+}
+
+pub fn skills_for(is_ceo: bool) -> impl Iterator<Item = &'static Prompt> {
+    PROMPTS.iter().filter(move |prompt| match prompt.kind {
+        PromptKind::Base => false,
+        PromptKind::Skill { only_ceo } => is_ceo || !only_ceo,
+    })
+}
+
+/// The text in use, with each `{name}` replaced by its value.
+pub fn render(
+    store: &impl PromptRepository,
+    prompt: &Prompt,
+    values: &[(&str, &str)],
+) -> Result<String, RepositoryError> {
+    let mut text = store
+        .edited_prompt(prompt.id)?
+        .unwrap_or_else(|| prompt.default_text.to_owned());
+    for (name, value) in values {
+        text = text.replace(&format!("{{{name}}}"), value.trim());
+    }
+    // An empty value leaves its blank lines behind.
+    while text.contains("\n\n\n") {
+        text = text.replace("\n\n\n", "\n\n");
+    }
+    Ok(text.trim().to_owned())
+}

@@ -10,18 +10,22 @@ use std::{
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
-use super::ports::{
-    AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission, PermissionQuestion,
-    RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
+use super::{
+    hub::describe_skills,
+    ports::{
+        AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
+        PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
+    },
+    prompts::{self, render},
 };
 use crate::domain::{
     agent::{Agent, Provider},
     chat::Chat,
     conversation::{Entry, EntryContent, ToolKind, ToolStatus},
-    project::Project,
+    project::{Project, ProjectBrief},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-        RepositoryError, TaskRepository,
+        PromptRepository, RepositoryError, TaskRepository,
     },
     seat::Seat,
     task::{Task, TaskError, TaskFailure, TaskId},
@@ -33,6 +37,7 @@ pub trait WorkStore:
     + TaskRepository
     + ConversationRepository
     + ChatRepository
+    + PromptRepository
     + Send
     + Sync
     + 'static
@@ -45,21 +50,12 @@ impl<T> WorkStore for T where
         + TaskRepository
         + ConversationRepository
         + ChatRepository
+        + PromptRepository
         + Send
         + Sync
         + 'static
 {
 }
-
-/// Asks for the note that the agent's next chat starts from.
-pub const HANDOFF_PROMPT: &str = "\
-This chat is about to be replaced by a new one, and you will only remember what you write now. \
-Do not use tools. Write a handoff note to yourself with at most 400 words, all of it, headings \
-included, in the language the user speaks. Use these headings, translated: Goal; Decisions and user preferences; State of the work (files \
-touched and what changed); Next steps. Include only facts from this chat, carry over what still \
-matters from a previous note, keep exact names, paths and values, and leave a heading empty rather \
-than guess. Leave out your role and the instructions from configuration files such as CLAUDE.md: \
-you will receive them again. Reply with the note alone.";
 
 #[derive(Debug, thiserror::Error)]
 pub enum TaskRunnerError {
@@ -325,7 +321,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             return Ok(());
         };
         self.show_activity(seat, AgentActivity::WritingHandoff);
-        let request = self.turn_request(agent, project, Some(&chat), HANDOFF_PROMPT)?;
+        let prompt = render(&*self.store, prompts::HANDOFF, &[])?;
+        let request = self.turn_request(agent, project, Some(&chat), &prompt)?;
         let listener = Arc::new(HandoffListener {
             session_id: chat.session_id,
             cancel: cancel.clone(),
@@ -362,13 +359,45 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let seat = Seat::of(agent, project);
         let handoff = self.store.latest_handoff(seat)?;
         Ok(TurnRequest {
+            seat,
             provider: agent.profile().provider,
             model: agent.profile().model.clone(),
             directory: project.path().to_owned(),
-            role_instructions: role_instructions(agent, project, handoff.as_deref()),
+            role_instructions: self.role_instructions(agent, project, handoff.as_deref())?,
             session_id: chat.map(|chat| chat.session_id.clone()),
             prompt: prompt.to_owned(),
         })
+    }
+
+    fn role_instructions(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        handoff: Option<&str>,
+    ) -> Result<String, RepositoryError> {
+        let profile = agent.profile();
+        let prompt = match agent.is_ceo() {
+            true => prompts::CEO,
+            false => prompts::ROLE,
+        };
+        let brief = project.brief().map(describe_brief).unwrap_or_default();
+        let role = render(
+            &*self.store,
+            prompt,
+            &[
+                ("name", &profile.name),
+                ("role", &profile.role_title),
+                ("project", project.name()),
+                ("brief", &brief),
+                ("skills", &describe_skills(agent.is_ceo())),
+                ("instructions", &profile.instructions),
+            ],
+        )?;
+        let Some(note) = handoff else {
+            return Ok(role);
+        };
+        let continuation = render(&*self.store, prompts::CONTINUATION, &[("note", note)])?;
+        Ok(format!("{role}\n\n{continuation}"))
     }
 
     fn save_task(&self, task: &Task) -> Result<(), TaskRunnerError> {
@@ -403,32 +432,24 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     }
 }
 
+fn describe_brief(brief: &ProjectBrief) -> String {
+    let tags = brief.tags().join(", ");
+    let lines = [
+        ("Tipo do projeto", brief.kind()),
+        ("Escopo", brief.scope()),
+        ("Tags", &tags),
+    ];
+    let lines: Vec<_> = lines
+        .iter()
+        .filter(|(_, value)| !value.is_empty())
+        .map(|(label, value)| format!("{label}: {value}"))
+        .collect();
+    lines.join("\n")
+}
+
 struct Started {
     task: Task,
     cancel: CancellationToken,
-}
-
-fn role_instructions(agent: &Agent, project: &Project, handoff: Option<&str>) -> String {
-    let profile = agent.profile();
-    let place = match agent.is_ceo() {
-        true => "company that owns",
-        false => "team working on",
-    };
-    let role = format!(
-        "You are {}, {} of the {place} the project \"{}\".\n\n{}",
-        profile.name,
-        profile.role_title,
-        project.name(),
-        profile.instructions
-    );
-    let role = role.trim_end();
-    match handoff {
-        None => role.to_owned(),
-        Some(note) => format!(
-            "{role}\n\nYou are continuing earlier work in a new chat. \
-             This is the note you left for yourself:\n\n{note}"
-        ),
-    }
 }
 
 impl From<RuntimeError> for TaskFailure {

@@ -6,11 +6,14 @@ use crate::domain::{
     agent::{ModelChoice, Provider},
     chat::ContextUsage,
     conversation::{Entry, ToolKind, ToolStatus},
+    project::{Project, ProjectId},
     seat::Seat,
     task::Task,
 };
 
 pub struct TurnRequest {
+    /// Who works and where, for the tools that the app gives to the agent.
+    pub seat: Seat,
     pub provider: Provider,
     pub model: Option<ModelChoice>,
     pub directory: PathBuf,
@@ -140,6 +143,8 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn agent_changed(&self, agent: &LiveAgent);
     /// `None` when the seat has no chat or the new one was not measured yet.
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>);
+    fn project_changed(&self, project: &Project);
+    fn proposal_changed(&self, project_id: ProjectId);
 }
 
 /// A model the user can give to an agent.

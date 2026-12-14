@@ -13,14 +13,17 @@ use agenthub_lib::{
         TurnUpdate,
     },
     domain::{
-        agent::{ModelChoice, Provider},
+        agent::{AgentId, ModelChoice, Provider},
         chat::ContextUsage,
         conversation::{ToolKind, ToolStatus},
+        project::ProjectId,
+        seat::Seat,
     },
     infrastructure::acp::AcpRuntime,
 };
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 #[derive(Default)]
 struct Recorder {
@@ -61,6 +64,10 @@ impl Setup {
 
     fn request(&self, prompt: &str) -> TurnRequest {
         TurnRequest {
+            seat: Seat {
+                project_id: ProjectId(Uuid::new_v4()),
+                agent_id: AgentId(Uuid::new_v4()),
+            },
             provider: Provider::Claude,
             model: None,
             directory: self.directory.path().into(),
@@ -286,4 +293,24 @@ async fn explains_why_a_turn_failed() {
     setup.config = AcpAgentConfig::new("not-an-agent");
     let (missing, _) = setup.run(setup.request("hello"), Recorder::default()).await;
     assert!(matches!(missing, Err(RuntimeError::ProgramNotFound(_))));
+}
+
+#[tokio::test]
+async fn only_the_tools_of_the_hub_skip_the_permission() {
+    for (tool, is_allowed) in [
+        ("mcp_agenthub_use_skill", true),
+        ("input agenthub use_skill", true),
+        ("input agenthub rm", false),
+        ("input other use_skill", false),
+        ("mcp__agenthub__use_skill", true),
+        ("mcp_agenthub_rm", false),
+        ("mcp_agenthub2_use_skill", false),
+        ("use_skill", false),
+    ] {
+        let setup = Setup::new();
+        let request = setup.request(&format!("permission {tool}"));
+        let (_, recorder) = setup.run(request, Recorder::default()).await;
+        let asked = !recorder.questions.lock().unwrap().is_empty();
+        assert_eq!(asked, !is_allowed, "{tool}");
+    }
 }
