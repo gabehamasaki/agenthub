@@ -4,7 +4,7 @@ use tauri::State;
 use uuid::Uuid;
 
 use super::{
-    dto::{AgentDto, AgentInput, EntryDto, LiveAgentDto, ProjectDto, TaskDto},
+    dto::{AgentDto, AgentInput, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, TaskDto},
     error::CommandError,
     events::TauriEvents,
 };
@@ -14,7 +14,8 @@ use crate::{
         agent::AgentId,
         project::ProjectId,
         repositories::{
-            AgentRepository, ConversationRepository, ProjectRepository, TaskRepository,
+            AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
+            TaskRepository,
         },
         task::TaskId,
     },
@@ -60,7 +61,7 @@ pub fn create_agent(
         &**database,
         &**database,
         ProjectId(project_id),
-        agent.into(),
+        agent.try_into()?,
         manager,
     )?;
     Ok(created.into())
@@ -76,7 +77,7 @@ pub fn update_agent(
     let updated = application::update_agent::update_agent(
         &**database,
         AgentId(agent_id),
-        agent.into(),
+        agent.try_into()?,
         manager,
     )?;
     Ok(updated.into())
@@ -125,6 +126,17 @@ pub fn cancel_task(
 #[tauri::command(async)]
 pub fn list_working_agents(runner: State<'_, Arc<OfficeRunner>>) -> Vec<LiveAgentDto> {
     runner.working_agents().iter().map(Into::into).collect()
+}
+
+#[tauri::command(async)]
+pub fn list_context_usage(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<Vec<ContextUsageDto>, CommandError> {
+    let chats = database.current_chats()?;
+    Ok(chats
+        .iter()
+        .map(|chat| ContextUsageDto::new(chat.agent_id, chat.context))
+        .collect())
 }
 
 #[tauri::command(async)]

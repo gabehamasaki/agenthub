@@ -1,10 +1,10 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::dto::{EntryDto, LiveAgentDto, TaskDto};
+use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, TaskDto};
 use crate::{
     application::ports::{LiveAgent, OfficeEvents},
-    domain::{agent::AgentId, conversation::Entry, task::Task},
+    domain::{agent::AgentId, chat::ContextUsage, conversation::Entry, task::Task},
 };
 
 pub struct TauriEvents(pub AppHandle);
@@ -29,5 +29,9 @@ impl OfficeEvents for TauriEvents {
 
     fn agent_changed(&self, agent: &LiveAgent) {
         self.emit("agent-changed", LiveAgentDto::from(agent));
+    }
+
+    fn context_changed(&self, agent_id: AgentId, context: Option<ContextUsage>) {
+        self.emit("context-changed", ContextUsageDto::new(agent_id, context));
     }
 }

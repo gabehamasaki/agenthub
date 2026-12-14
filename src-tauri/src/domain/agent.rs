@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::project::ProjectId;
+use super::{chat::ContextLimit, project::ProjectId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgentId(pub Uuid);
@@ -27,6 +27,7 @@ pub struct AgentProfile {
     pub instructions: String,
     pub outfit: Outfit,
     pub provider: Provider,
+    pub context_limit: ContextLimit,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,6 +144,7 @@ mod tests {
             instructions: String::new(),
             outfit: Outfit::Dev,
             provider: Provider::Claude,
+            context_limit: ContextLimit::new(120_000).unwrap(),
         }
     }
 

@@ -11,12 +11,12 @@ use agenthub_lib::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
         },
-        task_runner::{TaskRunner, TaskRunnerError},
+        task_runner::{HANDOFF_PROMPT, TaskRunner, TaskRunnerError},
         update_agent::update_agent,
     },
     domain::{
         agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
-        chat::ContextUsage,
+        chat::{ContextLimit, ContextUsage},
         conversation::{Entry, EntryContent, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         task::{Task, TaskFailure, TaskId, TaskStatus},
@@ -36,6 +36,71 @@ struct ScriptedRuntime {
     requests: Arc<Mutex<Vec<ReceivedTurn>>>,
     /// "wait" prompts finish only when the test adds a permit.
     gate: Arc<Semaphore>,
+    handoff: Arc<Mutex<Handoff>>,
+}
+
+/// How the agent reacts when asked for a handoff note.
+#[derive(Clone, Copy, Default)]
+enum Handoff {
+    #[default]
+    Write,
+    TryTools,
+    Crash,
+    LoseChat,
+    Stall,
+}
+
+impl ScriptedRuntime {
+    async fn write_handoff(
+        &self,
+        session_id: String,
+        cancel: CancellationToken,
+        observer: Arc<impl TurnObserver>,
+    ) -> Result<TurnOutcome, RuntimeError> {
+        let handoff = *self.handoff.lock().unwrap();
+        let session_id = match handoff {
+            Handoff::LoseChat => "chat-2".into(),
+            _ => session_id,
+        };
+        observer.on_update(TurnUpdate::ChatOpened { session_id });
+        match handoff {
+            Handoff::Crash => return Err(RuntimeError::Unexpected("exit status 1".into())),
+            Handoff::Stall => {
+                cancel.cancelled().await;
+                return Ok(TurnOutcome::Cancelled);
+            }
+            Handoff::TryTools => {
+                observer.on_update(TurnUpdate::Text("Vou abrir o arquivo.".into()));
+                observer.on_update(TurnUpdate::Tool {
+                    call_id: "call".into(),
+                    title: None,
+                    status: None,
+                });
+                let answer = observer.ask_permission(permission_question()).await;
+                assert_eq!(answer.as_deref(), Some("no"));
+            }
+            Handoff::Write | Handoff::LoseChat => {}
+        }
+        observer.on_update(TurnUpdate::Text("Falta ".into()));
+        observer.on_update(TurnUpdate::Text("o cupom.\n".into()));
+        Ok(TurnOutcome::Completed)
+    }
+}
+
+fn permission_question() -> PermissionQuestion {
+    let option = |id: &str, kind| PermissionOption {
+        id: id.into(),
+        label: id.into(),
+        kind,
+    };
+    PermissionQuestion {
+        title: "mkdir docs".into(),
+        detail: None,
+        options: vec![
+            option("yes", PermissionKind::AllowOnce),
+            option("no", PermissionKind::RejectOnce),
+        ],
+    }
 }
 
 impl AgentRuntime for ScriptedRuntime {
@@ -50,6 +115,10 @@ impl AgentRuntime for ScriptedRuntime {
             request.session_id.clone(),
             request.role_instructions,
         ));
+        if request.prompt == HANDOFF_PROMPT {
+            let session_id = request.session_id.expect("a handoff needs a chat");
+            return self.write_handoff(session_id, cancel, observer).await;
+        }
         let session_id = match request.prompt.as_str() {
             "lose chat" => "chat-2".to_owned(),
             _ => request.session_id.unwrap_or("chat-1".into()),
@@ -70,21 +139,7 @@ impl AgentRuntime for ScriptedRuntime {
                 Ok(TurnOutcome::Completed)
             }
             "ask" => {
-                let option = |id: &str, kind| PermissionOption {
-                    id: id.into(),
-                    label: id.into(),
-                    kind,
-                };
-                let answer = observer
-                    .ask_permission(PermissionQuestion {
-                        title: "mkdir docs".into(),
-                        detail: None,
-                        options: vec![
-                            option("yes", PermissionKind::AllowOnce),
-                            option("no", PermissionKind::RejectOnce),
-                        ],
-                    })
-                    .await;
+                let answer = observer.ask_permission(permission_question()).await;
                 let Some(answer) = answer else {
                     return Ok(TurnOutcome::Cancelled);
                 };
@@ -92,6 +147,16 @@ impl AgentRuntime for ScriptedRuntime {
                 Ok(TurnOutcome::Completed)
             }
             "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
+            "fill chat" | "fill chat and refuse" => {
+                observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
+                    used_tokens: 120_001,
+                    ..USAGE
+                }));
+                Ok(match request.prompt.as_str() {
+                    "fill chat" => TurnOutcome::Completed,
+                    _ => TurnOutcome::Refused,
+                })
+            }
             _ => {
                 observer.on_update(TurnUpdate::Text("Vou ".into()));
                 observer.on_update(TurnUpdate::Text("testar.".into()));
@@ -111,11 +176,17 @@ const USAGE: ContextUsage = ContextUsage {
 };
 
 #[derive(Clone, Default)]
-struct RecordedEvents(Arc<Mutex<Vec<LiveAgent>>>);
+struct RecordedEvents(
+    Arc<Mutex<Vec<LiveAgent>>>,
+    Arc<Mutex<Vec<Option<ContextUsage>>>>,
+);
 
 impl OfficeEvents for RecordedEvents {
     fn task_changed(&self, _: &Task) {}
     fn entry_changed(&self, _: AgentId, _: &Entry) {}
+    fn context_changed(&self, _: AgentId, context: Option<ContextUsage>) {
+        self.1.lock().unwrap().push(context);
+    }
     fn agent_changed(&self, agent: &LiveAgent) {
         self.0.lock().unwrap().push(agent.clone());
     }
@@ -138,6 +209,7 @@ fn profile(name: &str) -> AgentProfile {
         instructions: "Escreva testes.".into(),
         outfit: Outfit::Dev,
         provider: Provider::Claude,
+        context_limit: ContextLimit::new(120_000).unwrap(),
     }
 }
 
@@ -151,6 +223,7 @@ impl Office {
         let runtime = ScriptedRuntime {
             requests: Arc::default(),
             gate: Arc::new(Semaphore::new(0)),
+            handoff: Arc::default(),
         };
         let events = RecordedEvents::default();
         let runner = TaskRunner::new(Arc::clone(&db), runtime.clone(), events.clone());
@@ -424,4 +497,125 @@ async fn shutting_down_stops_the_agents_without_starting_queued_tasks() {
     assert_eq!(office.status(running), TaskStatus::Cancelled);
     assert_eq!(office.status(queued), TaskStatus::Queued);
     assert!(office.runner.working_agents().is_empty());
+}
+
+fn note() -> EntryContent {
+    EntryContent::Handoff("Falta o cupom.".into())
+}
+
+#[tokio::test]
+async fn a_full_chat_is_replaced_by_a_note_before_the_next_task() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "fill chat");
+    office.assign(&office.zeca, "next");
+    office.assign(&office.zeca, "last");
+    office.until_idle().await;
+
+    assert_eq!(office.status(task), TaskStatus::Done);
+    let requests = office.runtime.requests.lock().unwrap().clone();
+    let [_, handoff, next, last] = requests.as_slice() else {
+        panic!("unexpected turns: {requests:?}");
+    };
+    assert_eq!(handoff.0, HANDOFF_PROMPT);
+    assert_eq!(handoff.1.as_deref(), Some("chat-1"));
+    assert!(!handoff.2.contains("Falta o cupom."));
+    assert_eq!((next.0.as_str(), next.1.as_deref()), ("next", None));
+    assert!(next.2.starts_with("You are Zeca, Dev"));
+    assert!(next.2.ends_with("Falta o cupom."));
+    // Resuming rebuilds the instructions, so the note goes along in every turn.
+    assert_eq!(last.1.as_deref(), Some("chat-1"));
+    assert!(last.2.ends_with("Falta o cupom."));
+
+    let contents = office.contents(&office.zeca);
+    assert_eq!(contents[0], note());
+    assert!(!contents.contains(&EntryContent::ChatLost));
+    let live = office.events.0.lock().unwrap();
+    assert!(
+        live.iter()
+            .any(|live| live.activity == AgentActivity::WritingHandoff)
+    );
+    let usage: Vec<_> = {
+        let contexts = office.events.1.lock().unwrap();
+        contexts
+            .iter()
+            .map(|context| context.map(|context| context.used_tokens))
+            .collect()
+    };
+    assert_eq!(usage, [Some(120_001), None, Some(48_399), Some(48_399)]);
+}
+
+#[tokio::test]
+async fn a_handoff_never_bothers_the_user_for_permissions() {
+    let office = Office::open();
+    *office.runtime.handoff.lock().unwrap() = Handoff::TryTools;
+    office.assign(&office.zeca, "fill chat");
+    office.until_idle().await;
+
+    assert_eq!(office.contents(&office.zeca), [note()]);
+    let live = office.events.0.lock().unwrap();
+    assert!(live.iter().all(|live| live.permissions.is_empty()));
+}
+
+#[tokio::test]
+async fn keeps_the_chat_when_the_note_fails_and_tries_again_later() {
+    for failure in [Handoff::Crash, Handoff::LoseChat] {
+        let office = Office::open();
+        *office.runtime.handoff.lock().unwrap() = failure;
+        let task = office.assign(&office.zeca, "fill chat");
+        office.until_idle().await;
+
+        assert_eq!(office.status(task), TaskStatus::Done);
+        assert_eq!(office.contents(&office.zeca), []);
+        let chat = office.db.chat_of(office.zeca.id()).unwrap().unwrap();
+        assert_eq!(chat.session_id, "chat-1");
+
+        *office.runtime.handoff.lock().unwrap() = Handoff::Write;
+        office.assign(&office.zeca, "fill chat");
+        office.until_idle().await;
+        assert_eq!(office.contents(&office.zeca), [note()]);
+        assert_eq!(office.db.chat_of(office.zeca.id()).unwrap(), None);
+    }
+}
+
+#[tokio::test]
+async fn only_a_completed_task_renews_the_chat() {
+    let office = Office::open();
+    office.assign(&office.zeca, "fill chat and refuse");
+    office.until_idle().await;
+
+    assert_eq!(office.prompts(), ["fill chat and refuse"]);
+}
+
+#[tokio::test]
+async fn the_note_follows_the_agent_to_another_cli() {
+    let office = Office::open();
+    office.assign(&office.zeca, "fill chat");
+    office.until_idle().await;
+    let antigravity = AgentProfile {
+        provider: Provider::Antigravity,
+        ..profile("Zeca")
+    };
+    update_agent(&*office.db, office.zeca.id(), antigravity, None).unwrap();
+    office.assign(&office.zeca, "next");
+    office.assign(&office.duda, "other");
+    office.until_idle().await;
+
+    let requests = office.runtime.requests.lock().unwrap();
+    let role_for = |prompt: &str| &requests.iter().find(|turn| turn.0 == prompt).unwrap().2;
+    assert!(role_for("next").ends_with("Falta o cupom."));
+    assert!(!role_for("other").contains("Falta o cupom."));
+}
+
+#[tokio::test]
+async fn shutting_down_during_a_handoff_keeps_the_chat() {
+    let office = Office::open();
+    *office.runtime.handoff.lock().unwrap() = Handoff::Stall;
+    let task = office.assign(&office.zeca, "fill chat");
+    office
+        .until("the handoff starts", || office.prompts().len() == 2)
+        .await;
+    office.runner.shut_down().await;
+
+    assert_eq!(office.status(task), TaskStatus::Done);
+    assert!(office.db.chat_of(office.zeca.id()).unwrap().is_some());
 }

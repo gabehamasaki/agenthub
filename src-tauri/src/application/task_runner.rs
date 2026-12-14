@@ -11,8 +11,8 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{
-    AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission, PermissionQuestion,
-    RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
+    AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission, PermissionKind,
+    PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
 };
 use crate::domain::{
     agent::{Agent, AgentId},
@@ -49,6 +49,16 @@ impl<T> WorkStore for T where
         + 'static
 {
 }
+
+/// Asks for the note that the agent's next chat starts from.
+pub const HANDOFF_PROMPT: &str = "\
+This chat is about to be replaced by a new one, and you will only remember what you write now. \
+Do not use tools. Write a handoff note to yourself, in the language the user speaks, with at most \
+400 words and these headings: Goal; Decisions and user preferences; State of the work (files \
+touched and what changed); Next steps. Include only facts from this chat, carry over what still \
+matters from a previous note, keep exact names, paths and values, and leave a heading empty rather \
+than guess. Leave out your role and the instructions from configuration files such as CLAUDE.md: \
+you will receive them again. Reply with the note alone.";
 
 #[derive(Debug, thiserror::Error)]
 pub enum TaskRunnerError {
@@ -256,16 +266,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .store
             .chat_of(agent.id())?
             .filter(|chat| chat.provider == agent.profile().provider);
-        let request = TurnRequest {
-            provider: agent.profile().provider,
-            directory: project.path().to_owned(),
-            role_instructions: role_instructions(&agent, &project),
-            session_id: chat.as_ref().map(|chat| chat.session_id.clone()),
-            prompt: task.description().to_owned(),
-        };
+        let request = self.turn_request(&agent, &project, chat.as_ref(), task.description())?;
         let recorder = Arc::new(TurnRecorder {
             runner: Arc::clone(self),
-            agent,
+            agent: agent.clone(),
             task_id: task.id(),
             cancel: cancel.clone(),
             notes: Mutex::new(Notes {
@@ -276,9 +280,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
 
         let outcome = self
             .runtime
-            .run_turn(request, cancel, Arc::clone(&recorder))
+            .run_turn(request, cancel.clone(), Arc::clone(&recorder))
             .await;
         recorder.finish()?;
+        let completed = matches!(outcome, Ok(TurnOutcome::Completed));
         match outcome {
             Ok(TurnOutcome::Completed) => task.complete()?,
             Ok(TurnOutcome::Cancelled) => task.cancel()?,
@@ -286,7 +291,73 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             Ok(TurnOutcome::LimitReached) => task.fail(TaskFailure::LimitReached)?,
             Err(error) => task.fail(error.into())?,
         }
-        self.save_task(&task)
+        self.save_task(&task)?;
+        if !completed {
+            return Ok(());
+        }
+        self.renew_chat_if_full(&agent, &project, task.id(), cancel)
+            .await
+    }
+
+    /// Trades a chat that got too long for a note that the next one starts from.
+    /// When the agent cannot write the note, it keeps the chat and tries again after its next task.
+    async fn renew_chat_if_full(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        task_id: TaskId,
+        cancel: CancellationToken,
+    ) -> Result<(), TaskRunnerError> {
+        let full_chat = self
+            .store
+            .chat_of(agent.id())?
+            .filter(|chat| chat.is_over(agent.profile().context_limit));
+        let Some(chat) = full_chat else {
+            return Ok(());
+        };
+        self.show_activity(agent.id(), AgentActivity::WritingHandoff);
+        let request = self.turn_request(agent, project, Some(&chat), HANDOFF_PROMPT)?;
+        let listener = Arc::new(HandoffListener {
+            session_id: chat.session_id,
+            cancel: cancel.clone(),
+            note: Mutex::default(),
+        });
+        let outcome = self
+            .runtime
+            .run_turn(request, cancel.clone(), Arc::clone(&listener))
+            .await;
+        let note = listener.note().trim().to_owned();
+        if !matches!(outcome, Ok(TurnOutcome::Completed))
+            || cancel.is_cancelled()
+            || note.is_empty()
+        {
+            eprintln!("agent {} kept its chat: {outcome:?}", agent.id().0);
+            return Ok(());
+        }
+
+        let entry = Entry::new(task_id, EntryContent::Handoff(note));
+        self.store.save_entry(&entry)?;
+        self.store.delete_chat(agent.id())?;
+        self.events.entry_changed(agent.id(), &entry);
+        self.events.context_changed(agent.id(), None);
+        Ok(())
+    }
+
+    fn turn_request(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        chat: Option<&Chat>,
+        prompt: &str,
+    ) -> Result<TurnRequest, RepositoryError> {
+        let handoff = self.store.latest_handoff(agent.id())?;
+        Ok(TurnRequest {
+            provider: agent.profile().provider,
+            directory: project.path().to_owned(),
+            role_instructions: role_instructions(agent, project, handoff.as_deref()),
+            session_id: chat.map(|chat| chat.session_id.clone()),
+            prompt: prompt.to_owned(),
+        })
     }
 
     fn save_task(&self, task: &Task) -> Result<(), TaskRunnerError> {
@@ -326,17 +397,23 @@ struct Started {
     cancel: CancellationToken,
 }
 
-fn role_instructions(agent: &Agent, project: &Project) -> String {
+fn role_instructions(agent: &Agent, project: &Project, handoff: Option<&str>) -> String {
     let profile = agent.profile();
-    format!(
+    let role = format!(
         "You are {}, {} of the team working on the project \"{}\".\n\n{}",
         profile.name,
         profile.role_title,
         project.name(),
         profile.instructions
-    )
-    .trim_end()
-    .to_owned()
+    );
+    let role = role.trim_end();
+    match handoff {
+        None => role.to_owned(),
+        Some(note) => format!(
+            "{role}\n\nYou are continuing earlier work in a new chat. \
+             This is the note you left for yourself:\n\n{note}"
+        ),
+    }
 }
 
 impl From<RuntimeError> for TaskFailure {
@@ -382,7 +459,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                     return Ok(());
                 };
                 chat.context = Some(usage);
-                self.runner.store.save_chat(chat)
+                self.runner.store.save_chat(chat)?;
+                self.runner
+                    .events
+                    .context_changed(self.agent.id(), chat.context);
+                Ok(())
             }
         }
     }
@@ -403,6 +484,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         };
         self.runner.store.save_chat(&chat)?;
         if notes.chat.replace(chat).is_some() {
+            self.runner.events.context_changed(self.agent.id(), None);
             self.save_entry(&Entry::new(self.task_id, EntryContent::ChatLost))?;
         }
         Ok(())
@@ -518,5 +600,41 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
         }
         // Cancelling the task drops the sender.
         answer.await.ok()
+    }
+}
+
+/// Collects the handoff note without showing the exchange to the user.
+struct HandoffListener {
+    session_id: String,
+    cancel: CancellationToken,
+    note: Mutex<String>,
+}
+
+impl HandoffListener {
+    fn note(&self) -> MutexGuard<'_, String> {
+        self.note.lock().expect("a handoff update panicked")
+    }
+}
+
+impl TurnObserver for HandoffListener {
+    fn on_update(&self, update: TurnUpdate) {
+        match update {
+            // A chat that could not be resumed knows nothing worth noting.
+            TurnUpdate::ChatOpened { session_id } if session_id != self.session_id => {
+                self.cancel.cancel();
+            }
+            TurnUpdate::Text(chunk) => self.note().push_str(&chunk),
+            // Whatever came before a tool call was not the final note.
+            TurnUpdate::Tool { .. } => self.note().clear(),
+            TurnUpdate::ChatOpened { .. } | TurnUpdate::ContextMeasured(_) => {}
+        }
+    }
+
+    async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
+        question
+            .options
+            .into_iter()
+            .find(|option| option.kind == PermissionKind::RejectOnce)
+            .map(|option| option.id)
     }
 }

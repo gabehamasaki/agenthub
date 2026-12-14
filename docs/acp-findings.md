@@ -34,6 +34,9 @@ Testado em 2026-12-14 com `claude-agent-acp` 0.117.1 (Claude Code 2.1.346) e `ag
 - Regras de permissão que o usuário já salvou em cada CLI continuam valendo: o que está liberado lá não gera pedido no app.
 - O primeiro turno do Claude carregou cerca de 62 mil tokens de contexto antes de qualquer trabalho. Cada agente Claude novo paga esse custo.
 
+- O Claude Code grava memória própria em `~/.claude/projects/<pasta>/memory`, sem pedir permissão. Ela vale para a pasta: todos os agentes Claude do projeto, e as sessões que o usuário abre ali, leem as mesmas anotações.
+- Ignorar as configurações globais do usuário (`settingSources`) reduziria o contexto inicial do Claude de 41 para 34 mil tokens, mas o agente perderia o `CLAUDE.md` global. Não adotado.
+
 ## Não verificado
 
 - Como o uso pelo adaptador é cobrado na conta Claude. Indício: ele informa as janelas de 5 horas e semanal do plano, o que sugere uso da assinatura.

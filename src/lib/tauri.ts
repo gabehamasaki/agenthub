@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   blankRoleTitle: "Informe o cargo.",
   managerOutsideProject: "O gestor precisa ser do mesmo projeto.",
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",
+  contextLimitTooLow: "O limite de contexto precisa ser de pelo menos 80 mil tokens.",
   agentNotFound: "Esse guaxinim não existe mais.",
   blankDescription: "Escreva o que o guaxinim deve fazer.",
   taskNotFound: "Essa tarefa não existe mais.",

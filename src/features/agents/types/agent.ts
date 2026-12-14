@@ -7,6 +7,7 @@ export interface AgentInput {
   instructions: string;
   outfit: Outfit;
   provider: Provider;
+  contextLimitTokens: number;
   reportsTo: string | null;
 }
 

@@ -3,6 +3,7 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+    chat::ContextLimit,
     project::ProjectId,
     repositories::{AgentRepository, RepositoryError},
 };
@@ -12,15 +13,17 @@ impl AgentRepository for SqliteDatabase {
         let profile = agent.profile();
         self.connection().execute(
             "INSERT INTO agents
-                 (id, project_id, name, role_title, instructions, outfit, provider, reports_to)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 (id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+                  context_limit_tokens)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT (id) DO UPDATE SET
                  name = excluded.name,
                  role_title = excluded.role_title,
                  instructions = excluded.instructions,
                  outfit = excluded.outfit,
                  provider = excluded.provider,
-                 reports_to = excluded.reports_to",
+                 reports_to = excluded.reports_to,
+                 context_limit_tokens = excluded.context_limit_tokens",
             params![
                 agent.id().0.to_string(),
                 agent.project_id().0.to_string(),
@@ -30,6 +33,7 @@ impl AgentRepository for SqliteDatabase {
                 outfit_text(profile.outfit),
                 provider_text(profile.provider),
                 agent.reports_to().map(|id| id.0.to_string()),
+                profile.context_limit.tokens().cast_signed(),
             ],
         )?;
         Ok(())
@@ -39,7 +43,8 @@ impl AgentRepository for SqliteDatabase {
         Ok(self
             .connection()
             .query_row(
-                "SELECT id, project_id, name, role_title, instructions, outfit, provider, reports_to
+                "SELECT id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+                        context_limit_tokens
                  FROM agents WHERE id = ?1",
                 [id.0.to_string()],
                 read_agent,
@@ -50,7 +55,8 @@ impl AgentRepository for SqliteDatabase {
     fn list_by_project(&self, project_id: ProjectId) -> Result<Vec<Agent>, RepositoryError> {
         let connection = self.connection();
         let mut statement = connection.prepare(
-            "SELECT id, project_id, name, role_title, instructions, outfit, provider, reports_to
+            "SELECT id, project_id, name, role_title, instructions, outfit, provider, reports_to,
+                        context_limit_tokens
              FROM agents WHERE project_id = ?1 ORDER BY created_at, rowid",
         )?;
         let agents = statement
@@ -66,6 +72,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let outfit: String = row.get(5)?;
     let provider: String = row.get(6)?;
     let reports_to: Option<String> = row.get(7)?;
+    let context_limit: i64 = row.get(8)?;
     let profile = AgentProfile {
         name: row.get(2)?,
         role_title: row.get(3)?,
@@ -74,6 +81,8 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
             .ok_or_else(|| invalid_column(5, format!("unknown outfit: {outfit}")))?,
         provider: parse_provider(&provider)
             .ok_or_else(|| invalid_column(6, format!("unknown provider: {provider}")))?,
+        context_limit: ContextLimit::new(context_limit.cast_unsigned())
+            .map_err(|error| invalid_column(8, error))?,
     };
     let reports_to = reports_to
         .map(|id| parse_uuid(7, &id).map(AgentId))

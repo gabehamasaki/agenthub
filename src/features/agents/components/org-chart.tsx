@@ -19,6 +19,8 @@ function describeActivity(live: LiveAgent | undefined): string {
       return "Pensando";
     case "usingTool":
       return live.activity.title || "Usando uma ferramenta";
+    case "writingHandoff":
+      return "Anotando para o próximo chat";
   }
 }
 

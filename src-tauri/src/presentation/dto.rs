@@ -7,6 +7,7 @@ use crate::{
     },
     domain::{
         agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+        chat::{ContextLimit, ContextLimitTooLow, ContextUsage},
         conversation::{Entry, EntryContent, ToolStatus},
         project::Project,
         task::{Task, TaskFailure, TaskStatus},
@@ -57,6 +58,7 @@ pub struct AgentDto {
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
+    context_limit_tokens: u64,
     reports_to: Option<Uuid>,
 }
 
@@ -79,6 +81,7 @@ impl From<Agent> for AgentDto {
                 Provider::Claude => ProviderDto::Claude,
                 Provider::Antigravity => ProviderDto::Antigravity,
             },
+            context_limit_tokens: profile.context_limit.tokens(),
             reports_to: agent.reports_to().map(|id| id.0),
         }
     }
@@ -92,12 +95,15 @@ pub struct AgentInput {
     instructions: String,
     outfit: OutfitDto,
     provider: ProviderDto,
+    context_limit_tokens: u64,
     pub reports_to: Option<Uuid>,
 }
 
-impl From<AgentInput> for AgentProfile {
-    fn from(input: AgentInput) -> Self {
-        Self {
+impl TryFrom<AgentInput> for AgentProfile {
+    type Error = ContextLimitTooLow;
+
+    fn try_from(input: AgentInput) -> Result<Self, Self::Error> {
+        Ok(Self {
             name: input.name,
             role_title: input.role_title,
             instructions: input.instructions,
@@ -111,7 +117,8 @@ impl From<AgentInput> for AgentProfile {
                 ProviderDto::Claude => Provider::Claude,
                 ProviderDto::Antigravity => Provider::Antigravity,
             },
-        }
+            context_limit: ContextLimit::new(input.context_limit_tokens)?,
+        })
     }
 }
 
@@ -199,6 +206,9 @@ enum EntryContentDto {
         status: ToolStatusDto,
     },
     ChatLost,
+    Handoff {
+        note: String,
+    },
 }
 
 #[derive(Clone, Serialize)]
@@ -226,6 +236,7 @@ impl EntryDto {
                     },
                 },
                 EntryContent::ChatLost => EntryContentDto::ChatLost,
+                EntryContent::Handoff(note) => EntryContentDto::Handoff { note: note.clone() },
             },
         }
     }
@@ -245,6 +256,7 @@ enum ActivityDto {
     Idle,
     Thinking,
     UsingTool { title: String },
+    WritingHandoff,
 }
 
 #[derive(Clone, Serialize)]
@@ -283,6 +295,7 @@ impl From<&LiveAgent> for LiveAgentDto {
                 AgentActivity::UsingTool { title } => ActivityDto::UsingTool {
                     title: title.clone(),
                 },
+                AgentActivity::WritingHandoff => ActivityDto::WritingHandoff,
             },
             permissions: agent.permissions.iter().map(Into::into).collect(),
         }
@@ -311,6 +324,23 @@ impl From<&PermissionOption> for PermissionOptionDto {
                 PermissionKind::RejectOnce => PermissionKindDto::RejectOnce,
                 PermissionKind::RejectAlways => PermissionKindDto::RejectAlways,
             },
+        }
+    }
+}
+
+/// `id` is the agent's.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextUsageDto {
+    id: Uuid,
+    used_tokens: Option<u64>,
+}
+
+impl ContextUsageDto {
+    pub fn new(agent_id: AgentId, context: Option<ContextUsage>) -> Self {
+        Self {
+            id: agent_id.0,
+            used_tokens: context.map(|context| context.used_tokens),
         }
     }
 }

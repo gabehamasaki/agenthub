@@ -1,7 +1,8 @@
 export type Activity =
   | { type: "idle" }
   | { type: "thinking" }
-  | { type: "usingTool"; title: string };
+  | { type: "usingTool"; title: string }
+  | { type: "writingHandoff" };
 
 export type PermissionKind = "allowOnce" | "allowAlways" | "rejectOnce" | "rejectAlways";
 

@@ -45,6 +45,28 @@ impl ChatRepository for SqliteDatabase {
             )
             .optional()?)
     }
+
+    fn current_chats(&self) -> Result<Vec<Chat>, RepositoryError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(
+            "SELECT chat.agent_id, chat.provider, chat.session_id, chat.used_tokens,
+                    chat.window_tokens
+             FROM agent_chats AS chat
+             JOIN agents AS agent ON agent.id = chat.agent_id AND agent.provider = chat.provider",
+        )?;
+        let chats = statement
+            .query_map([], read_chat)?
+            .collect::<Result<_, _>>()?;
+        Ok(chats)
+    }
+
+    fn delete_chat(&self, agent: AgentId) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "DELETE FROM agent_chats WHERE agent_id = ?1",
+            [agent.0.to_string()],
+        )?;
+        Ok(())
+    }
 }
 
 fn read_chat(row: &Row) -> rusqlite::Result<Chat> {

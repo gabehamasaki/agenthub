@@ -98,7 +98,11 @@ pub trait AgentRuntime: Send + Sync + 'static {
 pub enum AgentActivity {
     Idle,
     Thinking,
-    UsingTool { title: String },
+    UsingTool {
+        title: String,
+    },
+    /// Writing the note that its next chat starts from.
+    WritingHandoff,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,4 +123,6 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn task_changed(&self, task: &Task);
     fn entry_changed(&self, agent_id: AgentId, entry: &Entry);
     fn agent_changed(&self, agent: &LiveAgent);
+    /// `None` when the agent has no chat or the new one was not measured yet.
+    fn context_changed(&self, agent_id: AgentId, context: Option<ContextUsage>);
 }

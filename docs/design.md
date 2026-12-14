@@ -29,13 +29,14 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 - **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as suas duas ferramentas MCP.
 
 ### Harness de contexto (ciclo de sessões)
-Pedido do usuário: evitar que o contexto cresça sem limite, limpando-o como se abrisse novos chats. O que segue é a proposta, a validar na entrega 4.
+Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 
 - **O agente é permanente; a sessão da CLI é descartável.** O histórico completo fica no SQLite do app, então trocar de sessão não apaga nada para o usuário.
-- **Quando troca:** ao fim de um turno, se o contexto da sessão passou do limite do agente. Nunca no meio de um turno.
-- **Como troca:** o agente escreve uma nota de passagem (objetivo, decisões, arquivos tocados, próximos passos); o app salva a nota, fecha a sessão e abre outra com cargo + nota.
-- **Na conversa** aparece um marcador de novo ciclo, com a nota visível.
-- **Piso de contexto:** o Claude começou com cerca de 62 mil tokens no protótipo. Investigar o que compõe esse piso e se dá para reduzi-lo por sessão, sem mexer na configuração global do usuário.
+- **Limite por agente**, em tokens absolutos: 120 mil por padrão, mínimo de 80 mil. Uma porcentagem não serve, porque a janela do Claude pode ser de 1 milhão, e um chat novo dele já começa com 41 a 62 mil.
+- **Quando troca:** depois de uma tarefa concluída, antes da próxima da fila, se o chat passou do limite. Nunca no meio de uma tarefa, então uma tarefa longa pode ultrapassá-lo.
+- **Como troca:** o agente escreve uma nota de passagem, sem poder pedir permissões; o app a salva como entrada `handoff` da conversa e esquece a sessão. O próximo turno abre uma nova com cargo + última nota. A nota acompanha o agente também na troca de CLI.
+- **Se a nota falhar,** o chat continua o mesmo e a troca é tentada de novo após a próxima tarefa concluída.
+- **Na tela:** um anel mostra quanto do limite foi usado, e a conversa marca o começo do chat novo, com a nota visível.
 
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.

@@ -41,10 +41,14 @@ pub trait ConversationRepository {
     fn save_entry(&self, entry: &Entry) -> Result<(), RepositoryError>;
     /// Entries of every task of the agent, oldest first.
     fn entries_of(&self, agent: AgentId) -> Result<Vec<Entry>, RepositoryError>;
+    fn latest_handoff(&self, agent: AgentId) -> Result<Option<String>, RepositoryError>;
 }
 
 pub trait ChatRepository {
     /// Replaces the agent's current chat.
     fn save_chat(&self, chat: &Chat) -> Result<(), RepositoryError>;
     fn chat_of(&self, agent: AgentId) -> Result<Option<Chat>, RepositoryError>;
+    /// Chats the agents will continue, which excludes those from a CLI they no longer use.
+    fn current_chats(&self) -> Result<Vec<Chat>, RepositoryError>;
+    fn delete_chat(&self, agent: AgentId) -> Result<(), RepositoryError>;
 }

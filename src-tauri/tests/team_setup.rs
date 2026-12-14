@@ -8,6 +8,7 @@ use agenthub_lib::{
     },
     domain::{
         agent::{AgentError, AgentId, AgentProfile, Outfit, Provider},
+        chat::ContextLimit,
         project::{Project, ProjectId},
         repositories::{AgentRepository, ProjectRepository},
     },
@@ -56,6 +57,7 @@ fn profile(name: &str, outfit: Outfit, provider: Provider) -> AgentProfile {
         instructions: "Revise com atenção".into(),
         outfit,
         provider,
+        context_limit: ContextLimit::new(90_000).unwrap(),
     }
 }
 

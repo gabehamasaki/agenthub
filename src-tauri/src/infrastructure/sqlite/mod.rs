@@ -17,6 +17,7 @@ use crate::domain::repositories::RepositoryError;
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_projects_and_agents.sql"),
     include_str!("migrations/0002_tasks_and_conversations.sql"),
+    include_str!("migrations/0003_context_handoff.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;
@@ -108,6 +109,40 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
         assert_eq!(version, SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn handoff_migration_keeps_existing_conversations_in_order() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("agenthub.db");
+        let old = Connection::open(&path).unwrap();
+        for sql in &MIGRATIONS[..2] {
+            old.execute_batch(sql).unwrap();
+        }
+        old.pragma_update(None, "user_version", 2).unwrap();
+        old.execute_batch(
+            "INSERT INTO projects (id, name, path) VALUES ('p', 'AgentHub', '/p');
+             INSERT INTO agents (id, project_id, name, role_title, instructions, outfit, provider)
+             VALUES ('a', 'p', 'Zeca', 'Dev', '', 'dev', 'claude');
+             INSERT INTO tasks (id, assignee_id, description, status) VALUES ('t', 'a', 'x', 'done');
+             INSERT INTO conversation_entries (id, task_id, kind, content, tool_status)
+             VALUES ('z', 't', 'text', 'first', NULL), ('b', 't', 'tool', 'second', 'completed');",
+        )
+        .unwrap();
+        drop(old);
+
+        let database = SqliteDatabase::open(&path).unwrap();
+        let (contents, limit): (String, u32) = database
+            .connection()
+            .query_row(
+                "SELECT (SELECT group_concat(content) FROM
+                            (SELECT content FROM conversation_entries ORDER BY rowid)),
+                        (SELECT context_limit_tokens FROM agents)",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((contents.as_str(), limit), ("first,second", 120_000));
     }
 
     #[test]

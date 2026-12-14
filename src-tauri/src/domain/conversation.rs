@@ -21,6 +21,8 @@ pub enum EntryContent {
     },
     /// The previous chat could not be resumed, so the agent lost its memory of it.
     ChatLost,
+    /// The note the agent left for its next chat when the previous one got too long.
+    Handoff(String),
 }
 
 /// Something an agent said or did while working on a task.

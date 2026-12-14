@@ -41,6 +41,7 @@ pub fn run() {
             commands::assign_task,
             commands::cancel_task,
             commands::list_working_agents,
+            commands::list_context_usage,
             commands::answer_permission,
         ])
         .build(tauri::generate_context!())

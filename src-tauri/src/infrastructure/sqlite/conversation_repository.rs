@@ -1,4 +1,4 @@
-use rusqlite::{Row, params};
+use rusqlite::{OptionalExtension, Row, params};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
@@ -16,6 +16,7 @@ impl ConversationRepository for SqliteDatabase {
                 ("tool", title.as_str(), Some(tool_status_text(*status)))
             }
             EntryContent::ChatLost => ("chat_lost", "", None),
+            EntryContent::Handoff(note) => ("handoff", note.as_str(), None),
         };
         self.connection().execute(
             "INSERT INTO conversation_entries (id, task_id, kind, content, tool_status)
@@ -48,6 +49,21 @@ impl ConversationRepository for SqliteDatabase {
             .collect::<Result<_, _>>()?;
         Ok(entries)
     }
+
+    fn latest_handoff(&self, agent: AgentId) -> Result<Option<String>, RepositoryError> {
+        Ok(self
+            .connection()
+            .query_row(
+                "SELECT entry.content
+                 FROM conversation_entries AS entry
+                 JOIN tasks AS task ON task.id = entry.task_id
+                 WHERE task.assignee_id = ?1 AND entry.kind = 'handoff'
+                 ORDER BY entry.rowid DESC LIMIT 1",
+                [agent.0.to_string()],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
 }
 
 fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
@@ -61,6 +77,7 @@ fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
             status: read_tool_status(row)?,
         },
         "chat_lost" => EntryContent::ChatLost,
+        "handoff" => EntryContent::Handoff(row.get(3)?),
         _ => return Err(invalid_column(2, format!("unknown entry kind: {kind}"))),
     };
     Ok(Entry {

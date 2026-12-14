@@ -22,6 +22,7 @@ const EMPTY_AGENT: AgentInput = {
   instructions: "",
   outfit: "dev",
   provider: "claude",
+  contextLimitTokens: 120_000,
   reportsTo: null,
 };
 

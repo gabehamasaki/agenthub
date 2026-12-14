@@ -2,7 +2,7 @@ use agenthub_lib::{
     application::{create_agent::create_agent, create_project::create_project},
     domain::{
         agent::{Agent, AgentProfile, Outfit, Provider},
-        chat::{Chat, ContextUsage},
+        chat::{Chat, ContextLimit, ContextUsage},
         conversation::{Entry, EntryContent, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         task::{Task, TaskFailure},
@@ -21,6 +21,7 @@ fn setup() -> (TempDir, SqliteDatabase, Agent) {
         instructions: String::new(),
         outfit: Outfit::Dev,
         provider: Provider::Claude,
+        context_limit: ContextLimit::new(120_000).unwrap(),
     };
     let agent = create_agent(&db, &db, project.id(), profile, None).unwrap();
     (directory, db, agent)
@@ -100,4 +101,44 @@ fn a_new_chat_replaces_the_previous_one() {
     chat.context = None;
     db.save_chat(&chat).unwrap();
     assert_eq!(db.chat_of(agent.id()).unwrap(), Some(chat));
+}
+
+#[test]
+fn finds_the_latest_handoff_of_each_agent() {
+    let (_directory, db, agent) = setup();
+    assert_eq!(db.latest_handoff(agent.id()).unwrap(), None);
+    let task = Task::assign(agent.id(), "Fix the build").unwrap();
+    db.save_task(&task).unwrap();
+    for content in [
+        EntryContent::Handoff("first".into()),
+        EntryContent::Handoff("second".into()),
+        EntryContent::Text("Pronto".into()),
+    ] {
+        db.save_entry(&Entry::new(task.id(), content)).unwrap();
+    }
+
+    assert_eq!(
+        db.latest_handoff(agent.id()).unwrap().as_deref(),
+        Some("second")
+    );
+}
+
+#[test]
+fn current_chats_leave_out_a_cli_the_agent_no_longer_uses() {
+    let (_directory, db, agent) = setup();
+    let mut chat = Chat {
+        agent_id: agent.id(),
+        provider: Provider::Antigravity,
+        session_id: "old".into(),
+        context: None,
+    };
+    db.save_chat(&chat).unwrap();
+    assert_eq!(db.current_chats().unwrap(), []);
+
+    chat.provider = Provider::Claude;
+    db.save_chat(&chat).unwrap();
+    assert_eq!(db.current_chats().unwrap(), [chat]);
+
+    db.delete_chat(agent.id()).unwrap();
+    assert_eq!(db.current_chats().unwrap(), []);
 }

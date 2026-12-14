@@ -6,7 +6,8 @@ use crate::{
         task_runner::TaskRunnerError, update_agent::UpdateAgentError,
     },
     domain::{
-        agent::AgentError, project::ProjectError, repositories::RepositoryError, task::TaskError,
+        agent::AgentError, chat::ContextLimitTooLow, project::ProjectError,
+        repositories::RepositoryError, task::TaskError,
     },
 };
 
@@ -41,6 +42,12 @@ impl From<AgentError> for CommandError {
             AgentError::ReportingCycle => "reportingCycle",
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<ContextLimitTooLow> for CommandError {
+    fn from(error: ContextLimitTooLow) -> Self {
+        Self::new("contextLimitTooLow", &error)
     }
 }
 
