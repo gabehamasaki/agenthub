@@ -11,8 +11,12 @@ interface RoomProps {
   onSelect: (memberId: string) => void;
 }
 
-/** Enough for pixel art. Without a video card, each frame costs over 1% of a processor core. */
-const FRAME_SECONDS = 1 / 12;
+/**
+ * Smooth walking. Only frames where something changed are drawn, so the cost comes while someone
+ * walks: without a video card, four walking agents take about 35% of a processor core at this
+ * rate, 20% at 12 frames a second and 70% at 60.
+ */
+const FRAME_SECONDS = 1 / 30;
 /** After a pause, such as a hidden window, nobody jumps ahead. */
 const LONGEST_STEP_SECONDS = 0.2;
 /** The art is drawn small. Below twice its size, names and gestures are hard to make out. */
