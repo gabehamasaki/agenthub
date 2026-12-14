@@ -49,15 +49,33 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - O app manda a lista de arquivos junto do pedido e nega toda permissão durante a leitura.
 - A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Resposta inválida vira erro; nada é corrigido em silêncio.
 
-### CEO e contratação (entrega 13, proposta)
-- O primeiro guaxinim de um time novo é o CEO: não responde a ninguém. Ele entra no lugar da proposta de time inteiro.
-- O CEO pede uma contratação pela ferramenta `request_hire` (cargo, instruções, CLI, modelo, esforço e motivo). Nada é criado antes de o usuário aprovar; ele pode editar o pedido ou recusar com um motivo.
-- O pedido fica gravado e não prende o turno do CEO. A resposta do usuário inicia um novo turno dele, que segue com o trabalho.
+### Foco entre projetos (entrega 14, proposta)
+Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um por vez.
+
+- Ele termina a fila do projeto em que está. Só pega a de outro quando termina, quando delegou e espera o colega, ou quando espera uma permissão do usuário.
+- Se a espera acaba enquanto ele está em outro projeto, ele conclui a tarefa atual e volta. Nunca larga uma tarefa no meio.
+- As salas dos outros projetos mostram onde ele está focado. Uma permissão pendente aparece em todas elas.
+- A verificar: se as CLIs aguentam uma permissão parada por muito tempo.
+
+### CEO (entrega 14, proposta)
+- O primeiro guaxinim é o CEO da empresa: não responde a ninguém e cuida de todos os projetos. Ele substitui a leitura que propõe um time inteiro (onboarding). O usuário escolhe CLI, modelo e esforço dele.
+- **Entender o projeto primeiro.** O CEO lê a pasta e o pedido e define tipo, escopo e tags (ex.: jogo, loja, API). O usuário vê essa leitura e pode corrigi-la. Cargos e jeito de trabalhar partem dela: um jogo não recebe um time de software empresarial.
+- **Contratar.** Pede pela ferramenta `request_hire` (time, cargo, instruções, CLI, modelo, esforço e motivo). Nada é criado antes de o usuário aprovar; ele pode editar o pedido ou recusar com um motivo.
+- **Criar times.** Pode propor mais de um, por produto ou por projeto, com a mesma aprovação.
+- O pedido fica gravado e não prende o turno do CEO. A resposta do usuário inicia um novo turno dele.
+
+### README do projeto (entrega 14, proposta)
+- A página do projeto mostra o README da pasta. Sem README, oferece pedir ao CEO ou a um guaxinim do time que escreva um.
 
 ### Planos e login
-- O painel Planos mostra os limites de 5 horas e semanal de cada CLI. É lido ao abrir o app, ao fim de cada tarefa e por botão.
+- O painel Planos mostra os limites de 5 horas e semanal de cada CLI. Atualiza sozinho, a cada 5 s no Claude e a cada 30 s no Antigravity, e ao fim de cada tarefa. Para isso, uma conexão do Claude fica aberta enquanto o app roda (cerca de 290 MB). Sem login ou sem a CLI, as leituras param até o usuário agir.
 - Cada CLI aparece como ela mesma conta: Claude em % usado, Antigravity em % disponível.
 - O login é o da própria CLI: o app abre o link, recebe o código e o repassa. As credenciais ficam só na CLI.
+
+### Modelo e esforço
+- Cada guaxinim usa o padrão da CLI ou um modelo escolhido; só um modelo escolhido pode ter esforço. As listas vêm da CLI, uma vez por abertura do app, e cada modelo traz os próprios níveis.
+- A escolha é aplicada em todo turno, inclusive no da nota de passagem, e não troca o chat.
+- Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
 
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
@@ -137,12 +155,14 @@ agenthub/
 10. **Nova estrutura e temas.** Projetos, páginas, time, planos e painel no visual aprovado, claro e escuro.
 11. **Chat e leitor de Markdown.** Respostas formatadas, código colorido, ações agrupadas, leitor de arquivos `.md`.
 12. **Modelo e esforço por guaxinim.** Listas lidas da CLI; os níveis de esforço dependem do modelo escolhido.
-13. **CEO e contratação.** Servidor MCP do app e pedido de contratação com aprovação do usuário.
-14. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-15. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
-16. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim.
-17. **Pesquisador.** Pesquisa na internet com relatório e fontes.
-18. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+13. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
+14. **CEO e foco.** Servidor MCP do app, leitura do projeto com tags, README, contratações e times com aprovação, e um projeto por vez para cada guaxinim.
+15. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
+16. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+17. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
+18. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim, e skills próprias do harness.
+19. **Pesquisador.** Pesquisa na internet com relatório e fontes.
+20. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash
