@@ -57,20 +57,24 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 - A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Uma proposta inválida é recusada com o motivo, e o CEO corrige na hora.
 - A descrição do projeto vai nas instruções de todos os guaxinins dele. Contratar não inicia um turno do CEO, para não gastar tokens.
 
-### Foco entre projetos (entrega 15, proposta)
+### Foco entre projetos
 Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um por vez.
 
-- Ele termina a fila do projeto em que está. Só pega a de outro quando termina, quando delegou e espera o colega, ou quando espera uma permissão do usuário.
+- Ele termina a fila do projeto em que está, da tarefa mais antiga para a mais nova. Só pega a de outro quando ela acaba ou quando espera uma permissão do usuário (e, com a delegação, quando espera um colega).
 - Se a espera acaba enquanto ele está em outro projeto, ele conclui a tarefa atual e volta. Nunca larga uma tarefa no meio.
-- As salas dos outros projetos mostram onde ele está focado. Uma permissão pendente aparece em todas elas.
-- A verificar: se as CLIs aguentam uma permissão parada por muito tempo.
+- Nas outras salas ele aparece como "Na sala X. Volta depois.", na sala, no rodapé e no organograma. Uma permissão pendente marca o projeto na barra lateral.
+- O foco fica só em memória: ao abrir o app, ninguém está trabalhando.
+- Verificado com o Antigravity: uma permissão esperou enquanto ele fazia uma tarefa de outro projeto, e a escrita seguiu normalmente depois. Esperas de muitos minutos não foram testadas.
 
 ### CEO
 - O primeiro guaxinim é o CEO da empresa, um só e fora dos times. Aparece em todas as salas e aceita tarefas em qualquer projeto, com conversa separada em cada um.
 - O cargo é sempre CEO e ele responde ao usuário. Quem não tem gestor no time responde a ele. Começa de terno; nome, roupa, instruções e quem o executa podem mudar no Perfil.
 
-### O que o CEO ainda vai fazer (entrega 15, proposta)
-- **Criar times.** Propor mais de um, por produto ou por projeto, com a mesma aprovação.
+### Time próprio para um projeto
+- `view_project` diz ao CEO em que outros projetos o time trabalha (`teamAlsoWorksOn`). Se este pede pessoas bem diferentes, `request_hire` leva `newTeam` com o nome de um time novo, e as pessoas só respondem umas às outras ou ao CEO.
+- A revisão avisa que é um time novo. Ao contratar, o time é criado com todos, o projeto passa a ele e o time anterior segue nos outros projetos. Como na troca de time, só acontece sem tarefas abertas do time anterior nesta sala.
+
+### O que o CEO ainda vai fazer
 - **Escolher modelo e esforço** na proposta. Hoje ela traz só a CLI, porque listar os modelos do Claude leva cerca de 9 s; o usuário escolhe ao revisar.
 
 ### README do projeto
@@ -89,7 +93,7 @@ Um time pode ter vários projetos em andamento, e cada guaxinim trabalha em um p
 
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → running)* → done | failed | cancelled`.
-- Um agente executa uma tarefa por vez **em cada projeto**; as demais ficam na fila daquele projeto.
+- Um agente executa uma tarefa por vez, em um projeto por vez (veja Foco entre projetos). A exceção é a espera por permissão: enquanto espera, ele pode fazer uma tarefa de outro projeto.
 - Só se delega a subordinado direto. No máximo 2 níveis abaixo da tarefa original.
 - `reports_to` não pode formar ciclo nem cruzar times.
 - Quem delegou fica `waiting`. Quando **todas** as subtarefas terminam, recebe os resultados (inclusive falhas) em um novo turno e conclui.
@@ -117,7 +121,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents`, `hire_candidates` (a proposta em aberto de cada projeto), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents`, `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto e se ela pede um time novo), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -167,14 +171,15 @@ agenthub/
 12. **Modelo e esforço por guaxinim.** Listas lidas da CLI; os níveis de esforço dependem do modelo escolhido.
 13. **Criação do CEO.** Primeira tela como criação de personagem, seletor único de CLI, modelo e esforço, e limite de contexto automático.
 14. **Ferramentas e skills do app.** Inclui, no chat, `/` para skills e `@` para arquivos. Servidor MCP próprio, onboarding pelo CEO com tipo, escopo e tags, contratações com aprovação, README pedido ao CEO e tela para editar todos os prompts.
-15. **Foco e mais times.** Um projeto por vez para cada guaxinim, e o CEO propondo novos times.
+15. **Foco e mais times.** Um projeto por vez para cada guaxinim, com o status nas outras salas, e o CEO propondo um time próprio para um projeto.
 16. **Voz.** Ditar mensagens e ouvir respostas, processado na máquina do usuário. Cada guaxinim tem sua voz.
 17. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
 18. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
 19. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
-20. **Skills e conectores.** Os das duas CLIs num só lugar, escolhidos por guaxinim, e skills próprias do harness.
+20. **Hub de skills e conectores.** O AgentHub vira o lugar único das skills: mostra também as que já existem no Claude Code e no Antigravity, deixa o usuário adicionar novas (de um arquivo, de uma pasta ou de um catálogo, como um marketplace) e escolher quais cada guaxinim usa. Todas aparecem no `/` do chat e chegam aos agentes pelo `use_skill`. O mesmo vale para os conectores (MCP) das duas CLIs.
 21. **Pesquisador.** Pesquisa na internet com relatório e fontes.
 22. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
+23. **Windows** (caminho a decidir). Hoje o app roda no WSL e aparece pelo WSLg. Opções: app nativo no Windows, com cada projeto rodando no Windows ou numa distro do WSL via `wsl.exe`; ou manter o app no WSL e permitir as CLIs do Windows. Requisito: sem demora perceptível.
 
 Comando da entrega 1:
 ```bash
