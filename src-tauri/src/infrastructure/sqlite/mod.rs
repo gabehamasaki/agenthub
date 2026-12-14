@@ -1,0 +1,117 @@
+mod agent_repository;
+mod project_repository;
+
+use std::{
+    path::Path,
+    sync::{Mutex, MutexGuard},
+};
+
+use rusqlite::{Connection, types::Type};
+use uuid::Uuid;
+
+use crate::domain::repositories::RepositoryError;
+
+const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_projects_and_agents.sql")];
+// SQLite stores `user_version` as a signed integer.
+const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;
+
+#[derive(Debug, thiserror::Error)]
+pub enum OpenDatabaseError {
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+    #[error(
+        "database was created by a newer version of AgentHub (schema {found}, supported {supported})"
+    )]
+    NewerSchema { found: isize, supported: isize },
+}
+
+pub struct SqliteDatabase {
+    connection: Mutex<Connection>,
+}
+
+impl SqliteDatabase {
+    pub fn open(path: &Path) -> Result<Self, OpenDatabaseError> {
+        let mut connection = Connection::open(path)?;
+        connection.pragma_update(None, "foreign_keys", true)?;
+        migrate(&mut connection)?;
+        Ok(Self {
+            connection: Mutex::new(connection),
+        })
+    }
+
+    fn connection(&self) -> MutexGuard<'_, Connection> {
+        self.connection
+            .lock()
+            .expect("a database operation panicked")
+    }
+}
+
+fn migrate(connection: &mut Connection) -> Result<(), OpenDatabaseError> {
+    let applied: isize = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if applied > SCHEMA_VERSION {
+        return Err(OpenDatabaseError::NewerSchema {
+            found: applied,
+            supported: SCHEMA_VERSION,
+        });
+    }
+    for (version, sql) in (1..)
+        .zip(MIGRATIONS)
+        .filter(|(version, _)| *version > applied)
+    {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(sql)?;
+        transaction.pragma_update(None, "user_version", version)?;
+        transaction.commit()?;
+    }
+    Ok(())
+}
+
+impl From<rusqlite::Error> for RepositoryError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self(Box::new(error))
+    }
+}
+
+fn parse_uuid(column: usize, value: &str) -> rusqlite::Result<Uuid> {
+    Uuid::parse_str(value).map_err(|error| invalid_column(column, error))
+}
+
+fn invalid_column(
+    column: usize,
+    error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reopening_keeps_the_schema_version() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("agenthub.db");
+        drop(SqliteDatabase::open(&path).unwrap());
+
+        let database = SqliteDatabase::open(&path).unwrap();
+        let version: isize = database
+            .connection()
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn refuses_a_database_from_a_newer_version() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("agenthub.db");
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .unwrap();
+        assert!(matches!(
+            SqliteDatabase::open(&path),
+            Err(OpenDatabaseError::NewerSchema { .. })
+        ));
+    }
+}
