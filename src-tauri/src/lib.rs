@@ -3,9 +3,15 @@ pub mod domain;
 pub mod infrastructure;
 mod presentation;
 
-use infrastructure::sqlite::SqliteDatabase;
-use presentation::commands;
-use tauri::Manager;
+use std::sync::Arc;
+
+use application::task_runner::TaskRunner;
+use infrastructure::{acp::AcpRuntime, sqlite::SqliteDatabase};
+use presentation::{
+    commands::{self, OfficeRunner},
+    events::TauriEvents,
+};
+use tauri::{AppHandle, Manager, RunEvent};
 
 pub fn run() {
     tauri::Builder::default()
@@ -13,7 +19,15 @@ pub fn run() {
         .setup(|app| {
             let data_directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_directory)?;
-            app.manage(SqliteDatabase::open(&data_directory.join("agenthub.db"))?);
+            let database = Arc::new(SqliteDatabase::open(&data_directory.join("agenthub.db"))?);
+            let runner: OfficeRunner = TaskRunner::new(
+                Arc::clone(&database),
+                AcpRuntime::default(),
+                TauriEvents(app.handle().clone()),
+            );
+            runner.fail_interrupted_tasks()?;
+            app.manage(database);
+            app.manage(Arc::new(runner));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -22,7 +36,29 @@ pub fn run() {
             commands::list_agents,
             commands::create_agent,
             commands::update_agent,
+            commands::list_tasks,
+            commands::list_entries,
+            commands::assign_task,
+            commands::cancel_task,
+            commands::list_working_agents,
+            commands::answer_permission,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run AgentHub");
+        .build(tauri::generate_context!())
+        .expect("failed to start AgentHub")
+        .run(|app, event| {
+            // `code` is set only by our own `app.exit`, after the agents have stopped.
+            if let RunEvent::ExitRequested {
+                api, code: None, ..
+            } = event
+            {
+                api.prevent_exit();
+                tauri::async_runtime::spawn(stop_agents_and_exit(app.clone()));
+            }
+        });
+}
+
+async fn stop_agents_and_exit(app: AppHandle) {
+    let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
+    runner.shut_down().await;
+    app.exit(0);
 }

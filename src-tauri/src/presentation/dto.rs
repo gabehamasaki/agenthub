@@ -1,9 +1,16 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::{
-    agent::{Agent, AgentProfile, Outfit, Provider},
-    project::Project,
+use crate::{
+    application::ports::{
+        AgentActivity, LiveAgent, PendingPermission, PermissionKind, PermissionOption,
+    },
+    domain::{
+        agent::{Agent, AgentId, AgentProfile, Outfit, Provider},
+        conversation::{Entry, EntryContent, ToolStatus},
+        project::Project,
+        task::{Task, TaskFailure, TaskStatus},
+    },
 };
 
 #[derive(Serialize)]
@@ -103,6 +110,206 @@ impl From<AgentInput> for AgentProfile {
             provider: match input.provider {
                 ProviderDto::Claude => Provider::Claude,
                 ProviderDto::Antigravity => Provider::Antigravity,
+            },
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskDto {
+    id: Uuid,
+    assignee_id: Uuid,
+    description: String,
+    #[serde(flatten)]
+    status: TaskStatusDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+enum TaskStatusDto {
+    Queued,
+    Running,
+    Done,
+    Failed { failure: TaskFailureDto },
+    Cancelled,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "code", content = "detail", rename_all = "camelCase")]
+enum TaskFailureDto {
+    Interrupted,
+    Refused,
+    LimitReached,
+    ProgramNotFound,
+    LoginRequired,
+    Unexpected(String),
+}
+
+impl From<&Task> for TaskDto {
+    fn from(task: &Task) -> Self {
+        Self {
+            id: task.id().0,
+            assignee_id: task.assignee().0,
+            description: task.description().to_owned(),
+            status: match task.status() {
+                TaskStatus::Queued => TaskStatusDto::Queued,
+                TaskStatus::Running => TaskStatusDto::Running,
+                TaskStatus::Done => TaskStatusDto::Done,
+                TaskStatus::Failed(failure) => TaskStatusDto::Failed {
+                    failure: failure.into(),
+                },
+                TaskStatus::Cancelled => TaskStatusDto::Cancelled,
+            },
+        }
+    }
+}
+
+impl From<&TaskFailure> for TaskFailureDto {
+    fn from(failure: &TaskFailure) -> Self {
+        match failure {
+            TaskFailure::Interrupted => Self::Interrupted,
+            TaskFailure::Refused => Self::Refused,
+            TaskFailure::LimitReached => Self::LimitReached,
+            TaskFailure::ProgramNotFound => Self::ProgramNotFound,
+            TaskFailure::LoginRequired => Self::LoginRequired,
+            TaskFailure::Unexpected(detail) => Self::Unexpected(detail.clone()),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryDto {
+    id: Uuid,
+    agent_id: Uuid,
+    task_id: Uuid,
+    #[serde(flatten)]
+    content: EntryContentDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum EntryContentDto {
+    Text {
+        text: String,
+    },
+    Tool {
+        title: String,
+        status: ToolStatusDto,
+    },
+    ChatLost,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum ToolStatusDto {
+    Running,
+    Completed,
+    Failed,
+}
+
+impl EntryDto {
+    pub fn new(agent_id: AgentId, entry: &Entry) -> Self {
+        Self {
+            id: entry.id.0,
+            agent_id: agent_id.0,
+            task_id: entry.task_id.0,
+            content: match &entry.content {
+                EntryContent::Text(text) => EntryContentDto::Text { text: text.clone() },
+                EntryContent::Tool { title, status } => EntryContentDto::Tool {
+                    title: title.clone(),
+                    status: match status {
+                        ToolStatus::Running => ToolStatusDto::Running,
+                        ToolStatus::Completed => ToolStatusDto::Completed,
+                        ToolStatus::Failed => ToolStatusDto::Failed,
+                    },
+                },
+                EntryContent::ChatLost => EntryContentDto::ChatLost,
+            },
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveAgentDto {
+    id: Uuid,
+    activity: ActivityDto,
+    permissions: Vec<PermissionDto>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum ActivityDto {
+    Idle,
+    Thinking,
+    UsingTool { title: String },
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PermissionDto {
+    id: u64,
+    title: String,
+    detail: Option<String>,
+    options: Vec<PermissionOptionDto>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PermissionOptionDto {
+    id: String,
+    label: String,
+    kind: PermissionKindDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum PermissionKindDto {
+    AllowOnce,
+    AllowAlways,
+    RejectOnce,
+    RejectAlways,
+}
+
+impl From<&LiveAgent> for LiveAgentDto {
+    fn from(agent: &LiveAgent) -> Self {
+        Self {
+            id: agent.agent_id.0,
+            activity: match &agent.activity {
+                AgentActivity::Idle => ActivityDto::Idle,
+                AgentActivity::Thinking => ActivityDto::Thinking,
+                AgentActivity::UsingTool { title } => ActivityDto::UsingTool {
+                    title: title.clone(),
+                },
+            },
+            permissions: agent.permissions.iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<&PendingPermission> for PermissionDto {
+    fn from(permission: &PendingPermission) -> Self {
+        Self {
+            id: permission.id,
+            title: permission.question.title.clone(),
+            detail: permission.question.detail.clone(),
+            options: permission.question.options.iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<&PermissionOption> for PermissionOptionDto {
+    fn from(option: &PermissionOption) -> Self {
+        Self {
+            id: option.id.clone(),
+            label: option.label.clone(),
+            kind: match option.kind {
+                PermissionKind::AllowOnce => PermissionKindDto::AllowOnce,
+                PermissionKind::AllowAlways => PermissionKindDto::AllowAlways,
+                PermissionKind::RejectOnce => PermissionKindDto::RejectOnce,
+                PermissionKind::RejectAlways => PermissionKindDto::RejectAlways,
             },
         }
     }

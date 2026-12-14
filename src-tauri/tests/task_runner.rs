@@ -413,3 +413,15 @@ async fn tasks_left_by_a_previous_run_fail_as_interrupted() {
         );
     }
 }
+
+#[tokio::test]
+async fn shutting_down_stops_the_agents_without_starting_queued_tasks() {
+    let office = Office::open();
+    let running = office.assign(&office.zeca, "wait");
+    let queued = office.assign(&office.zeca, "queued");
+    office.runner.shut_down().await;
+
+    assert_eq!(office.status(running), TaskStatus::Cancelled);
+    assert_eq!(office.status(queued), TaskStatus::Queued);
+    assert!(office.runner.working_agents().is_empty());
+}

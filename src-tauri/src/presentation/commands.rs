@@ -1,39 +1,48 @@
+use std::sync::Arc;
+
 use tauri::State;
 use uuid::Uuid;
 
 use super::{
-    dto::{AgentDto, AgentInput, ProjectDto},
+    dto::{AgentDto, AgentInput, EntryDto, LiveAgentDto, ProjectDto, TaskDto},
     error::CommandError,
+    events::TauriEvents,
 };
 use crate::{
-    application,
+    application::{self, task_runner::TaskRunner},
     domain::{
         agent::AgentId,
         project::ProjectId,
-        repositories::{AgentRepository, ProjectRepository},
+        repositories::{
+            AgentRepository, ConversationRepository, ProjectRepository, TaskRepository,
+        },
+        task::TaskId,
     },
-    infrastructure::sqlite::SqliteDatabase,
+    infrastructure::{acp::AcpRuntime, sqlite::SqliteDatabase},
 };
 
+pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
+
 #[tauri::command(async)]
-pub fn list_projects(database: State<'_, SqliteDatabase>) -> Result<Vec<ProjectDto>, CommandError> {
+pub fn list_projects(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<Vec<ProjectDto>, CommandError> {
     Ok(database.list()?.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]
 pub fn create_project(
-    database: State<'_, SqliteDatabase>,
+    database: State<'_, Arc<SqliteDatabase>>,
     name: String,
     path: String,
 ) -> Result<ProjectDto, CommandError> {
-    let project =
-        application::create_project::create_project(database.inner(), &name, path.into())?;
+    let project = application::create_project::create_project(&**database, &name, path.into())?;
     Ok(project.into())
 }
 
 #[tauri::command(async)]
 pub fn list_agents(
-    database: State<'_, SqliteDatabase>,
+    database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
 ) -> Result<Vec<AgentDto>, CommandError> {
     let agents = database.list_by_project(ProjectId(project_id))?;
@@ -42,14 +51,14 @@ pub fn list_agents(
 
 #[tauri::command(async)]
 pub fn create_agent(
-    database: State<'_, SqliteDatabase>,
+    database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent: AgentInput,
 ) -> Result<AgentDto, CommandError> {
     let manager = agent.reports_to.map(AgentId);
     let created = application::create_agent::create_agent(
-        database.inner(),
-        database.inner(),
+        &**database,
+        &**database,
         ProjectId(project_id),
         agent.into(),
         manager,
@@ -59,16 +68,71 @@ pub fn create_agent(
 
 #[tauri::command(async)]
 pub fn update_agent(
-    database: State<'_, SqliteDatabase>,
+    database: State<'_, Arc<SqliteDatabase>>,
     agent_id: Uuid,
     agent: AgentInput,
 ) -> Result<AgentDto, CommandError> {
     let manager = agent.reports_to.map(AgentId);
     let updated = application::update_agent::update_agent(
-        database.inner(),
+        &**database,
         AgentId(agent_id),
         agent.into(),
         manager,
     )?;
     Ok(updated.into())
+}
+
+#[tauri::command(async)]
+pub fn list_tasks(
+    database: State<'_, Arc<SqliteDatabase>>,
+    agent_id: Uuid,
+) -> Result<Vec<TaskDto>, CommandError> {
+    let tasks = database.tasks_of(AgentId(agent_id))?;
+    Ok(tasks.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn list_entries(
+    database: State<'_, Arc<SqliteDatabase>>,
+    agent_id: Uuid,
+) -> Result<Vec<EntryDto>, CommandError> {
+    let agent_id = AgentId(agent_id);
+    let entries = database.entries_of(agent_id)?;
+    Ok(entries
+        .iter()
+        .map(|entry| EntryDto::new(agent_id, entry))
+        .collect())
+}
+
+#[tauri::command]
+pub async fn assign_task(
+    runner: State<'_, Arc<OfficeRunner>>,
+    agent_id: Uuid,
+    description: String,
+) -> Result<TaskDto, CommandError> {
+    let task = runner.assign_task(AgentId(agent_id), &description)?;
+    Ok((&task).into())
+}
+
+#[tauri::command(async)]
+pub fn cancel_task(
+    runner: State<'_, Arc<OfficeRunner>>,
+    task_id: Uuid,
+) -> Result<(), CommandError> {
+    Ok(runner.cancel_task(TaskId(task_id))?)
+}
+
+#[tauri::command(async)]
+pub fn list_working_agents(runner: State<'_, Arc<OfficeRunner>>) -> Vec<LiveAgentDto> {
+    runner.working_agents().iter().map(Into::into).collect()
+}
+
+#[tauri::command(async)]
+pub fn answer_permission(
+    runner: State<'_, Arc<OfficeRunner>>,
+    agent_id: Uuid,
+    permission_id: u64,
+    option_id: String,
+) -> Result<(), CommandError> {
+    Ok(runner.answer_permission(AgentId(agent_id), permission_id, option_id)?)
 }

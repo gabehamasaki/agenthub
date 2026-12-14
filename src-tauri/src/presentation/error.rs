@@ -3,9 +3,11 @@ use serde::Serialize;
 use crate::{
     application::{
         create_agent::CreateAgentError, create_project::CreateProjectError,
-        update_agent::UpdateAgentError,
+        task_runner::TaskRunnerError, update_agent::UpdateAgentError,
     },
-    domain::{agent::AgentError, project::ProjectError, repositories::RepositoryError},
+    domain::{
+        agent::AgentError, project::ProjectError, repositories::RepositoryError, task::TaskError,
+    },
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -72,5 +74,19 @@ impl From<UpdateAgentError> for CommandError {
             UpdateAgentError::AgentNotFound => Self::new("agentNotFound", &error),
             UpdateAgentError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<TaskRunnerError> for CommandError {
+    fn from(error: TaskRunnerError) -> Self {
+        let code = match error {
+            TaskRunnerError::Invalid(TaskError::BlankDescription) => "blankDescription",
+            TaskRunnerError::Invalid(TaskError::InvalidTransition) => "taskAlreadyFinished",
+            TaskRunnerError::AgentNotFound => "agentNotFound",
+            TaskRunnerError::TaskNotFound => "taskNotFound",
+            TaskRunnerError::PermissionNotFound => "permissionNotFound",
+            TaskRunnerError::Repository(error) => return error.into(),
+        };
+        Self::new(code, &error)
     }
 }

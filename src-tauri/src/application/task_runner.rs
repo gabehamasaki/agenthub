@@ -2,8 +2,9 @@ use std::{
     collections::HashMap,
     sync::{
         Arc, Mutex, MutexGuard,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
+    time::Duration,
 };
 
 use tokio::sync::oneshot;
@@ -71,6 +72,7 @@ pub struct TaskRunner<S, R, E> {
     /// Agents that are working. An agent without a desk is idle.
     desks: Mutex<HashMap<AgentId, Desk>>,
     next_permission_id: AtomicU64,
+    closing: AtomicBool,
 }
 
 struct Desk {
@@ -111,6 +113,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             events,
             desks: Mutex::default(),
             next_permission_id: AtomicU64::default(),
+            closing: AtomicBool::default(),
         }
     }
 
@@ -189,11 +192,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .collect()
     }
 
-    /// Asks every agent to stop, so their processes end before the app does.
-    pub fn cancel_all(&self) {
+    /// Cancels the running tasks and waits for the agents' processes to end.
+    pub async fn shut_down(&self) {
+        self.closing.store(true, Ordering::Relaxed);
         for desk in self.desks().values_mut() {
             desk.cancel.cancel();
             desk.permissions.clear();
+        }
+        while !self.desks().is_empty() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
     }
 
@@ -222,7 +229,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         if desks.contains_key(&agent_id) != at_desk {
             return Ok(None);
         }
-        let Some(mut task) = self.store.next_queued_task(agent_id)? else {
+        let next = match self.closing.load(Ordering::Relaxed) {
+            true => None,
+            false => self.store.next_queued_task(agent_id)?,
+        };
+        let Some(mut task) = next else {
             self.leave_desk(&mut desks, agent_id);
             return Ok(None);
         };
