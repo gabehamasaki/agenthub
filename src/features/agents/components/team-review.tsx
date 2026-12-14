@@ -1,31 +1,54 @@
-import { useCeo } from "../api/ceo";
-import { useEditProposal, useHireTeam } from "../api/team-proposal";
-import { type AgentInput, PROVIDER_LABELS } from "../types/agent";
+import { type ReactNode, useState } from "react";
+import { useDiscardProposal, useEditProposal, useHireTeam } from "../api/team-proposal";
+import { type Agent, type AgentInput, PROVIDER_LABELS } from "../types/agent";
 import type { Candidate } from "../types/candidate";
 import { AgentFields } from "./agent-fields";
 
 interface TeamReviewProps {
   projectId: string;
   teamId: string;
+  ceo: Agent;
+  team: Agent[];
   candidates: Candidate[];
+  /** What the CEO understood of the project. */
+  brief: ReactNode;
+  /** The CEO is at work, so another proposal may be on its way. */
+  isCeoWorking: boolean;
+  onAskForChanges: (request: string) => void;
 }
 
-export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
-  const ceo = useCeo();
-  const proposal = useEditProposal(projectId);
+export function TeamReview({
+  projectId,
+  teamId,
+  ceo,
+  team,
+  candidates,
+  brief,
+  isCeoWorking,
+  onAskForChanges,
+}: TeamReviewProps) {
+  const editProposal = useEditProposal(projectId);
+  const discardProposal = useDiscardProposal(projectId);
   const hireTeam = useHireTeam(projectId, teamId);
+  const [request, setRequest] = useState("");
+  const everyone = [...team, ...candidates];
+  const error = hireTeam.error ?? discardProposal.error;
 
   function change(id: string, values: Partial<AgentInput>) {
     hireTeam.reset();
-    proposal.edit((current) =>
+    editProposal((current) =>
       current.map((candidate) => (candidate.id === id ? { ...candidate, ...values } : candidate)),
     );
   }
 
   /** Whoever reported to the removed candidate now reports to that candidate's manager. */
   function remove({ id, reportsTo }: Candidate) {
+    if (candidates.length === 1) {
+      discardProposal.mutate();
+      return;
+    }
     hireTeam.reset();
-    proposal.edit((current) =>
+    editProposal((current) =>
       current
         .filter((candidate) => candidate.id !== id)
         .map((candidate) => (candidate.reportsTo === id ? { ...candidate, reportsTo } : candidate)),
@@ -33,18 +56,12 @@ export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
   }
 
   return (
-    <form
-      className="form onboarding review"
-      onSubmit={(event) => {
-        event.preventDefault();
-        hireTeam.mutate(candidates);
-      }}
-    >
-      <h2>Time proposto</h2>
-      {candidates.length === 0 && <p>Você removeu todos. Descarte a proposta para recomeçar.</p>}
+    <section className="form onboarding review" aria-label="Proposta de contratação">
+      <h2>{ceo.name} quer contratar</h2>
+      {brief}
       <ul>
         {candidates.map((candidate) => {
-          const manager = candidates.find(({ id }) => id === candidate.reportsTo);
+          const manager = everyone.find(({ id }) => id === candidate.reportsTo) ?? ceo;
           return (
             <li key={candidate.id} className="candidate" data-provider={candidate.provider}>
               <header>
@@ -53,7 +70,7 @@ export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
               </header>
               <p>{candidate.reason}</p>
               <small>
-                {PROVIDER_LABELS[candidate.provider]}, responde a {manager?.name ?? ceo.data?.name ?? "CEO"}
+                {PROVIDER_LABELS[candidate.provider]}, responde a {manager.name}
               </small>
               <details>
                 <summary>Ver e editar</summary>
@@ -61,7 +78,7 @@ export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
                   <AgentFields
                     agentId={candidate.id}
                     value={candidate}
-                    team={candidates}
+                    team={everyone}
                     onChange={(values) => change(candidate.id, values)}
                   />
                   <button type="button" className="button" onClick={() => remove(candidate)}>
@@ -73,23 +90,54 @@ export function TeamReview({ projectId, teamId, candidates }: TeamReviewProps) {
           );
         })}
       </ul>
-      {hireTeam.error && (
+      {error && (
         <p className="error" role="alert">
-          {hireTeam.error.message}
+          {error.message}
         </p>
       )}
       <div className="actions">
         <button
-          type="submit"
+          type="button"
           className="button primary"
-          disabled={candidates.length === 0 || hireTeam.isPending}
+          disabled={hireTeam.isPending}
+          onClick={() => hireTeam.mutate(candidates)}
         >
-          Criar time
+          Contratar
         </button>
-        <button type="button" className="button" onClick={() => void proposal.discard()}>
-          Descartar proposta
+        <button
+          type="button"
+          className="button"
+          disabled={discardProposal.isPending}
+          onClick={() => discardProposal.mutate()}
+        >
+          Descartar
         </button>
       </div>
-    </form>
+      {isCeoWorking ? (
+        <p role="status">{ceo.name} está trabalhando e pode trocar esta proposta por outra.</p>
+      ) : (
+        <form
+          className="form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onAskForChanges(request.trim());
+          }}
+        >
+          <label>
+            O que mudar?
+            <textarea
+              rows={2}
+              value={request}
+              onChange={(event) => setRequest(event.target.value)}
+              placeholder="Troque o QA por alguém de design."
+            />
+            <small>O novo pedido substitui esta proposta, com as suas edições.</small>
+          </label>
+          <button type="submit" className="button" disabled={request.trim() === ""}>
+            Pedir mudanças a {ceo.name}
+          </button>
+        </form>
+      )}
+    </section>
   );
 }

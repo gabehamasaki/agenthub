@@ -6,12 +6,12 @@ import { ContextRing } from "../features/agents/components/context-ring";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { OrgChart } from "../features/agents/components/org-chart";
 import { TeamDock } from "../features/agents/components/team-dock";
-import { TeamOnboarding } from "../features/agents/components/team-onboarding";
 import { describeActivity } from "../features/agents/utils/describe-activity";
 import type { Project } from "../features/projects/api/projects";
 import { Room } from "../features/room/components/room";
 import type { RoomMember } from "../features/room/types/room-member";
 import { AgentPanel } from "./agent-panel";
+import { Hiring } from "./hiring";
 
 const NEW_AGENT = "new";
 
@@ -63,11 +63,15 @@ export function TeamView({
     agent.teamId ? { ...agent, reportsTo: agent.reportsTo ?? ceo.data?.id ?? null } : agent,
   );
 
-  const onboarding = (
-    <TeamOnboarding
-      projectId={project.id}
-      teamId={project.teamId}
-      isOffered={agents.data?.length === 0 && panel === null}
+  const { data: boss } = ceo;
+  const hiring = boss && agents.data && (
+    <Hiring
+      project={project}
+      ceo={boss}
+      team={agents.data}
+      isCeoWorking={members.some(({ id, isWorking }) => id === boss.id && isWorking)}
+      isOffered={agents.data.length === 0 && panel === null}
+      onAsked={() => setPanel(boss.id)}
     />
   );
 
@@ -88,10 +92,10 @@ export function TeamView({
               selectedId={panel}
               onSelect={setPanel}
             />
-            {onboarding}
+            {hiring}
           </div>
         )}
-        {page === "room" && <div className="stage-notice">{onboarding}</div>}
+        {page === "room" && <div className="stage-notice">{hiring}</div>}
         {page === "room" && members.length > 0 && (
           <Room key={project.teamId} members={members} selectedId={panel} onSelect={setPanel} />
         )}

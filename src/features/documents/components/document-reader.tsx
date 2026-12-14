@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
 import { useDocument, useDocumentEvents, useDocuments } from "../api/documents";
 import { frontmatterAsCode } from "../utils/frontmatter";
@@ -7,6 +8,8 @@ interface DocumentReaderProps {
   /** Null until the user picks one. */
   path: string | null;
   onOpen: (path: string) => void;
+  /** Shown while the project has no README. */
+  missingReadme: ReactNode;
   /** Receives the path as it was written in the open document. */
   onFollow: (path: string, folder: string) => void;
 }
@@ -16,20 +19,25 @@ function splitPath(path: string) {
   return { folder: path.slice(0, Math.max(end, 0)), name: path.slice(end + 1) };
 }
 
-export function DocumentReader({ projectId, path, onOpen, onFollow }: DocumentReaderProps) {
+export function DocumentReader({
+  projectId,
+  path,
+  onOpen,
+  missingReadme,
+  onFollow,
+}: DocumentReaderProps) {
   useDocumentEvents();
   const documents = useDocuments(projectId);
   const paths = documents.data ?? [];
-  const openPath = path ?? paths.find((item) => item.toLowerCase() === "readme.md") ?? paths[0];
+  const readme = paths.find((item) => item.toLowerCase() === "readme.md");
+  const openPath = path ?? readme ?? paths[0];
 
   return (
     <main className="reader">
       <aside className="window document-list">
         <h2 className="window-title">Documentos</h2>
         {documents.error && <p className="error">{documents.error.message}</p>}
-        {documents.data?.length === 0 && (
-          <p>Este projeto ainda não tem arquivos Markdown. Peça um README a um guaxinim para começar.</p>
-        )}
+        {documents.data && !readme && missingReadme}
         <ul>
           {paths.map((item) => {
             const { folder, name } = splitPath(item);

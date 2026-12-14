@@ -1,23 +1,27 @@
 import { useCallback, useState } from "react";
 import { useCeo } from "../features/agents/api/ceo";
 import { useLiveAgents } from "../features/agents/api/live-agents";
+import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { PlanMeters } from "../features/plans/components/plan-meters";
-import { type Project, useProjects } from "../features/projects/api/projects";
+import { type Project, useProjectEvents, useProjects } from "../features/projects/api/projects";
 import { NewProjectDialog } from "../features/projects/components/new-project-dialog";
 import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
+import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
 import { resolvePath } from "../utils/links";
+import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 
-type Page = TeamPage | "documents";
+type ProjectPage = TeamPage | "documents";
+type Page = ProjectPage | "prompts";
 
-const PAGES: { id: Page; label: string }[] = [
+const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Sala" },
   { id: "orgChart", label: "Organograma" },
   { id: "documents", label: "Documentos" },
@@ -34,6 +38,8 @@ function projectActivity(liveAgents: LiveAgent[]): Map<string, ProjectActivity> 
 
 export function App() {
   useConversationEvents();
+  useProjectEvents();
+  useProposalEvents();
   const liveAgents = useLiveAgents();
   const projects = useProjects();
   const ceo = useCeo();
@@ -41,8 +47,10 @@ export function App() {
   const [page, setPage] = useState<Page>("room");
   const [panel, setPanel] = useState<string | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
+  const [promptDrafts, setPromptDrafts] = useState<PromptDrafts>({});
   const [isAdding, setIsAdding] = useState(false);
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
+  const founder = ceo.data;
   const error = projects.error ?? ceo.error ?? liveAgents.error;
 
   const projectPath = project?.path ?? "";
@@ -55,10 +63,16 @@ export function App() {
   );
 
   function choose(projectId: string) {
+    if (page === "prompts") setPage("room");
     if (projectId === project?.id) return;
     setChosenId(projectId);
     setPanel(null);
     setDocumentPath(null);
+  }
+
+  function talkTo(agentId: string) {
+    setPage("room");
+    setPanel(agentId);
   }
 
   function open(created: Project) {
@@ -106,20 +120,40 @@ export function App() {
           </nav>
         )}
         <PlanMeters />
+        <button
+          type="button"
+          className="button prompts-toggle"
+          aria-pressed={page === "prompts"}
+          onClick={() => setPage(page === "prompts" ? "room" : "prompts")}
+        >
+          Prompts
+        </button>
         <ThemeToggle />
       </header>
       <div className="workspace">
         {error && <p className="error app-error">{error.message}</p>}
+        {page === "prompts" && (
+          <PromptEditor drafts={promptDrafts} onDraftsChange={setPromptDrafts} />
+        )}
         {project && page === "documents" && (
           <DocumentReader
             key={project.id}
             projectId={project.id}
             path={documentPath}
             onOpen={setDocumentPath}
+            missingReadme={
+              founder && (
+                <ReadmeRequest
+                  projectId={project.id}
+                  ceo={founder}
+                  onAsked={() => talkTo(founder.id)}
+                />
+              )
+            }
             onFollow={openDocument}
           />
         )}
-        {project && page !== "documents" && (
+        {project && page !== "documents" && page !== "prompts" && (
           <TeamView
             key={project.id}
             project={project}
@@ -130,7 +164,7 @@ export function App() {
             onOpenDocument={openDocument}
           />
         )}
-        {projects.data?.length === 0 && (
+        {projects.data?.length === 0 && page !== "prompts" && (
           <main className="stage-scroll">
             <section className="window welcome">
               <h1 className="window-title">Abra sua primeira sala</h1>
