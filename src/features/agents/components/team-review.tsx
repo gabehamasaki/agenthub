@@ -1,9 +1,5 @@
 import { type ReactNode, useState } from "react";
-import {
-  useDiscardProposal,
-  useEditProposal,
-  useHireTeam,
-} from "../api/team-proposal";
+import { useDiscardProposal, useEditProposal, useHireTeam } from "../api/team-proposal";
 import { type Agent, type AgentInput, PROVIDER_LABELS } from "../types/agent";
 import type { Candidate, Proposal } from "../types/candidate";
 import { AgentFields } from "./agent-fields";
@@ -47,9 +43,7 @@ export function TeamReview({
   function change(id: string, values: Partial<AgentInput>) {
     hireTeam.reset();
     editProposal((current) =>
-      current.map((candidate) =>
-        candidate.id === id ? { ...candidate, ...values } : candidate,
-      ),
+      current.map((candidate) => (candidate.id === id ? { ...candidate, ...values } : candidate)),
     );
   }
 
@@ -63,35 +57,25 @@ export function TeamReview({
     editProposal((current) =>
       current
         .filter((candidate) => candidate.id !== id)
-        .map((candidate) =>
-          candidate.reportsTo === id ? { ...candidate, reportsTo } : candidate,
-        ),
+        .map((candidate) => (candidate.reportsTo === id ? { ...candidate, reportsTo } : candidate)),
     );
   }
 
   return (
-    <section
-      className="form onboarding review"
-      aria-label="Proposta de contratação"
-    >
+    <section className="form onboarding review" aria-label="Proposta de contratação">
       <h2>{ceo.name} quer contratar</h2>
       {brief}
       {newTeam !== null && (
         <p className="new-team">
-          Para um time novo, <strong>{newTeam}</strong>, só deste projeto. Ao
-          contratar, o time atual deixa esta sala e segue nos outros projetos.
+          Para um time novo, <strong>{newTeam}</strong>, só deste projeto. Ao contratar, o time atual
+          deixa esta sala e segue nos outros projetos.
         </p>
       )}
       <ul>
         {candidates.map((candidate) => {
-          const manager =
-            everyone.find(({ id }) => id === candidate.reportsTo) ?? ceo;
+          const manager = everyone.find(({ id }) => id === candidate.reportsTo) ?? ceo;
           return (
-            <li
-              key={candidate.id}
-              className="candidate"
-              data-provider={candidate.provider}
-            >
+            <li key={candidate.id} className="candidate" data-provider={candidate.provider}>
               <header>
                 <strong>{candidate.name}</strong>
                 <span>{candidate.roleTitle}</span>
@@ -112,11 +96,7 @@ export function TeamReview({
                     team={everyone}
                     onChange={(values) => change(candidate.id, values)}
                   />
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => remove(candidate)}
-                  >
+                  <button type="button" className="button" onClick={() => remove(candidate)}>
                     Remover {candidate.name}
                   </button>
                 </div>
@@ -149,9 +129,7 @@ export function TeamReview({
         </button>
       </div>
       {isCeoWorking ? (
-        <p role="status">
-          {ceo.name} está trabalhando e pode trocar esta proposta por outra.
-        </p>
+        <p role="status">{ceo.name} está trabalhando e pode trocar esta proposta por outra.</p>
       ) : (
         <form
           className="form"
@@ -168,15 +146,9 @@ export function TeamReview({
               onChange={(event) => setRequest(event.target.value)}
               placeholder="Troque o QA por alguém de design."
             />
-            <small>
-              O novo pedido substitui esta proposta, com as suas edições.
-            </small>
+            <small>O novo pedido substitui esta proposta, com as suas edições.</small>
           </label>
-          <button
-            type="submit"
-            className="button"
-            disabled={request.trim() === ""}
-          >
+          <button type="submit" className="button" disabled={request.trim() === ""}>
             Pedir mudanças a {ceo.name}
           </button>
         </form>
