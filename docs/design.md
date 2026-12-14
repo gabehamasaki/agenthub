@@ -26,11 +26,11 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 ```
 
 - **Protocolo único (ACP).** `agy acp` é nativo. O Claude usa o adaptador npm `@agentclientprotocol/claude-agent-acp` (versão fixada, 0.117.1 hoje). No Rust, o crate `agent-client-protocol`, protocolo v1. Ele entrega texto em streaming, uso de ferramentas e pedidos de permissão sem interpretar terminal.
-- **Ferramentas do app (MCP).** Ao abrir ou retomar a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com o caminho de um socket e um passe que identifica o guaxinim e o projeto. O processo só repassa bytes entre a CLI e o app, que responde. O passe vale só durante o turno. A delegação (`delegate_task`) entra na entrega 18.
+- **Ferramentas do app (MCP).** Ao abrir ou retomar a sessão, o app passa em `mcpServers` o próprio binário (`agenthub mcp`), com o endereço local do app e um passe que identifica o guaxinim e o projeto. O processo só repassa bytes entre a CLI e o app, que responde. O passe vale só durante o turno. A delegação (`delegate_task`) entra na entrega 22.
 - **Permissões.** Sempre chegam ao usuário com as opções que o agente ofereceu. O app nunca usa flags `skip-permissions`; só aprova sozinho as próprias ferramentas MCP, que não mexem em arquivos e cujo efeito o usuário revisa na tela.
 
 ### Skills e prompts
-- Todo texto que o app manda aos agentes pode ser editado na tela **Prompts**: as skills (`onboarding`, `hiring`, `readme`) e os textos fixos (quem é cada guaxinim, quem é o CEO, chat novo e nota de passagem). Os padrões vêm com o app, em `src-tauri/src/application/prompts/`; o banco guarda só o que o usuário mudou, e "Restaurar padrão" apaga a mudança.
+- Todo texto que o app manda aos agentes pode ser editado na tela **Prompts**: as skills (`onboarding`, `interview`, `hiring`, `readme`) e os textos fixos (quem é cada guaxinim, quem é o CEO, chat novo e nota de passagem). Os padrões vêm com o app, em `src-tauri/src/application/prompts/`; o banco guarda só o que o usuário mudou, e "Restaurar padrão" apaga a mudança.
 - No chat, `/` abre a lista de skills que aquele guaxinim pode usar e `@` busca arquivos do projeto pelo caminho (até 30, os mais curtos primeiro). As CLIs tomam uma mensagem que começa com `/` por um comando delas, então o app manda antes da mensagem uma linha com as skills pedidas.
 - As instruções de cada guaxinim listam as skills que ele pode usar. Ele lê o passo a passo pela ferramenta `use_skill`, então a versão editada vale na próxima vez que ele a pedir. Onboarding e contratação são só do CEO.
 
@@ -52,7 +52,8 @@ Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 
 ### Onboarding
 - Na primeira abertura, o usuário cria o CEO, como um personagem: escolhe o nome e quem o executa. Só depois vem a primeira sala.
-- Com a sala só com o CEO, um botão pede a ele o time. É uma tarefa comum, na conversa do CEO, com a CLI, o modelo e o esforço dele. Ele segue a skill `onboarding`: lê o projeto, grava tipo, escopo e tags (`describe_project`) e propõe de 2 a 5 guaxinins (`request_hire`).
+- Com a sala só com o CEO, o usuário escolhe como começar: **Analisar o projeto** (só aparece se a pasta tem arquivos), **Conversar** com o CEO ou explicar por escrito. É uma tarefa comum, na conversa do CEO, com a CLI, o modelo e o esforço dele. Na skill `onboarding`, ele lê o projeto, grava tipo, escopo e tags (`describe_project`) e propõe de 2 a 5 guaxinins (`request_hire`). Na skill `interview`, pergunta uma coisa por vez, confirma um resumo e só então segue o `onboarding`.
+- O CEO escolhe a CLI, o modelo e o esforço de cada candidato. `view_project` lista os modelos e esforços de cada CLI disponível, e `request_hire` recusa o que não está na lista. O usuário vê e pode trocar a escolha antes de contratar.
 - A proposta fica gravada por projeto e aparece na sala, junto da descrição. O usuário corrige a descrição, edita ou remove guaxinins, contrata, descarta, ou escreve o que mudar, o que vira uma nova tarefa do CEO. O time entra inteiro ou não entra.
 - A proposta só usa CLIs instaladas e logadas, e passa pelas mesmas regras de um time criado à mão. Uma proposta inválida é recusada com o motivo, e o CEO corrige na hora.
 - A descrição do projeto vai nas instruções de todos os guaxinins dele. Contratar não inicia um turno do CEO, para não gastar tokens.
@@ -130,7 +131,7 @@ agenthub/
   art/               cópia versionada das fontes dos sprites
 ```
 
-**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto e se ela pede um time novo), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
+**SQLite:** `teams`, `projects` (com tipo e escopo) e `project_tags`, `agents` (com a voz escolhida, se houver), `hire_proposals` e `hire_candidates` (a proposta em aberto de cada projeto, com o modelo de cada candidato, e se ela pede um time novo), `edited_prompts`, `tasks`, `conversation_entries` (texto, ferramenta e aviso de chat perdido) e `agent_chats` (sessão atual e uso de contexto de cada agente em cada projeto). Datas em UTC. A atividade ao vivo e os pedidos de permissão ficam só em memória. A delegação acrescenta quem delegou e a tarefa de origem.
 
 ### Execução de um turno
 - `TaskRunner` (application) mantém a fila de cada agente, grava a conversa e responde às permissões.
@@ -182,13 +183,17 @@ agenthub/
 14. **Ferramentas e skills do app.** Inclui, no chat, `/` para skills e `@` para arquivos. Servidor MCP próprio, onboarding pelo CEO com tipo, escopo e tags, contratações com aprovação, README pedido ao CEO e tela para editar todos os prompts.
 15. **Foco e mais times.** Um projeto por vez para cada guaxinim, com o status nas outras salas, e o CEO propondo um time próprio para um projeto.
 16. **Voz.** Ditar mensagens (Whisper) e ouvir respostas (Piper), processado na máquina do usuário. Cada guaxinim tem sua voz.
-17. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
-18. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
-19. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
-20. **Hub de skills e conectores.** O AgentHub vira o lugar único das skills: mostra também as que já existem no Claude Code e no Antigravity, deixa o usuário adicionar novas (de um arquivo, de uma pasta ou de um catálogo, como um marketplace) e escolher quais cada guaxinim usa. Todas aparecem no `/` do chat e chegam aos agentes pelo `use_skill`. O mesmo vale para os conectores (MCP) das duas CLIs.
-21. **Pesquisador.** Pesquisa na internet com relatório e fontes.
-22. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
-23. **Windows.** App nativo, com instalador NSIS (`-setup.exe`) feito no CI ao lado do `.deb`, e as CLIs instaladas no Windows. O `agenthub mcp` fala com o app por uma porta TCP local (127.0.0.1), protegida pelo passe de cada turno, no lugar do socket Unix. As CLIs são achadas no PATH com as extensões do `PATHEXT` (`claude-agent-acp.cmd`), e o Antigravity começa na pasta do projeto pelo `agenthub run-in`, que troca o `env -C`. O Piper usa o `.zip` do Windows, aberto pelo `tar` do sistema, e os programas abrem sem janela de console. A verificar: a interface no Windows, que o CI só compila, e projetos dentro de uma distro do WSL.
+17. **Onboarding guiado.** Analisar a pasta, conversar com o CEO ou explicar por escrito. O CEO escolhe a CLI, o modelo e o esforço de cada contratação.
+18. **Windows.** App nativo, com instalador NSIS (`-setup.exe`) feito no CI ao lado do `.deb`, e as CLIs instaladas no Windows. O `agenthub mcp` fala com o app por uma porta TCP local (127.0.0.1), protegida pelo passe de cada turno, no lugar do socket Unix. As CLIs são achadas no PATH com as extensões do `PATHEXT` (`claude-agent-acp.cmd`), e o Antigravity começa na pasta do projeto pelo `agenthub run-in`, que troca o `env -C`. O Piper usa o `.zip` do Windows, aberto pelo `tar` do sistema, e os programas abrem sem janela de console. A verificar: a interface no Windows, que o CI só compila, e projetos dentro de uma distro do WSL.
+19. **Preparação e modelos guardados.** Na primeira vez, antes do CEO, o app oferece baixar o ditado e as vozes, em segundo plano. As listas de modelos ficam no banco, aparecem na hora e só mudam quando a CLI traz uma lista diferente.
+20. **Prédio da empresa.** Um escritório só para todos os projetos: cada projeto é uma área de baias, e reunião, descanso, refeitório, sala do CEO e salas dos diretores são de todos. Cada guaxinim vai ao lugar que combina com o que está fazendo. Começa pela arte no Noct, para aprovação.
+21. **Servidor na sala.** Comandos em segundo plano que sobrevivem ao turno, com saída e botão de parar.
+22. **Delegação.** Regras do organograma, retorno dos resultados, guaxinim andando até o colega.
+23. **Quadro de tarefas.** Épicos, histórias e tasks, com documentos como PRD e TDD, criados e puxados pelos agentes. A decidir: se o card é o próprio trabalho da fila ou um planejamento acima dela.
+24. **Review.** Mudanças por arquivo, comentário por linha, devolver ao guaxinim, desfazer arquivo.
+25. **Hub de skills e conectores.** O AgentHub vira o lugar único das skills: mostra também as que já existem no Claude Code e no Antigravity, deixa o usuário adicionar novas (de um arquivo, de uma pasta ou de um catálogo, como um marketplace) e escolher quais cada guaxinim usa. Todas aparecem no `/` do chat e chegam aos agentes pelo `use_skill`. O mesmo vale para os conectores (MCP) das duas CLIs.
+26. **Pesquisador.** Pesquisa na internet com relatório e fontes.
+27. **Visitantes.** Consulta periódica a `claude agents --json`, ocultando as sessões criadas pelo próprio app.
 
 Comando da entrega 1:
 ```bash

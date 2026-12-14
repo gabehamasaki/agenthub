@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # Builds without a release. A tag can only reuse the cache of main, so run it on main first.
   workflow_dispatch:
 
 jobs:
