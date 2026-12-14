@@ -8,6 +8,8 @@ import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
+import { DictationButton } from "../features/voice/components/dictation-button";
+import { ListenButton } from "../features/voice/components/listen-button";
 
 const INSTALL_HELP: Record<Provider, string> = {
   claude: "Rode no terminal: npm install -g @agentclientprotocol/claude-agent-acp@0.117.1",
@@ -86,6 +88,8 @@ export function AgentPanel({
           avatar={<Face outfit={agent.outfit} />}
           onOpenDocument={onOpenDocument}
           skills={skills}
+          Dictation={DictationButton}
+          listen={(text) => <ListenButton agentId={agent.id} agentName={agent.name} text={text} />}
         >
           {live?.permissions.map((permission) => (
             <PermissionRequest

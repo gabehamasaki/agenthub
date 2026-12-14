@@ -1819,3 +1819,44 @@ dialog.window:not([open]) {
   border: 2px dashed var(--line);
   background: var(--well);
 }
+
+.voice-note {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+.voice-note progress {
+  flex: 1;
+  min-width: 120px;
+}
+
+.voice-note .actions {
+  display: flex;
+  gap: 8px;
+}
+
+.button.dictate[aria-pressed="true"] {
+  background: var(--danger, #c0392b);
+  color: #fff;
+}
+
+.listen {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.listen .voice-note {
+  order: 0;
+}
+
+.button.quiet {
+  padding: 2px 8px;
+  font-size: 13px;
+}

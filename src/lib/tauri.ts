@@ -35,6 +35,13 @@ const MESSAGES: Record<string, string> = {
   invalidProposal: "Alguém da proposta responde a um guaxinim que não está nela nem no time. Confira os gestores.",
   cliFailure: "A CLI não respondeu como esperado. Tente de novo.",
   loginNotStarted: "Esse login expirou. Clique em Entrar para gerar outro link.",
+  voiceDownloadFailed: "O download da voz falhou. Confira a internet e tente de novo.",
+  voiceNotInstalled: "A voz ainda não foi baixada.",
+  voiceUnsupported: "Por enquanto, a leitura em voz alta só funciona no Linux.",
+  voiceFailed: "O motor de voz falhou. Tente de novo.",
+  nothingHeard: "Não ouvi nenhuma palavra. Fale mais perto do microfone e tente de novo.",
+  invalidAudio: "A gravação veio num formato que o app não lê.",
+  blankText: "Não há texto para ler.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
 
@@ -51,7 +58,11 @@ export function hasErrorCode(error: Error | null, code: string): boolean {
   return typeof cause === "object" && cause !== null && "code" in cause && cause.code === code;
 }
 
-export async function callCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+/** `args` is an `ArrayBuffer` for commands that take raw bytes, like a recording. */
+export async function callCommand<T>(
+  command: string,
+  args?: Record<string, unknown> | ArrayBuffer,
+): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (cause) {

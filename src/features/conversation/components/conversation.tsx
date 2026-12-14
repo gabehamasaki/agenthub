@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ComponentType, type ReactNode, useLayoutEffect, useRef } from "react";
 import { useEntries, useTasks } from "../api/conversation";
 import { type Skill, TaskComposer } from "./task-composer";
 import { TaskThread } from "./task-thread";
@@ -14,6 +14,10 @@ interface ConversationProps {
   onOpenDocument: (path: string) => void;
   /** What the user may name with `/`. */
   skills: Skill[];
+  /** A control that puts spoken words in the message. */
+  Dictation?: ComponentType<{ onText: (text: string) => void }>;
+  /** A control that reads an answer aloud. */
+  listen?: (text: string) => ReactNode;
   /** Shown right above the composer, e.g. permission requests. */
   children?: ReactNode;
 }
@@ -28,6 +32,8 @@ export function Conversation({
   avatar,
   onOpenDocument,
   skills,
+  Dictation,
+  listen,
   children,
 }: ConversationProps) {
   const tasks = useTasks(projectId, agentId);
@@ -67,6 +73,7 @@ export function Conversation({
             installHelp={installHelp}
             avatar={avatar}
             onOpenDocument={onOpenDocument}
+            listen={listen}
           />
         ))}
       </div>
@@ -76,6 +83,7 @@ export function Conversation({
         agentId={agentId}
         agentName={agentName}
         skills={skills}
+        Dictation={Dictation}
         onAssigned={() => {
           followsBottom.current = true;
         }}

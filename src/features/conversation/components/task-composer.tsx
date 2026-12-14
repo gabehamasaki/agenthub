@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentType, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAssignTask, useProjectFiles } from "../api/conversation";
 import { completeMention, findMention, type Mention } from "../utils/mention";
 
@@ -17,10 +17,19 @@ interface TaskComposerProps {
   agentId: string;
   agentName: string;
   skills: Skill[];
+  /** A control that puts spoken words at the caret. */
+  Dictation?: ComponentType<{ onText: (text: string) => void }>;
   onAssigned: () => void;
 }
 
-export function TaskComposer({ projectId, agentId, agentName, skills, onAssigned }: TaskComposerProps) {
+export function TaskComposer({
+  projectId,
+  agentId,
+  agentName,
+  skills,
+  Dictation,
+  onAssigned,
+}: TaskComposerProps) {
   const assignTask = useAssignTask(projectId, agentId);
   const [description, setDescription] = useState("");
   const [caret, setCaret] = useState(0);
@@ -56,6 +65,17 @@ export function TaskComposer({ projectId, agentId, agentName, skills, onAssigned
     const completed = completeMention(description, open, value);
     nextCaret.current = completed.caret;
     write(completed.text, completed.caret);
+  }
+
+  function insert(spoken: string) {
+    const before = description.slice(0, caret);
+    const after = description.slice(caret);
+    const gap = before === "" || /\s$/.test(before) ? "" : " ";
+    const text = `${before}${gap}${spoken}${after === "" || /^\s/.test(after) ? "" : " "}`;
+    const at = before.length + gap.length + spoken.length;
+    nextCaret.current = at;
+    write(`${text}${after}`, at);
+    textarea.current?.focus();
   }
 
   function submit() {
@@ -155,6 +175,7 @@ export function TaskComposer({ projectId, agentId, agentName, skills, onAssigned
         onBlur={() => setHasFocus(false)}
         onKeyDown={onKeyDown}
       />
+      {Dictation && <Dictation onText={insert} />}
       <button type="submit" className="button primary" disabled={assignTask.isPending}>
         Enviar
       </button>

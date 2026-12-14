@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useCeo } from "../api/ceo";
-import { type AgentInput, OUTFIT_LABELS, type Outfit } from "../types/agent";
+import { type AgentInput, OUTFIT_LABELS, type Outfit, VOICE_LABELS, type Voice } from "../types/agent";
 import { RunnerPicker } from "./runner-picker";
 
 interface Member {
@@ -82,6 +82,21 @@ export function AgentFields({ agentId, value, team, nameField, isCeo, onChange }
             </option>
           ))}
         </select>
+      </label>
+      <label>
+        Voz
+        <select
+          value={value.voice ?? ""}
+          onChange={(event) => onChange({ voice: (event.target.value || undefined) as Voice | undefined })}
+        >
+          {!value.voice && <option value="">Escolhida pelo app</option>}
+          {Object.entries(VOICE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <small>Usada para ler as respostas em voz alta.</small>
       </label>
       <label>
         Instruções

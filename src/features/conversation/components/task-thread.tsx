@@ -11,6 +11,8 @@ interface TaskThreadProps {
   installHelp: string;
   avatar: ReactNode;
   onOpenDocument: (path: string) => void;
+  /** A control that reads the answer aloud. */
+  listen?: (text: string) => ReactNode;
 }
 
 const STATUS_LABELS = {
@@ -20,13 +22,14 @@ const STATUS_LABELS = {
   failed: null,
 };
 
-export function TaskThread({ task, entries, installHelp, avatar, onOpenDocument }: TaskThreadProps) {
+export function TaskThread({ task, entries, installHelp, avatar, onOpenDocument, listen }: TaskThreadProps) {
   const cancelTask = useCancelTask();
   const assignTask = useAssignTask(task.projectId, task.assigneeId);
   const isOpen = task.status === "queued" || task.status === "running";
   const blocks = groupSteps(entries);
   const hasReply = blocks.length > 0 || task.status !== "done";
   const error = cancelTask.error ?? assignTask.error;
+  const answer = entries.flatMap((entry) => (entry.kind === "text" ? [entry.text] : [])).join("\n\n");
 
   return (
     <article className="thread">
@@ -42,6 +45,7 @@ export function TaskThread({ task, entries, installHelp, avatar, onOpenDocument 
                 <MessageView key={block.id} entry={block.entry} onOpenDocument={onOpenDocument} />
               ),
             )}
+            {answer && !isOpen && listen?.(answer)}
             {task.status === "failed" && <FailureMessage failure={task.failure} installHelp={installHelp} />}
             {error && (
               <p className="error" role="alert">
