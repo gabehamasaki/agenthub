@@ -44,6 +44,7 @@ impl OfficeEvents for Silence {
     fn entry_changed(&self, _: Seat, _: &Entry) {}
     fn agent_changed(&self, _: &LiveAgent) {}
     fn context_changed(&self, _: Seat, _: Option<ContextUsage>) {}
+    fn session_cost_changed(&self, _: Seat, _: u64) {}
     fn project_changed(&self, _: &Project) {}
     fn proposal_changed(&self, _: ProjectId) {}
     fn attachment_changed(&self, _: &Attachment) {}

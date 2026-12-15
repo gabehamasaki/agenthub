@@ -10,7 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
-- O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha.
+- O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha. Com a CLI informando o custo (Claude Code), uma linha "Chat" mostra também o custo estimado do chat atual ao vivo, durante o turno.
 
 ## [1.17.0] - 2026-12-15
 

@@ -1159,6 +1159,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 Ok(())
             }
             TurnUpdate::TokensSpent(spends) => self.runner.store.record_spend(self.seat, &spends),
+            TurnUpdate::SessionCost(micros) => {
+                self.runner.events.session_cost_changed(self.seat, micros);
+                Ok(())
+            }
         }
     }
 
@@ -1385,6 +1389,7 @@ impl TurnObserver for TextListener {
             TurnUpdate::ChatOpened { .. }
             | TurnUpdate::ContextMeasured(_)
             | TurnUpdate::TokensSpent(_)
+            | TurnUpdate::SessionCost(_)
             | TurnUpdate::Plan(_) => {}
         }
     }
@@ -1422,6 +1427,7 @@ impl TurnObserver for HandoffListener {
             }
             TurnUpdate::ChatOpened { .. }
             | TurnUpdate::ContextMeasured(_)
+            | TurnUpdate::SessionCost(_)
             | TurnUpdate::Plan(_) => {}
         }
     }
