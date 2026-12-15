@@ -35,6 +35,14 @@ export function useAssignTask(projectId: string, agentId: string) {
   });
 }
 
+/** For a task whose project or agent is only known when it is sent. */
+export function useStartTask() {
+  return useMutation({
+    mutationFn: ({ projectId, agentId, description }: { projectId: string; agentId: string; description: string }) =>
+      callCommand<Task>("assign_task", { projectId, agentId, description }),
+  });
+}
+
 export function useCancelTask() {
   return useMutation({
     mutationFn: (taskId: string) => callCommand<null>("cancel_task", { taskId }),
