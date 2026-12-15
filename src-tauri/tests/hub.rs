@@ -680,3 +680,34 @@ async fn the_ceo_reorganizes_the_chart_and_managers_only_their_branch() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn the_ceo_switches_the_model_of_someone_within_what_the_cli_lists() {
+    let office = Office::open(true);
+    let switch = |input: Value| office.call(&office.ceo, "update_team_member", input);
+    let zeca = || {
+        AgentRepository::find(&*office.db, office.zeca.id())
+            .unwrap()
+            .unwrap()
+    };
+
+    switch(json!({ "name": "Zeca", "model": "opus", "effort": "high" }))
+        .await
+        .unwrap();
+    let choice = zeca().profile().model.clone().unwrap();
+    assert_eq!(
+        (choice.model.as_str(), choice.effort.as_deref()),
+        ("opus", Some("high"))
+    );
+
+    refusal(switch(json!({ "name": "Zeca", "model": "nope" })).await);
+    refusal(switch(json!({ "name": "Zeca", "effort": "max" })).await);
+    refusal(switch(json!({ "name": "Zeca", "cli": "cursor" })).await);
+    refusal(switch(json!({ "name": "Zeca", "cli": "antigravity", "model": "gemini" })).await);
+
+    switch(json!({ "name": "Zeca", "cli": "antigravity" }))
+        .await
+        .unwrap();
+    assert_eq!(zeca().profile().provider, Provider::Antigravity);
+    assert_eq!(zeca().profile().model, None);
+}

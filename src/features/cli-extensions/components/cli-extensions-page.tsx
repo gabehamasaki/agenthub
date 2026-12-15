@@ -1,3 +1,4 @@
+import { ProviderIcon } from "../../../components/provider-icon";
 import {
   type CliExtension,
   type ExtensionKind,
@@ -55,7 +56,9 @@ export function CliExtensionsPage({ projectId }: CliExtensionsPageProps) {
       <div className="cli-extensions-columns">
         {CLIS.map(({ provider, name }) => (
           <section key={provider} className={`window cli-extensions-cli ${provider}`}>
-            <h2 className="window-title">{name}</h2>
+            <h2 className="window-title">
+              <ProviderIcon provider={provider} label={name} />
+            </h2>
             {found.isPending && <p className="hint">Lendo o que está instalado…</p>}
             {found.isSuccess &&
               SECTIONS.map((section) => (
