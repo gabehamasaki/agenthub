@@ -2028,7 +2028,12 @@ dialog.window:not([open]) {
 .cycle-report {
   width: min(720px, 100%);
   max-height: min(80vh, 100%);
+  margin: auto;
   color: inherit;
+}
+
+.cycle-report::backdrop {
+  background: rgb(12 16 30 / 60%);
 }
 
 .reported-task {
