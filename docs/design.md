@@ -107,6 +107,10 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 - A escolha é aplicada em todo turno, inclusive no da nota de passagem, e não troca o chat.
 - Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
 
+### Em segundo plano
+- Fechar a janela só a esconde: os agentes seguem trabalhando e os avisos do sistema continuam saindo, porque a tela continua carregada. O app fica na bandeja do sistema; clicar no ícone reabre a janela, e **Sair** no menu do ícone encerra os agentes e fecha de verdade.
+- Se o ícone da bandeja não puder ser criado (por exemplo, Linux sem `libayatana-appindicator`), fechar a janela fecha o app, para o usuário nunca ficar com um app escondido sem saída.
+
 ### Avisos e relatório do ciclo
 - **Ciclo** é o pedido do usuário: a tarefa que ele deu e tudo o que foi delegado a partir dela.
 - **Parou:** qualquer tarefa que falha (limite de uso, login, CLI ausente, erro) mostra um aviso no canto da tela e uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
