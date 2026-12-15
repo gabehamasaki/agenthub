@@ -10,6 +10,7 @@ import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { useAllowEverything } from "../features/projects/api/projects";
+import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-extensions";
 import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
 import { DictationButton } from "../features/voice/components/dictation-button";
@@ -42,6 +43,7 @@ export function AgentPanel({
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
   const prompts = usePrompts();
+  const extensions = useCliExtensions(projectId);
   const ceo = useCeo();
   const allowEverything = useAllowEverything(projectId);
   const providers = useConnectedProviders();
@@ -49,9 +51,10 @@ export function AgentPanel({
   const permission = live?.permissions[0];
   const nameOf = (agentId: string) =>
     [ceo.data, ...team].find((member) => member?.id === agentId)?.name ?? "alguém que saiu do time";
-  const skills = (prompts.data ?? [])
+  const appSkills = (prompts.data ?? [])
     .filter(({ isSkill, onlyCeo }) => isSkill && (isCeo || !onlyCeo))
     .map(({ id, description }) => ({ name: id, description }));
+  const skills = [...appSkills, ...cliSkills(extensions.data?.extensions ?? [], agent.provider, appSkills)];
 
   return (
     <section className="window agent-panel" data-wide={isWide} aria-label={agent.name}>

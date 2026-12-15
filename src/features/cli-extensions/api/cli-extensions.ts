@@ -33,3 +33,22 @@ export function useCliExtensions(projectId: string) {
     queryFn: () => callCommand<CliExtensions>("list_cli_extensions", { projectId }),
   });
 }
+
+/**
+ * The skills of a CLI, as the `/` of the chat offers them. The CLI itself runs a message that
+ * starts with `/name`. Claude Code names the skills of a plugin `plugin:skill`.
+ */
+export function cliSkills(
+  extensions: CliExtension[],
+  provider: ExtensionProvider,
+  taken: { name: string }[],
+): { name: string; description: string }[] {
+  const takenNames = new Set(taken.map(({ name }) => name));
+  return extensions
+    .filter((extension) => extension.provider === provider && extension.kind === "skill")
+    .map(({ name, description, origin }) => ({
+      name: provider === "claude" && origin.type === "plugin" ? `${origin.name}:${name}` : name,
+      description: description ?? "",
+    }))
+    .filter(({ name }) => !takenNames.has(name));
+}
