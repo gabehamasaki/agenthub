@@ -10,6 +10,7 @@ use crate::domain::{
     seat::Seat,
     task::Task,
     voice::Voice,
+    work_item::WorkItem,
 };
 
 pub struct TurnRequest {
@@ -158,6 +159,7 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>);
     fn project_changed(&self, project: &Project);
     fn proposal_changed(&self, project_id: ProjectId);
+    fn work_item_changed(&self, item: &WorkItem);
 }
 
 /// The models that each CLI offers.

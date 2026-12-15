@@ -28,6 +28,7 @@ use agenthub_lib::{
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
+        work_item::WorkItem,
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -209,6 +210,7 @@ impl OfficeEvents for RecordedEvents {
     fn agent_changed(&self, agent: &LiveAgent) {
         self.0.lock().unwrap().push(agent.clone());
     }
+    fn work_item_changed(&self, _: &WorkItem) {}
 }
 
 struct Office {

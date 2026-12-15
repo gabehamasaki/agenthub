@@ -6,6 +6,7 @@ import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
+import { useWorkItemEvents } from "../features/board/api/work-items";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
@@ -17,13 +18,14 @@ import { type ProjectActivity, ProjectRail } from "../features/projects/componen
 import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
+import { BoardPage } from "./board-page";
 import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "documents";
+type ProjectPage = TeamPage | "board" | "documents";
 type Page = ProjectPage | "prompts";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
@@ -32,6 +34,7 @@ const PREPARED_KEY = "agenthub-prepared";
 const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
+  { id: "board", label: "Quadro" },
   { id: "documents", label: "Documentos" },
 ];
 
@@ -49,6 +52,7 @@ export function App() {
   useProjectEvents();
   useProposalEvents();
   useModelEvents();
+  useWorkItemEvents();
   const [isPrepared, setIsPrepared] = useState(() => localStorage.getItem(PREPARED_KEY) !== null);
   const liveAgents = useLiveAgents();
   const projects = useProjects();
@@ -176,7 +180,8 @@ export function App() {
             onFollow={openDocument}
           />
         )}
-        {project && page !== "documents" && page !== "prompts" && (
+        {project && page === "board" && <BoardPage project={project} />}
+        {project && page !== "documents" && page !== "board" && page !== "prompts" && (
           <TeamView
             project={project}
             page={page}

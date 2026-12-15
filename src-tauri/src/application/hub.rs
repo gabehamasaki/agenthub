@@ -14,6 +14,7 @@ use super::{
     project_files::list_project_files,
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
+    work_items::{WorkItemDraft, WorkItemEdit, WorkItemsError, create_work_item, edit_work_item},
 };
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
@@ -22,9 +23,11 @@ use crate::domain::{
     project::Project,
     repositories::{
         AgentRepository, ProjectRepository, PromptRepository, ProposalRepository, RepositoryError,
+        WorkItemRepository,
     },
     seat::Seat,
     team::Team,
+    work_item::{WorkItem, WorkItemKind, WorkItemStatus},
 };
 
 const VIEW_PROJECT: &str = "view_project";
@@ -33,12 +36,18 @@ const USE_SKILL: &str = "use_skill";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const DELEGATE_TASK: &str = "delegate_task";
+const LIST_WORK_ITEMS: &str = "list_work_items";
+const CREATE_WORK_ITEM: &str = "create_work_item";
+const UPDATE_WORK_ITEM: &str = "update_work_item";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
     VIEW_PROJECT,
     LIST_FILES,
     USE_SKILL,
+    LIST_WORK_ITEMS,
+    CREATE_WORK_ITEM,
+    UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
     DELEGATE_TASK,
@@ -61,7 +70,14 @@ pub enum HubError {
 }
 
 pub trait HubStore:
-    ProjectRepository + AgentRepository + ProposalRepository + PromptRepository + Send + Sync + 'static
+    ProjectRepository
+    + AgentRepository
+    + ProposalRepository
+    + PromptRepository
+    + WorkItemRepository
+    + Send
+    + Sync
+    + 'static
 {
 }
 
@@ -70,6 +86,7 @@ impl<T> HubStore for T where
         + AgentRepository
         + ProposalRepository
         + PromptRepository
+        + WorkItemRepository
         + Send
         + Sync
         + 'static
@@ -148,10 +165,11 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 }),
             },
         ];
+        let reports = self.reports_of(&agent, &self.project(seat)?)?;
+        tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
             tools.extend([describe_project_tool(), request_hire_tool()]);
         }
-        let reports = self.reports_of(&agent, &self.project(seat)?)?;
         if !reports.is_empty() {
             tools.push(delegate_task_tool(&reports));
         }
@@ -166,6 +184,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             LIST_FILES => list_files(&project),
             USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
+            LIST_WORK_ITEMS => self.list_work_items(&project, &read_arguments(arguments)?),
+            CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
+            UPDATE_WORK_ITEM => self.update_work_item(&agent, &project, read_arguments(arguments)?),
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
             }
@@ -205,8 +226,18 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .iter()
             .find(|member| member.profile().name == input.to)
             .ok_or_else(|| HubError::Refused(format!("{} does not report to you", input.to)))?;
+        let mut description = input.task.clone();
+        if let Some(number) = input.item {
+            let item = self.take_work_item(project, number, assignee)?;
+            description = format!(
+                "{description}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com \
+                 update_work_item quando terminar.",
+                item.number(),
+                item.title()
+            );
+        }
         self.delegation
-            .delegate_task(Seat::of(agent, project), assignee.id(), &input.task)
+            .delegate_task(Seat::of(agent, project), assignee.id(), &description)
             .map_err(|error| match error {
                 TaskRunnerError::Repository(error) => HubError::Repository(error),
                 error => HubError::Refused(error.to_string()),
@@ -216,6 +247,169 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
              message with the results once everyone finishes.",
             input.to
         ))
+    }
+
+    /// Gives a card to whoever receives the delegated task, which puts it in progress.
+    fn take_work_item(
+        &self,
+        project: &Project,
+        number: u32,
+        assignee: &Agent,
+    ) -> Result<WorkItem, HubError> {
+        let item = self.work_item(project, number)?;
+        let edit = WorkItemEdit {
+            title: item.title().to_owned(),
+            description: item.description().to_owned(),
+            status: WorkItemStatus::InProgress,
+            assignee_id: Some(assignee.id()),
+        };
+        let item = edit_work_item(&*self.store, item.id(), edit).map_err(refuse_work_item)?;
+        self.events.work_item_changed(&item);
+        Ok(item)
+    }
+
+    fn work_item(&self, project: &Project, number: u32) -> Result<WorkItem, HubError> {
+        self.store
+            .find_work_item_by_number(project.id(), number)?
+            .ok_or_else(|| HubError::Refused(format!("there is no card #{number}")))
+    }
+
+    /// The agent and everyone who reports to them, who are the people they may give cards to.
+    fn own_people(&self, agent: &Agent, project: &Project) -> Result<Vec<Agent>, HubError> {
+        let mut people = self.reports_of(agent, project)?;
+        people.push(agent.clone());
+        Ok(people)
+    }
+
+    fn find_person(&self, people: &[Agent], name: &str) -> Result<Agent, HubError> {
+        people
+            .iter()
+            .find(|person| person.profile().name == name)
+            .cloned()
+            .ok_or_else(|| {
+                HubError::Refused(format!(
+                    "{name} is neither you nor someone who reports to you"
+                ))
+            })
+    }
+
+    fn list_work_items(&self, project: &Project, input: &ListInput) -> Result<String, HubError> {
+        let items = self.store.work_items_of(project.id())?;
+        let team = self.store.list_by_team(project.team_id())?;
+        let ceo = self.store.find_ceo()?;
+        let name_of = |id| {
+            team.iter()
+                .chain(&ceo)
+                .find(|member| Some(member.id()) == id)
+                .map(|member| member.profile().name.clone())
+        };
+        let number_of = |id| {
+            items
+                .iter()
+                .find(|item| Some(item.id()) == id)
+                .map(WorkItem::number)
+        };
+        let summary = |item: &WorkItem| {
+            json!({
+                "number": item.number(),
+                "kind": kind_key(item.kind()),
+                "title": item.title(),
+                "status": status_key(item.status()),
+                "parent": number_of(item.parent_id()),
+                "assignee": name_of(item.assignee_id()),
+            })
+        };
+        let Some(number) = input.number else {
+            if items.is_empty() {
+                return Ok("The board is empty.".into());
+            }
+            let all: Vec<_> = items.iter().map(summary).collect();
+            return Ok(format!("{:#}", Value::from(all)));
+        };
+        let item = items
+            .iter()
+            .find(|item| item.number() == number)
+            .ok_or_else(|| HubError::Refused(format!("there is no card #{number}")))?;
+        let mut view = summary(item);
+        view["description"] = json!(item.description());
+        view["reporter"] = json!(name_of(item.reporter_id()).unwrap_or_else(|| "owner".into()));
+        let children = items
+            .iter()
+            .filter(|child| child.parent_id() == Some(item.id()))
+            .map(summary);
+        view["children"] = children.collect();
+        Ok(format!("{view:#}"))
+    }
+
+    fn create_work_item(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: CreateItemInput,
+    ) -> Result<String, HubError> {
+        let parent_id = match input.parent {
+            Some(number) => Some(self.work_item(project, number)?.id()),
+            None => None,
+        };
+        let assignee_id = match &input.assignee {
+            Some(name) => Some(
+                self.find_person(&self.own_people(agent, project)?, name)?
+                    .id(),
+            ),
+            None => None,
+        };
+        let draft = WorkItemDraft {
+            kind: read_kind(&input.kind)?,
+            title: input.title,
+            description: input.description.unwrap_or_default(),
+            parent_id,
+            assignee_id,
+        };
+        let item = create_work_item(&*self.store, project.id(), Some(agent.id()), draft)
+            .map_err(refuse_work_item)?;
+        self.events.work_item_changed(&item);
+        Ok(format!("Created card #{}.", item.number()))
+    }
+
+    /// The CEO changes any card; others, those they created or that belong to them or their people.
+    fn update_work_item(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: UpdateItemInput,
+    ) -> Result<String, HubError> {
+        let item = self.work_item(project, input.number)?;
+        let people = self.own_people(agent, project)?;
+        let is_theirs = agent.is_ceo()
+            || item.reporter_id() == Some(agent.id())
+            || people
+                .iter()
+                .any(|person| Some(person.id()) == item.assignee_id());
+        if !is_theirs {
+            return Err(HubError::Refused(format!(
+                "card #{} belongs to someone who does not report to you",
+                item.number()
+            )));
+        }
+        let assignee_id = match &input.assignee {
+            Some(name) => Some(self.find_person(&people, name)?.id()),
+            None => item.assignee_id(),
+        };
+        let status = match &input.status {
+            Some(status) => read_status(status)?,
+            None => item.status(),
+        };
+        let edit = WorkItemEdit {
+            title: input.title.unwrap_or_else(|| item.title().to_owned()),
+            description: input
+                .description
+                .unwrap_or_else(|| item.description().to_owned()),
+            status,
+            assignee_id,
+        };
+        let item = edit_work_item(&*self.store, item.id(), edit).map_err(refuse_work_item)?;
+        self.events.work_item_changed(&item);
+        Ok(format!("Updated card #{}.", item.number()))
     }
 
     async fn view_project(&self, agent: &Agent, project: &Project) -> Result<String, HubError> {
@@ -430,9 +624,121 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
                     "description": "What to do and how to know it is done. They do not see your \
                                     conversation, so include everything they need",
                 },
+                "item": {
+                    "type": "integer",
+                    "description": "Number of the board's card that this task carries out. The \
+                                    card goes to them, in progress",
+                },
             },
             "required": ["to", "task"],
         }),
+    }
+}
+
+const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
+const STATUSES: [&str; 3] = ["todo", "in_progress", "done"];
+
+/// Everyone sees the board; only who has reports or cards of their own changes it.
+fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
+    let mut people: Vec<_> = reports.iter().map(|agent| &agent.profile().name).collect();
+    people.push(&agent.profile().name);
+    [
+        HubTool {
+            name: LIST_WORK_ITEMS,
+            description: "Shows the board of this project: epics, stories, tasks, subtasks and \
+                          bugs, with their number, status, parent and assignee. With a number, \
+                          shows that card with its description and children."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": { "number": { "type": "integer" } },
+            }),
+        },
+        HubTool {
+            name: CREATE_WORK_ITEM,
+            description: "Adds a card to the board to plan work. Epics group stories, tasks and \
+                          bugs; a subtask splits a story, task or bug. A card does not start any \
+                          work: pass it on with delegate_task and its item. Write in the owner's \
+                          language."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": KINDS },
+                    "title": { "type": "string" },
+                    "description": {
+                        "type": "string",
+                        "description": "What is expected and how to know it is done",
+                    },
+                    "parent": { "type": "integer", "description": "Number of the parent card" },
+                    "assignee": { "type": "string", "enum": people },
+                },
+                "required": ["kind", "title"],
+            }),
+        },
+        HubTool {
+            name: UPDATE_WORK_ITEM,
+            description: "Changes a card that you created or that belongs to you or to someone \
+                          who reports to you. Leave out what does not change. Move your card to \
+                          done when its work is finished."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer" },
+                    "title": { "type": "string" },
+                    "description": { "type": "string" },
+                    "status": { "type": "string", "enum": STATUSES },
+                    "assignee": { "type": "string", "enum": people },
+                },
+                "required": ["number"],
+            }),
+        },
+    ]
+}
+
+fn read_kind(kind: &str) -> Result<WorkItemKind, HubError> {
+    match kind {
+        "epic" => Ok(WorkItemKind::Epic),
+        "story" => Ok(WorkItemKind::Story),
+        "task" => Ok(WorkItemKind::Task),
+        "subtask" => Ok(WorkItemKind::Subtask),
+        "bug" => Ok(WorkItemKind::Bug),
+        _ => Err(HubError::Refused(format!("unknown kind: {kind}"))),
+    }
+}
+
+fn kind_key(kind: WorkItemKind) -> &'static str {
+    match kind {
+        WorkItemKind::Epic => "epic",
+        WorkItemKind::Story => "story",
+        WorkItemKind::Task => "task",
+        WorkItemKind::Subtask => "subtask",
+        WorkItemKind::Bug => "bug",
+    }
+}
+
+fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
+    match status {
+        "todo" => Ok(WorkItemStatus::Todo),
+        "in_progress" => Ok(WorkItemStatus::InProgress),
+        "done" => Ok(WorkItemStatus::Done),
+        _ => Err(HubError::Refused(format!("unknown status: {status}"))),
+    }
+}
+
+fn status_key(status: WorkItemStatus) -> &'static str {
+    match status {
+        WorkItemStatus::Todo => "todo",
+        WorkItemStatus::InProgress => "in_progress",
+        WorkItemStatus::Done => "done",
+    }
+}
+
+fn refuse_work_item(error: WorkItemsError) -> HubError {
+    match error {
+        WorkItemsError::Repository(error) => HubError::Repository(error),
+        error => HubError::Refused(error.to_string()),
     }
 }
 
@@ -528,6 +834,30 @@ struct SkillInput {
 struct DelegationInput {
     to: String,
     task: String,
+    item: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct ListInput {
+    number: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct CreateItemInput {
+    kind: String,
+    title: String,
+    description: Option<String>,
+    parent: Option<u32>,
+    assignee: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct UpdateItemInput {
+    number: u32,
+    title: Option<String>,
+    description: Option<String>,
+    status: Option<String>,
+    assignee: Option<String>,
 }
 
 #[derive(Deserialize)]
