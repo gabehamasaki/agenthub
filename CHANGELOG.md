@@ -12,6 +12,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - O percentual do plano do Claude deixa de demorar até 1 minuto para refletir o gasto: quando uma tarefa termina, o app lê o plano de novo numa conexão nova. O cartão de planos mostra a hora da leitura e o botão "Ler de novo" passou a aparecer sempre.
 
+### Adicionado
+
+- Cada guaxinim agora é feminino ou masculino, definido pelo nome na contratação e editável no perfil (campo Gênero). O visual e a voz que lê as respostas acompanham o gênero: nomes femininos ganham roupa e voz femininas, e os masculinos, masculinas. Quem já existia recebe o gênero pelo nome.
+
 ### Alterado
 
 - A aba Revisão ficou mais clara: o diff mostra um "+" para comentar ao passar o mouse, os comentários viram cartões, os arquivos ganham letra de status e barra de +/- e a caixa de commit, com Pull e Push, fica fixa embaixo da lista.

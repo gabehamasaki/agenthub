@@ -109,6 +109,7 @@ fn read_candidate(row: &Row) -> rusqlite::Result<Candidate> {
                     })
                     .transpose()?,
                 voice: None,
+                gender: None,
             },
             manager: row.get(5)?,
         },

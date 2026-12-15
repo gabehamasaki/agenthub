@@ -133,6 +133,7 @@ impl Office {
             name: "Zeca".into(),
             role_title: "Dev".into(),
             area: None,
+            gender: None,
             instructions: "Escreva testes.".into(),
             outfit: None,
             provider: Provider::Claude,
@@ -463,7 +464,13 @@ async fn a_proposal_hires_only_after_the_approval() {
     let hired = &team[1..];
     let profiles: Vec<_> = hired.iter().map(|agent| agent.profile().clone()).collect();
     let proposed: Vec<_> = members.into_iter().map(|member| member.profile).collect();
-    assert_eq!(profiles, proposed);
+    // Hiring picks a gender from the name when the proposal has none.
+    assert!(profiles.iter().all(|profile| profile.gender.is_some()));
+    let without_gender: Vec<_> = profiles
+        .iter()
+        .map(|profile| AgentProfile { gender: None, ..profile.clone() })
+        .collect();
+    assert_eq!(without_gender, proposed);
     assert_eq!(profiles[0].provider, Provider::Antigravity);
     assert_eq!(profiles[0].area.as_deref(), Some("Qualidade"));
     let managers: Vec<_> = hired.iter().map(|agent| agent.reports_to()).collect();
@@ -759,6 +766,7 @@ async fn the_ceo_reorganizes_the_chart_and_managers_only_their_branch() {
         name: name.into(),
         role_title: "Dev".into(),
         area: None,
+        gender: None,
         instructions: String::new(),
         outfit: None,
         provider: Provider::Claude,

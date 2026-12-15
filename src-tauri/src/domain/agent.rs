@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::{outfit::Outfit, project::Project, team::TeamId, voice::Voice};
+use super::{gender::Gender, outfit::Outfit, project::Project, team::TeamId, voice::Voice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgentId(pub Uuid);
@@ -34,6 +34,9 @@ pub struct AgentProfile {
     pub model: Option<ModelChoice>,
     /// `None` gives the agent a voice of its own, picked from its id.
     pub voice: Option<Voice>,
+    /// Set at hire from the name. `None` only before the first save, and for agents that existed
+    /// before the field did, who get it guessed from the name.
+    pub gender: Option<Gender>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +77,8 @@ impl AgentProfile {
         if self.role_title.is_empty() {
             return Err(AgentError::BlankRoleTitle);
         }
+        self.gender
+            .get_or_insert_with(|| Gender::guess_from_name(&self.name));
         Ok(self)
     }
 }
@@ -102,6 +107,7 @@ impl Agent {
             provider,
             model,
             voice: None,
+            gender: None,
         };
         Ok(Self::restore(
             AgentId(Uuid::new_v4()),
@@ -126,15 +132,20 @@ impl Agent {
         }
     }
 
+    pub fn gender(&self) -> Gender {
+        self.profile
+            .gender
+            .unwrap_or_else(|| Gender::guess_from_name(&self.profile.name))
+    }
+
     pub fn outfit(&self) -> Outfit {
-        let picked = Outfit::picked_for(&self.profile.name, self.id.0);
+        let picked = Outfit::picked_for(&self.profile.name, self.id.0, self.gender());
         self.profile.outfit.unwrap_or(picked)
     }
 
     pub fn voice(&self) -> Voice {
-        let voices = Voice::ALL;
-        let picked = usize::from(self.id.0.as_bytes()[0]) % voices.len();
-        self.profile.voice.unwrap_or(voices[picked])
+        let picked = Voice::picked_for(self.gender(), self.id.0.as_bytes()[0]);
+        self.profile.voice.unwrap_or(picked)
     }
 
     /// The CEO may change everything but the role.
@@ -215,6 +226,7 @@ mod tests {
             provider: Provider::Claude,
             model: None,
             voice: None,
+            gender: None,
         }
     }
 
@@ -309,10 +321,37 @@ mod tests {
     }
 
     #[test]
+    fn gender_follows_the_name_at_hire_and_the_look_and_voice_follow_it() {
+        let team = TeamId(Uuid::new_v4());
+        for _ in 0..50 {
+            let woman = agent(team, "Mariana");
+            assert_eq!(woman.profile().gender, Some(Gender::Female));
+            assert_eq!(woman.outfit().gender(), Gender::Female);
+            assert_eq!(woman.voice().gender(), Gender::Female);
+            let man = agent(team, "Rafael");
+            assert_eq!(man.outfit().gender(), Gender::Male);
+            assert_eq!(man.voice().gender(), Gender::Male);
+        }
+    }
+
+    #[test]
+    fn a_chosen_gender_wins_over_the_name() {
+        let mut zeca = agent(TeamId(Uuid::new_v4()), "Zeca");
+        let male = AgentProfile {
+            gender: Some(Gender::Male),
+            ..profile("Zeca")
+        };
+        zeca.change_profile(male).unwrap();
+        assert_eq!(zeca.gender(), Gender::Male);
+        assert_eq!(zeca.voice().gender(), Gender::Male);
+    }
+
+    #[test]
     fn each_agent_keeps_a_voice_until_one_is_chosen() {
         let team = TeamId(Uuid::new_v4());
         let voices: Vec<_> = (0..400)
-            .map(|_| Agent::create(team, profile("Zeca")).unwrap().voice())
+            .flat_map(|_| ["Zeca", "Zeco"])
+            .map(|name| Agent::create(team, profile(name)).unwrap().voice())
             .collect();
         assert!(Voice::ALL.iter().all(|voice| voices.contains(voice)));
 
