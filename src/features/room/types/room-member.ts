@@ -20,6 +20,7 @@ export type Mood =
   | "tidying"
   | "working"
   | "handingOff"
+  | "resting"
   | "waitingLimit"
   | "asking";
 
@@ -31,6 +32,8 @@ export interface RoomMember {
   provider: string;
   isWorking: boolean;
   isAsking: boolean;
+  /** Left the desk for a break because its chat got full. */
+  isResting: boolean;
   /** What the member is doing now, in the words shown to the user. */
   status: string;
   /** Picks the picture of the balloon over the head while working. */

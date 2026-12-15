@@ -294,7 +294,7 @@ function Floor({ ceo, areas, areaId, onAreaChange, selectedId, onSelect, sprites
             }
           >
             <span className="labels">
-              {member.isWorking && <Balloon mood={member.mood} status={member.status} />}
+              {(member.isWorking || member.isResting) && <Balloon mood={member.mood} status={member.status} />}
               <span className="plate">
                 <span>{member.name}</span>
                 {member.badge}
@@ -343,10 +343,10 @@ function useScene(
 ) {
   const step = useEffectEvent((actors: Actor[], seconds: number) =>
     actors.forEach((actor, index) => {
-      const { isWorking, isAsking } = members[index];
+      const { isWorking, isAsking, isResting } = members[index];
       const taken = actors.filter((other) => other !== actor).map(({ spot }) => spot);
       const mayStroll = actors.filter(({ path }) => path.length > 0).length < MOST_STROLLING;
-      const surroundings = { plan, seat: plan.seats[index], taken, mayStroll, random: Math.random };
+      const surroundings = { plan, seat: plan.seats[index], taken, mayStroll, isResting, random: Math.random };
       const moved = stepActor(actor, isWorking, seconds, surroundings);
       // Waiting for an answer, the hands leave the keyboard.
       actors[index] = isAsking && moved.motion === "work" ? { ...moved, motion: "sit" } : moved;

@@ -228,6 +228,7 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::AgentOutsideProject => "agentOutsideProject",
             TaskRunnerError::TaskNotFound => "taskNotFound",
             TaskRunnerError::PermissionNotFound => "permissionNotFound",
+            TaskRunnerError::Busy => "agentBusy",
             TaskRunnerError::NotWorking
             | TaskRunnerError::NotSubordinate
             | TaskRunnerError::TooManyDelegations => "delegationRefused",

@@ -198,6 +198,15 @@ impl AgentRuntime for ScriptedRuntime {
                 ]));
                 Ok(TurnOutcome::Completed)
             }
+            // The chat overflows in the middle of the work: it only goes on in a new chat.
+            "overflow" if !request.prompt.contains("foi trocado") => {
+                observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
+                    used_tokens: 400_001,
+                    ..USAGE
+                }));
+                cancel.cancelled().await;
+                Ok(TurnOutcome::Cancelled)
+            }
             "fill chat" | "fill chat and refuse" => {
                 observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
                     used_tokens: 400_001,
@@ -349,7 +358,9 @@ impl Office {
 
     async fn until_idle(&self) {
         self.until("everyone is idle", || {
-            self.runner.working_agents().is_empty()
+            // Whoever swapped a full chat rests, which is not work.
+            (self.runner.working_agents().iter())
+                .all(|live| live.activity == AgentActivity::Resting)
         })
         .await;
     }
@@ -1083,4 +1094,82 @@ async fn nobody_asks_where_the_user_allowed_everything() {
     assert_eq!(office.status(next), TaskStatus::Done);
     let answer = EntryContent::Text("answer: yes".into());
     assert_eq!(office.contents(&office.zeca), [answer.clone(), answer]);
+}
+
+#[tokio::test]
+async fn a_chat_that_overflows_stops_the_work_and_goes_on_in_a_new_chat() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "overflow");
+    office.until_idle().await;
+
+    assert_eq!(office.status(task), TaskStatus::Done);
+    let requests = office.runtime.requests.lock().unwrap().clone();
+    let [first, handoff, again] = requests.as_slice() else {
+        panic!("unexpected turns: {requests:?}");
+    };
+    assert_eq!(first.0, "overflow");
+    assert!(is_handoff(&handoff.0));
+    assert_eq!(handoff.1.as_deref(), Some("chat-1"));
+    assert!(again.0.contains("foi trocado por um novo"));
+    assert_eq!(again.1, None);
+    assert!(again.2.ends_with("Falta o cupom."));
+    // The new chat has started, so the rest is over.
+    assert!(office.runner.working_agents().is_empty());
+    let live = office.events.0.lock().unwrap();
+    assert!(live.iter().any(|live| live.activity == AgentActivity::WritingHandoff));
+}
+
+#[tokio::test]
+async fn the_rest_ends_when_the_next_task_starts_a_new_chat() {
+    let office = Office::open();
+    office.assign(&office.zeca, "fill chat");
+    office.until_idle().await;
+    assert_eq!(office.runner.working_agents().len(), 1);
+
+    office.assign(&office.zeca, "wait");
+    office
+        .until("the agent is back at the desk", || {
+            (office.runner.working_agents().iter())
+                .all(|live| live.activity != AgentActivity::Resting)
+        })
+        .await;
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn clearing_the_chat_hides_the_conversation_and_starts_from_nothing() {
+    let office = Office::open();
+    let seat = office.seat(&office.zeca);
+    office.assign(&office.zeca, "fill chat");
+    office.until_idle().await;
+    assert!(office.db.latest_handoff(seat).unwrap().is_some());
+
+    office.runner.clear_chat(seat).unwrap();
+
+    assert!(office.db.entries_of(seat).unwrap().is_empty());
+    assert!(office.db.tasks_of(seat).unwrap().is_empty());
+    assert!(office.db.chat_of(seat).unwrap().is_none());
+    assert_eq!(office.db.latest_handoff(seat).unwrap(), None);
+    assert!(office.runner.working_agents().is_empty());
+
+    let task = office.assign(&office.zeca, "after");
+    office.until_idle().await;
+    assert_eq!(office.status(task), TaskStatus::Done);
+    assert_eq!(office.db.tasks_of(seat).unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn an_agent_at_work_keeps_its_chat() {
+    let office = Office::open();
+    office.assign(&office.zeca, "wait");
+    office
+        .until("the agent works", || !office.runner.working_agents().is_empty())
+        .await;
+
+    let refused = office.runner.clear_chat(office.seat(&office.zeca));
+
+    assert!(matches!(refused, Err(TaskRunnerError::Busy)));
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
 }

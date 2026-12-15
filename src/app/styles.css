@@ -1503,6 +1503,7 @@ pre {
 .character .balloon[data-mood="tidying"],
 .character .balloon[data-mood="working"] { --mood: #6b7894; }
 .character .balloon[data-mood="handingOff"] { --mood: var(--claude); }
+.character .balloon[data-mood="resting"] { --mood: #7a6bb8; }
 .character .balloon[data-mood="waitingLimit"] {
   --mood: #c4623b;
   max-width: 340px;

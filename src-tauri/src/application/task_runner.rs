@@ -79,6 +79,8 @@ pub enum TaskRunnerError {
     NotSubordinate,
     #[error("this work was already passed on {MAX_DELEGATIONS} times, so do it yourself")]
     TooManyDelegations,
+    #[error("the agent is working: wait for it to finish or stop its task")]
+    Busy,
     #[error("permission request was already answered or cancelled")]
     PermissionNotFound,
     #[error(transparent)]
@@ -108,6 +110,8 @@ struct Floor {
     focus: HashMap<AgentId, ProjectId>,
     /// Queued tasks that the user asked to run before the rest of the queue.
     urgent: HashSet<TaskId>,
+    /// Agents that swapped their full chat and rest until the next one starts.
+    resting: HashSet<Seat>,
 }
 
 impl Floor {
@@ -116,6 +120,14 @@ impl Floor {
         self.desks
             .iter()
             .any(|(seat, desk)| seat.agent_id == agent_id && desk.permissions.is_empty())
+    }
+}
+
+fn rest_of(seat: Seat) -> LiveAgent {
+    LiveAgent {
+        seat,
+        activity: AgentActivity::Resting,
+        permissions: Vec::new(),
     }
 }
 
@@ -424,10 +436,17 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     }
 
     pub fn working_agents(&self) -> Vec<LiveAgent> {
-        self.floor()
+        let floor = self.floor();
+        let resting = floor
+            .resting
+            .iter()
+            .filter(|seat| !floor.desks.contains_key(seat))
+            .map(|seat| rest_of(*seat));
+        floor
             .desks
             .iter()
             .map(|(seat, desk)| desk.snapshot(*seat))
+            .chain(resting)
             .collect()
     }
 
@@ -505,6 +524,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         task.start()?;
         floor.urgent.remove(&task.id());
         self.save_task(&task)?;
+        floor.resting.remove(&seat);
         let desk = Desk::new(task.id());
         self.events.agent_changed(&desk.snapshot(seat));
         let cancel = desk.cancel.clone();
@@ -546,6 +566,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .ok_or(TaskRunnerError::ProjectNotFound)?;
         let answered = self.store.tasks_delegated_from(task.id())?;
         let mut limit_hits = 0;
+        let mut compacted = false;
+        let mut may_compact = true;
         let outcome = loop {
             // Read again each time: the turn before may have opened the chat that this one resumes.
             let chat = self
@@ -562,13 +584,23 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                      continue de onde parou, sem refazer o que está pronto.\n\n{prompt}"
                 );
             }
+            if compacted {
+                prompt = format!(
+                    "O seu chat encheu e foi trocado por um novo no meio desta tarefa. Leia a \
+                     nota que você deixou, veja o que já foi feito e continue de onde parou, \
+                     sem refazer o que está pronto.\n\n{prompt}"
+                );
+            }
             let request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
+            let turn_cancel = cancel.child_token();
             let recorder = Arc::new(TurnRecorder {
                 runner: Arc::clone(self),
                 seat,
                 provider: agent.profile().provider,
                 task_id: task.id(),
-                cancel: cancel.clone(),
+                cancel: turn_cancel.clone(),
+                compacts: may_compact,
+                overflowed: AtomicBool::new(false),
                 notes: Mutex::new(Notes {
                     chat,
                     ..Notes::default()
@@ -576,9 +608,21 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             });
             let outcome = self
                 .runtime
-                .run_turn(request, cancel.clone(), Arc::clone(&recorder))
+                .run_turn(request, turn_cancel, Arc::clone(&recorder))
                 .await;
             recorder.finish()?;
+            // The chat went past its limit: the turn was stopped so the agent can write its note.
+            let overflowed = recorder.overflowed.load(Ordering::Relaxed);
+            if overflowed
+                && !cancel.is_cancelled()
+                && matches!(outcome, Ok(TurnOutcome::Cancelled))
+            {
+                compacted = self
+                    .renew_chat_if_full(&agent, &project, task.id(), cancel.clone())
+                    .await?;
+                may_compact = compacted;
+                continue;
+            }
             let Err(RuntimeError::UsageLimit(error)) = &outcome else {
                 break outcome;
             };
@@ -615,6 +659,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         }
         self.renew_chat_if_full(&agent, &project, task.id(), cancel)
             .await
+            .map(|_| ())
     }
 
     /// The plan has no usage left, which comes back by itself: the task keeps its desk and asks
@@ -718,11 +763,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         project: &Project,
         task_id: TaskId,
         cancel: CancellationToken,
-    ) -> Result<(), TaskRunnerError> {
+    ) -> Result<bool, TaskRunnerError> {
         let seat = Seat::of(agent, project);
         let full_chat = self.store.chat_of(seat)?.filter(Chat::is_full);
         let Some(chat) = full_chat else {
-            return Ok(());
+            return Ok(false);
         };
         self.show_activity(seat, AgentActivity::WritingHandoff);
         let prompt = render(&*self.store, prompts::HANDOFF, &[])?;
@@ -746,7 +791,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             || note.is_empty()
         {
             eprintln!("agent {} kept its chat: {outcome:?}", agent.id().0);
-            return Ok(());
+            self.show_activity(seat, AgentActivity::Thinking);
+            return Ok(false);
         }
 
         let entry = Entry::new(task_id, EntryContent::Handoff(note));
@@ -754,6 +800,24 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.store.delete_chat(seat)?;
         self.events.entry_changed(seat, &entry);
         self.events.context_changed(seat, None);
+        self.floor().resting.insert(seat);
+        Ok(true)
+    }
+
+    /// Wipes what the agent and the user said so far, so that the next task starts a new chat.
+    pub fn clear_chat(&self, seat: Seat) -> Result<(), TaskRunnerError> {
+        let mut floor = self.floor();
+        if floor.desks.contains_key(&seat) {
+            return Err(TaskRunnerError::Busy);
+        }
+        self.store.clear_history(seat)?;
+        floor.resting.remove(&seat);
+        self.events.context_changed(seat, None);
+        self.events.agent_changed(&LiveAgent {
+            seat,
+            activity: AgentActivity::Idle,
+            permissions: Vec::new(),
+        });
         Ok(())
     }
 
@@ -821,11 +885,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
 
     fn leave_desk(&self, floor: &mut Floor, seat: Seat) {
         floor.desks.remove(&seat);
-        self.events.agent_changed(&LiveAgent {
-            seat,
-            activity: AgentActivity::Idle,
-            permissions: Vec::new(),
-        });
+        let left = match floor.resting.contains(&seat) {
+            true => rest_of(seat),
+            false => LiveAgent {
+                seat,
+                activity: AgentActivity::Idle,
+                permissions: Vec::new(),
+            },
+        };
+        self.events.agent_changed(&left);
     }
 
     fn show_activity(&self, seat: Seat, activity: AgentActivity) {
@@ -899,6 +967,10 @@ struct TurnRecorder<S, R, E> {
     provider: Provider,
     task_id: TaskId,
     cancel: CancellationToken,
+    /// Whether a chat over its limit stops the turn. Off after a note that could not be written.
+    compacts: bool,
+    /// Set when this turn was stopped because the chat got full.
+    overflowed: AtomicBool,
     notes: Mutex<Notes>,
 }
 
@@ -950,6 +1022,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 chat.context = Some(usage);
                 self.runner.store.save_chat(chat)?;
                 self.runner.events.context_changed(self.seat, chat.context);
+                if self.compacts && chat.is_full() {
+                    self.overflowed.store(true, Ordering::Relaxed);
+                    self.cancel.cancel();
+                }
                 Ok(())
             }
             TurnUpdate::TokensSpent(spends) => self.runner.store.record_spend(self.seat, &spends),
@@ -971,6 +1047,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             context: None,
         };
         self.runner.store.save_chat(&chat)?;
+        self.runner.floor().resting.remove(&self.seat);
         if notes.chat.replace(chat).is_some() {
             self.runner.events.context_changed(self.seat, None);
             self.save_entry(&Entry::new(self.task_id, EntryContent::ChatLost))?;

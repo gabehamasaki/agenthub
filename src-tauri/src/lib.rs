@@ -153,6 +153,7 @@ pub fn run() {
             commands::read_aloud,
             commands::list_tasks,
             commands::list_entries,
+            commands::clear_chat,
             commands::assign_task,
             commands::cancel_task,
             commands::cancel_all_tasks,

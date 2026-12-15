@@ -30,6 +30,8 @@ export interface Surroundings {
   taken: Tile[];
   /** False while enough people walk around already. */
   mayStroll: boolean;
+  /** On a break: goes away from the desk right now and stays away. */
+  isResting?: boolean;
   random: () => number;
 }
 
@@ -58,6 +60,7 @@ export function stepActor(
   surroundings: Surroundings,
 ): Actor {
   const { seat, plan } = surroundings;
+  if (surroundings.isResting) return rest(actor, seconds, surroundings);
   if (isWorking && !isSameTile(actor.spot, seat)) {
     return walk(headFor(actor, seat, plan), HURRY_SPEED * seconds);
   }
@@ -67,6 +70,19 @@ export function stepActor(
   if (isWorking) return { ...settle(actor), motion: "work" };
   if (actor.pause > seconds) return { ...settle(actor), pause: actor.pause - seconds };
   return stroll(actor, surroundings);
+}
+
+function rest(actor: Actor, seconds: number, surroundings: Surroundings): Actor {
+  if (actor.path.length > 0) return walk(actor, STROLL_SPEED * seconds);
+  const { plan, seat, taken, random } = surroundings;
+  const atDesk = isSameTile(actor.spot, seat);
+  if (!atDesk && actor.pause > seconds) return { ...settle(actor), pause: actor.pause - seconds };
+  const options = plan.leisure.filter(
+    (spot) => ![...taken, actor.spot].some((other) => isSameTile(other, spot)),
+  );
+  const goal = options[Math.floor(random() * options.length)];
+  const rested = { ...settle(actor), pause: pauseLength(random) };
+  return goal ? headFor(rested, goal, plan) : rested;
 }
 
 function headFor(actor: Actor, spot: Spot, plan: BuildingPlan): Actor {

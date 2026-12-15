@@ -14,6 +14,8 @@ export function describeActivity(live: LiveAgent | undefined, awayIn?: string): 
       return live.activity.title || "Usando uma ferramenta";
     case "writingHandoff":
       return "Anotando para o próximo chat";
+    case "resting":
+      return "Descansando até o próximo chat";
     case "waitingForLimit":
       return `Limite esgotado. Tenta ${describeRetry(live.activity.retryAtMs)}`;
   }
