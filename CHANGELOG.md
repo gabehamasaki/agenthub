@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
+### Desempenho
+
+- Quem passou trabalho adiante (como o CEO) lê no máximo 3.000 caracteres do relatório de cada pessoa, com aviso de que o resto está na conversa dela. Resultados longos deixam de inflar o contexto, e o custo, de tudo que vem depois.
+
 ## [1.21.0] - 2026-12-15
 
 ### Adicionado
