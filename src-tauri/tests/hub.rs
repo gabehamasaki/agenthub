@@ -51,7 +51,9 @@ impl PlanAccounts for FakeAccounts {
     }
 }
 
-struct FakeModels;
+struct FakeModels {
+    antigravity_answers: bool,
+}
 
 impl ModelCatalog for FakeModels {
     async fn list(&self, provider: Provider) -> Result<Vec<Model>, RuntimeError> {
@@ -65,6 +67,18 @@ impl ModelCatalog for FakeModels {
                 name: "Opus".into(),
                 efforts: vec![effort("low"), effort("high")],
             }]),
+            Provider::Antigravity if self.antigravity_answers => Ok(vec![
+                Model {
+                    id: "gemini-4-neon".into(),
+                    name: "Gemini 4 Neon".into(),
+                    efforts: vec![effort("low"), effort("high")],
+                },
+                Model {
+                    id: "claude-sonnet-5-5".into(),
+                    name: "Claude Sonnet 5.5".into(),
+                    efforts: Vec::new(),
+                },
+            ]),
             Provider::Antigravity => Err(RuntimeError::Unexpected("no answer".into())),
         }
     }
@@ -105,6 +119,13 @@ struct Office {
 
 impl Office {
     fn open(has_antigravity: bool) -> Self {
+        let models = FakeModels {
+            antigravity_answers: false,
+        };
+        Self::open_with(has_antigravity, models)
+    }
+
+    fn open_with(has_antigravity: bool, models: FakeModels) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let db = Arc::new(SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap());
         let team = TeamChoice::New {
@@ -129,7 +150,7 @@ impl Office {
         let hub = Hub::new(
             Arc::clone(&db),
             accounts,
-            FakeModels,
+            models,
             events.clone(),
             Box::new(events.clone()),
         );
@@ -423,6 +444,35 @@ async fn the_ceo_chooses_the_model_and_effort_of_each_candidate() {
             model: "opus".into(),
             effort: Some("high".into()),
         })
+    );
+}
+
+#[tokio::test]
+async fn the_ceo_hires_on_antigravity_only_with_gemini() {
+    let models = FakeModels {
+        antigravity_answers: true,
+    };
+    let office = Office::open_with(true, models);
+    let view = office
+        .call(&office.ceo, "view_project", json!({}))
+        .await
+        .unwrap();
+    let view: Value = serde_json::from_str(&view).unwrap();
+    assert_eq!(
+        view["availableClis"][1],
+        json!({
+            "cli": "antigravity",
+            "models": [{ "id": "gemini-4-neon", "name": "Gemini 4 Neon", "efforts": ["low", "high"] }],
+        })
+    );
+
+    let mut someone = person("dev", None);
+    someone["cli"] = json!("antigravity");
+    someone["model"] = json!("claude-sonnet-5-5");
+    let claude = json!({ "agents": [someone] });
+    assert_eq!(
+        refusal(office.call(&office.ceo, "request_hire", claude).await),
+        "antigravity has no model claude-sonnet-5-5"
     );
 }
 
