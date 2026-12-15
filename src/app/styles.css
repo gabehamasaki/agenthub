@@ -3027,3 +3027,31 @@ dialog.window:not([open]) {
   gap: 8px;
   cursor: pointer;
 }
+
+/* The CLI mark replaces its name. It takes the colour of the CLI around it. */
+.provider-icon {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--claude);
+}
+
+.provider-icon[data-provider="antigravity"] {
+  color: var(--antigravity);
+}
+
+.plan-meter .provider-icon,
+.runner-toggle .provider-icon,
+.runner-columns .provider-icon {
+  margin-right: 4px;
+}
+
+.plan header :is(h2, h3) .provider-icon,
+.plan-connection header h2 .provider-icon,
+.cli-extensions-cli .window-title .provider-icon,
+.agent-header .provider-icon {
+  width: 20px;
+  height: 20px;
+}
