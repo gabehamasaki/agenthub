@@ -70,7 +70,7 @@ export function TaskThread({
                 {isOpen ? (
                   <button
                     type="button"
-                    className="button"
+                    className="button quiet"
                     disabled={cancelTask.isPending}
                     onClick={() => cancelTask.mutate(task.id)}
                   >
@@ -79,7 +79,7 @@ export function TaskThread({
                 ) : (
                   <button
                     type="button"
-                    className="button"
+                    className="button quiet"
                     disabled={assignTask.isPending}
                     onClick={() => assignTask.mutate(task.description)}
                   >

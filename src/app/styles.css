@@ -419,6 +419,12 @@ textarea {
   color: var(--danger-text);
 }
 
+.thread .actions {
+  gap: 4px 10px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
 .running-step {
   overflow: hidden;
   padding-left: 10px;
@@ -541,8 +547,8 @@ pre {
   flex: none;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 10px 14px;
   border-top: 3px solid var(--line);
   background: var(--bar);
 }
@@ -550,11 +556,20 @@ pre {
 .composer textarea {
   flex: 1;
   min-width: 0;
+  /* Grows with the message up to a few lines, then scrolls. */
+  field-sizing: content;
+  min-height: calc(2lh + 20px);
+  max-height: calc(8lh + 20px);
   padding: 8px 10px;
   border: 2px solid var(--line);
   border-radius: 0;
   background: var(--well);
   resize: none;
+}
+
+.composer .button {
+  padding: 4px 12px;
+  font-size: 14px;
 }
 
 .composer {
@@ -1779,14 +1794,19 @@ dialog.window:not([open]) {
   z-index: 2;
   flex: none;
   gap: 0;
-  width: clamp(380px, 38vw, 540px);
+  width: clamp(400px, 42vw, 720px);
   margin: 19px 19px 19px 3px;
   padding: 0;
   overflow: hidden;
 }
 
 .agent-panel[data-wide="true"] {
-  width: min(62vw, 860px);
+  width: min(72vw, 1180px);
+}
+
+/* With room to spare the answers use it instead of stopping at a narrow column. */
+.agent-panel[data-wide="true"] .markdown {
+  max-width: 96ch;
 }
 
 .agent-panel > .window-title {
@@ -1809,7 +1829,7 @@ dialog.window:not([open]) {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px;
+  padding: 8px 14px;
   font: inherit;
 }
 
@@ -1887,7 +1907,7 @@ dialog.window:not([open]) {
 }
 
 .agent-panel > .tabs {
-  padding: 8px 14px 0;
+  padding: 6px 14px 0;
 }
 
 .new-team {
@@ -1932,9 +1952,26 @@ dialog.window:not([open]) {
   order: 0;
 }
 
+/* Secondary actions inside the conversation: plain text until hovered, so they don't compete with the answers. */
 .button.quiet {
-  padding: 2px 8px;
+  margin: 0;
+  padding: 2px 6px;
+  border-bottom: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--soft);
   font-size: 13px;
+  font-weight: 600;
+}
+
+.button.quiet:hover:not(:disabled) {
+  background: var(--bar);
+  color: var(--text);
+  filter: none;
+}
+
+.button.quiet:active {
+  border-top: 0;
 }
 
 .download-status {
@@ -1997,4 +2034,21 @@ dialog.window:not([open]) {
 
 .plan-connection .connected {
   font-weight: 600;
+}
+
+/* On short screens the conversation gets the height the portrait would take. */
+@media (max-height: 760px) {
+  .agent-header .portrait {
+    width: 50px;
+    height: 46px;
+  }
+
+  .agent-header .portrait .face {
+    --face-scale: 1;
+    margin-left: 3px;
+  }
+
+  .identity h2 {
+    font-size: 21px;
+  }
 }
