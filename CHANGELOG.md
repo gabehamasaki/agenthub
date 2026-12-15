@@ -8,8 +8,11 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.24.0] - 2026-12-15
+
 ### Adicionado
 
+- Comentários nos cards do quadro: o agente que resolveu um bug (ou testou um card) conta o que foi feito com a ferramenta `comment_work_item`, e você também comenta. A seção Comentários do card mostra quem escreveu e quando.
 - Um chat novo já nasce com a nota individual "Estado atual" do agente e a lista de títulos da memória, para reexplicar menos.
 - O Cérebro desenha o grafo da memória: linhas ligam as notas que se citam com `[[Título]]` e elas ficam mais próximas no mapa. Ao abrir uma nota, as ligadas a ela ganham destaque e o resto esmaece. Dá para filtrar por "Só do projeto" ou "Projeto + <agente>".
 - Links entre notas da memória, no estilo Obsidian: escrever `[[Título]]` no texto liga a uma nota. `recall` mostra para onde a nota leva e quem a cita, e a aba Memória e skills lista "Liga a" e "Citada por" como atalhos clicáveis (tracejado quando a nota ainda não existe). Uma nota individual alcança as do próprio agente e as do projeto, nunca as de outro agente.

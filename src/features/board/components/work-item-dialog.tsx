@@ -7,6 +7,7 @@ import type {
   WorkItemStatus,
 } from "../types/work-item";
 import { Attachments } from "./attachments";
+import { Comments } from "./comments";
 import { needsParent, possibleParents } from "../utils/hierarchy";
 
 export const KIND_LABELS: Record<WorkItemKind, string> = {
@@ -71,6 +72,7 @@ export function WorkItemDialog({
             onOpen={onOpen}
             onDone={onClose}
           />
+          <Comments workItemId={item.id} people={people} />
           <Attachments workItemId={item.id} people={people} />
         </>
       ) : (

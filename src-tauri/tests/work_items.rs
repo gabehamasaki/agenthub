@@ -4,14 +4,14 @@ use agenthub_lib::{
         create_project::create_project,
         team_choice::TeamChoice,
         work_items::{
-            WorkItemDraft, WorkItemEdit, WorkItemsError, attach_document, create_work_item,
-            edit_work_item,
+            WorkItemDraft, WorkItemEdit, WorkItemsError, add_comment, attach_document,
+            create_work_item, edit_work_item,
         },
     },
     domain::{
         agent::{Agent, AgentProfile, Provider},
         project::Project,
-        repositories::{AttachmentRepository, WorkItemRepository},
+        repositories::{AttachmentRepository, CommentRepository, WorkItemRepository},
         work_item::{WorkItemKind, WorkItemStatus},
     },
     infrastructure::sqlite::SqliteDatabase,
@@ -177,4 +177,24 @@ fn a_document_needs_a_name() {
     let result = attach_document(&db, epic.id(), None, "  ", "text");
 
     assert!(matches!(result, Err(WorkItemsError::InvalidAttachment(_))));
+}
+
+#[test]
+fn comments_keep_their_order_and_need_text() {
+    let (_directory, db, project, agent) = setup();
+    let bug = create_work_item(&db, project.id(), None, draft(WorkItemKind::Bug, "Crash")).unwrap();
+
+    let first = add_comment(&db, bug.id(), Some(agent.id()), " Fixed the null check ").unwrap();
+    add_comment(&db, bug.id(), None, "Confirmed").unwrap();
+    let blank = add_comment(&db, bug.id(), None, "  ");
+
+    assert!(!first.created_at().is_empty());
+    let bodies: Vec<_> = db
+        .comments_of(bug.id())
+        .unwrap()
+        .iter()
+        .map(|comment| comment.body().to_owned())
+        .collect();
+    assert_eq!(bodies, ["Fixed the null check", "Confirmed"]);
+    assert!(matches!(blank, Err(WorkItemsError::InvalidComment(_))));
 }
