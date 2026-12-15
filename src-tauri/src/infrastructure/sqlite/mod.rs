@@ -17,6 +17,7 @@ mod task_repository;
 mod team_repository;
 mod usage_repository;
 mod work_item_repository;
+mod work_run_repository;
 
 use std::{
     path::Path,
@@ -74,6 +75,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0043_project_plugins.sql"),
     include_str!("migrations/0044_godot_settings.sql"),
     include_str!("migrations/0045_plugin_detections.sql"),
+    include_str!("migrations/0046_work_runs.sql"),
+    include_str!("migrations/0047_run_checkpoints_and_protected_paths.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

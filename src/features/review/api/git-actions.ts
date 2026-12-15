@@ -11,7 +11,9 @@ function useGitMutation<Variables>(projectId: string, run: (variables: Variables
 }
 
 export function useCommitChanges(projectId: string) {
-  return useGitMutation(projectId, (message: string) => callCommand("commit_project_changes", { projectId, message }));
+  return useGitMutation(projectId, ({ message, files }: { message: string; files: string[] }) =>
+    callCommand("commit_project_changes", { projectId, message, files }),
+  );
 }
 
 export function usePush(projectId: string) {

@@ -8,6 +8,14 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- AgentHub v2, base de isolamento: cada execução ganha uma worktree Git própria (`.ah/w/<id>`, caminho curto para o Windows, remoção com novas tentativas e limpeza no próximo boot), checkpoints dos arquivos que podem ser restaurados e `protected_paths`, globs de arquivos rastreados que nunca entram em commits (#174).
+
+### Alterado
+
+- Revisão: o botão "Commitar tudo" não faz mais `git add --all` na pasta do projeto. Você marca os arquivos que entram no commit (todos vêm marcados) e os protegidos aparecem bloqueados (#174).
+
 ## [1.28.0] - 2026-12-15
 
 ### Adicionado

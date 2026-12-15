@@ -9,6 +9,6 @@ pub mod hub_server;
 pub mod microphone;
 pub mod models;
 pub mod plans;
-mod process;
+pub(crate) mod process;
 pub mod sqlite;
 pub mod voice;

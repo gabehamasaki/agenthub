@@ -24,6 +24,7 @@ use crate::{
     application::{
         self,
         approvals::{ApprovalAnswer, Approvals},
+        commit_changes::{CommitError, CommitScope, commit_changes},
         meetings::Meetings,
         ports::{ModelCatalog, PlanAccounts},
         task_runner::TaskRunner,
@@ -60,6 +61,7 @@ use crate::{
         sqlite::SqliteDatabase,
         voice::{DownloadProgress, VoiceKit, VoicePart},
     },
+    orchestration::{workflow_engine::WorkRunRepository, workspace_manager::protected_changes},
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
@@ -320,19 +322,76 @@ pub fn list_project_changes(
 ) -> Result<Option<Vec<ChangedFileDto>>, CommandError> {
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
-    let files = read_changed_files(project.path())?;
-    Ok(files.map(|files| files.into_iter().map(Into::into).collect()))
+    let Some(files) = read_changed_files(project.path())? else {
+        return Ok(None);
+    };
+    let mut files: Vec<ChangedFileDto> = files.into_iter().map(Into::into).collect();
+    let patterns = WorkRunRepository::protected_paths(&**database, ProjectId(project_id))?;
+    let paths: Vec<String> = files.iter().map(|file| file.path().to_owned()).collect();
+    let protected = protected_changes(project.path(), &patterns, &paths)
+        .map_err(|error| CommandError::from(CommitError::from(error)))?;
+    for file in files
+        .iter_mut()
+        .filter(|file| protected.iter().any(|path| path == file.path()))
+    {
+        file.mark_protected();
+    }
+    Ok(Some(files))
 }
 
+/// The globs of tracked files that agents may not change or commit.
+#[tauri::command(async)]
+pub fn read_protected_paths(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<String>, CommandError> {
+    Ok(WorkRunRepository::protected_paths(
+        &**database,
+        ProjectId(project_id),
+    )?)
+}
+
+#[tauri::command(async)]
+pub fn save_protected_paths(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    patterns: Vec<String>,
+) -> Result<(), CommandError> {
+    let patterns: Vec<String> = patterns
+        .into_iter()
+        .map(|pattern| pattern.trim().to_owned())
+        .filter(|pattern| !pattern.is_empty())
+        .collect();
+    Ok(WorkRunRepository::set_protected_paths(
+        &**database,
+        ProjectId(project_id),
+        &patterns,
+    )?)
+}
+
+/// Commits the chosen `files` of the project's folder, or everything in the worktree of `run_id`.
+/// Without one of the two there is nothing to commit: the folder is never added whole.
 #[tauri::command(async)]
 pub fn commit_project_changes(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     message: String,
+    files: Option<Vec<String>>,
+    run_id: Option<Uuid>,
 ) -> Result<(), CommandError> {
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
-    Ok(git_sync::commit_all(project.path(), &message)?)
+    let scope = match run_id {
+        Some(run_id) => CommitScope::Run(run_id),
+        None => CommitScope::Files(files.unwrap_or_default()),
+    };
+    Ok(commit_changes(
+        &**database,
+        ProjectId(project_id),
+        project.path(),
+        scope,
+        &message,
+    )?)
 }
 
 /// The agent writes the message, and the person edits it before committing.

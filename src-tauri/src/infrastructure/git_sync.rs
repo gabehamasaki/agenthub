@@ -4,7 +4,31 @@ use super::{git::GitError, process::windowless};
 
 /// Every function here works on any folder of a repository, so a worktree is as good as the main one.
 
-/// Commits everything that changed, new files included.
+/// Commits only `files`, whatever else is staged or changed. Paths are read literally: a `*` is
+/// part of the name, never a wildcard.
+pub fn commit_files(folder: &Path, files: &[String], message: &str) -> Result<(), GitError> {
+    let message = message.trim();
+    if message.is_empty() {
+        return Err(GitError::BlankCommitMessage);
+    }
+    let mut add = vec!["--literal-pathspecs", "add", "--all", "--"];
+    add.extend(files.iter().map(String::as_str));
+    run(folder, &add)?;
+    let mut commit = vec![
+        "--literal-pathspecs",
+        "commit",
+        "--quiet",
+        "-m",
+        message,
+        "--",
+    ];
+    commit.extend(files.iter().map(String::as_str));
+    run(folder, &commit)?;
+    Ok(())
+}
+
+/// Commits everything that changed, new files included. Meant for a run's own worktree: in the
+/// project's folder, where the person's own changes lie, use `commit_files`.
 pub fn commit_all(folder: &Path, message: &str) -> Result<(), GitError> {
     let message = message.trim();
     if message.is_empty() {
@@ -127,6 +151,36 @@ mod tests {
         assert_eq!(git(local.path(), &["status", "--porcelain"]), "");
         push(local.path()).unwrap();
         assert!(!git(remote.path(), &["branch", "--list"]).is_empty());
+    }
+
+    #[test]
+    fn commits_only_the_chosen_files() {
+        let (_remote, local) = repository_with_remote();
+        std::fs::write(local.path().join("a.txt"), "one").unwrap();
+        std::fs::write(local.path().join("b.txt"), "one").unwrap();
+        commit_all(local.path(), "first").unwrap();
+        std::fs::write(local.path().join("a.txt"), "two").unwrap();
+        std::fs::write(local.path().join("b.txt"), "two").unwrap();
+        std::fs::write(local.path().join("c.txt"), "new").unwrap();
+        git(local.path(), &["add", "b.txt"]);
+
+        commit_files(local.path(), &["a.txt".into(), "c.txt".into()], "partial").unwrap();
+
+        assert_eq!(
+            git(local.path(), &["show", "--name-only", "--format=", "HEAD"]),
+            "a.txt\nc.txt"
+        );
+        assert_eq!(git(local.path(), &["status", "--porcelain"]), "M  b.txt");
+    }
+
+    #[test]
+    fn a_star_is_a_name_and_not_a_wildcard() {
+        let (_remote, local) = repository_with_remote();
+        std::fs::write(local.path().join("a.txt"), "one").unwrap();
+        commit_all(local.path(), "first").unwrap();
+        std::fs::write(local.path().join("a.txt"), "two").unwrap();
+        assert!(commit_files(local.path(), &["*.txt".into()], "wide").is_err());
+        assert_eq!(git(local.path(), &["status", "--porcelain"]), "M a.txt");
     }
 
     #[test]
