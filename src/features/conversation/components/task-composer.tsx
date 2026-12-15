@@ -29,8 +29,8 @@ interface TaskComposerProps {
   agentId: string;
   agentName: string;
   skills: Skill[];
-  /** A control that puts spoken words at the caret. */
-  Dictation?: ComponentType<{ onText: (text: string) => void }>;
+  /** A control that puts spoken words at the caret, showing them as they are heard. */
+  Dictation?: ComponentType<{ onText: (text: string) => void; onDraft: (text: string | null) => void }>;
   onAssigned: () => void;
 }
 
@@ -52,6 +52,9 @@ export function TaskComposer({
   /** Where the user closed the list, so that it stays closed for that word. */
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
+  /** What dictation heard so far; while it is set, the message waits for the final text. */
+  const [spokenDraft, setSpokenDraft] = useState<string | null>(null);
+  const isDictating = spokenDraft !== null;
   const textarea = useRef<HTMLTextAreaElement>(null);
   const nextCaret = useRef<number | null>(null);
   const menuId = useId();
@@ -83,13 +86,9 @@ export function TaskComposer({
   }
 
   function insert(spoken: string) {
-    const before = description.slice(0, caret);
-    const after = description.slice(caret);
-    const gap = before === "" || /\s$/.test(before) ? "" : " ";
-    const text = `${before}${gap}${spoken}${after === "" || /^\s/.test(after) ? "" : " "}`;
-    const at = before.length + gap.length + spoken.length;
-    nextCaret.current = at;
-    write(`${text}${after}`, at);
+    const spliced = insertSpoken(description, caret, spoken);
+    nextCaret.current = spliced.caret;
+    write(spliced.text, spliced.caret);
     textarea.current?.focus();
   }
 
@@ -109,7 +108,7 @@ export function TaskComposer({
   }
 
   function submit() {
-    if (assignTask.isPending) return;
+    if (assignTask.isPending || isDictating) return;
     assignTask.mutate(withAttachments(description, attachments), {
       onSuccess: () => {
         write("", 0);
@@ -216,9 +215,13 @@ export function TaskComposer({
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
         aria-activedescendant={isOpen && suggestions.length > 0 ? `${menuId}-${active}` : undefined}
-        value={description}
+        className={isDictating ? "is-dictating" : undefined}
+        readOnly={isDictating}
+        value={isDictating ? insertSpoken(description, caret, spokenDraft).text : description}
         onChange={(event) => write(event.target.value, event.target.selectionStart)}
-        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        onSelect={(event) => {
+          if (!isDictating) setCaret(event.currentTarget.selectionStart);
+        }}
         onFocus={() => setHasFocus(true)}
         onBlur={() => setHasFocus(false)}
         onKeyDown={onKeyDown}
@@ -233,18 +236,31 @@ export function TaskComposer({
       >
         <PixelIcon name="attach" />
       </button>
-      {Dictation && <Dictation onText={insert} />}
+      {Dictation && <Dictation onText={insert} onDraft={setSpokenDraft} />}
       <button
         type="submit"
         className="button primary"
         aria-label="Enviar"
-        title="Enviar (Enter)"
-        disabled={assignTask.isPending}
+        title={isDictating ? "Espere o ditado terminar para enviar" : "Enviar (Enter)"}
+        disabled={assignTask.isPending || isDictating}
       >
         <PixelIcon name="send" />
       </button>
     </form>
   );
+}
+
+/** Puts spoken words at the caret, with a space on each side where needed. */
+function insertSpoken(text: string, caret: number, spoken: string) {
+  if (spoken === "") return { text, caret };
+  const before = text.slice(0, caret);
+  const after = text.slice(caret);
+  const gap = before === "" || /\s$/.test(before) ? "" : " ";
+  const trailing = after === "" || /^\s/.test(after) ? "" : " ";
+  return {
+    text: `${before}${gap}${spoken}${trailing}${after}`,
+    caret: before.length + gap.length + spoken.length,
+  };
 }
 
 const LIST_LABELS = { "/": "Skills", "@": "Arquivos do projeto" };

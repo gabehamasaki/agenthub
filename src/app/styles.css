@@ -737,6 +737,11 @@ pre {
   resize: none;
 }
 
+.composer textarea.is-dictating {
+  color: var(--soft);
+  font-style: italic;
+}
+
 .composer .button {
   padding: 4px 12px;
   font-size: 14px;

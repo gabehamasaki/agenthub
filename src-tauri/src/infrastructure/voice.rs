@@ -240,7 +240,28 @@ impl VoiceKit {
     }
 
     /// `audio` is mono, at 16 kHz.
-    pub async fn transcribe(&self, mut audio: Vec<f32>) -> Result<String, VoiceError> {
+    pub async fn transcribe(&self, audio: Vec<f32>) -> Result<String, VoiceError> {
+        let beam_search = SamplingStrategy::BeamSearch {
+            beam_size: 5,
+            patience: -1.0,
+        };
+        self.run_whisper(audio, beam_search).await
+    }
+
+    /// A quick guess at the recording so far, shown while the user is still speaking. Only the
+    /// last 30 seconds are read, so each guess takes about the same time however long the user
+    /// talks.
+    pub async fn transcribe_draft(&self, mut audio: Vec<f32>) -> Result<String, VoiceError> {
+        audio.drain(..audio.len().saturating_sub(DRAFT_SAMPLES));
+        self.run_whisper(audio, SamplingStrategy::Greedy { best_of: 1 })
+            .await
+    }
+
+    async fn run_whisper(
+        &self,
+        mut audio: Vec<f32>,
+        strategy: SamplingStrategy,
+    ) -> Result<String, VoiceError> {
         let context = self.whisper()?;
         // Whisper skips anything under a second, so a quick "sim" would come back as nothing heard.
         audio.resize(audio.len().max(MIN_DICTATION_SAMPLES), 0.0);
@@ -248,10 +269,7 @@ impl VoiceKit {
             let mut state = context
                 .create_state()
                 .map_err(|error| VoiceError::Engine(error.to_string()))?;
-            let mut params = FullParams::new(SamplingStrategy::BeamSearch {
-                beam_size: 5,
-                patience: -1.0,
-            });
+            let mut params = FullParams::new(strategy);
             params.set_language(Some("pt"));
             params.set_initial_prompt(DICTATION_PROMPT);
             params.set_n_threads(threads());
@@ -349,6 +367,9 @@ impl Speech for VoiceKit {
 const OLD_DICTATION_MODEL: &str = "ggml-base.bin";
 
 const MIN_DICTATION_SAMPLES: usize = 16_000 + 1_600;
+
+/// One window of Whisper, which reads audio 30 seconds at a time.
+const DRAFT_SAMPLES: usize = 16_000 * 30;
 
 /// Whisper copies the style of what came before: punctuated Portuguese, and the words of the app
 /// spelled the way the team writes them.
