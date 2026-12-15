@@ -22,7 +22,7 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
                                                      ↑ socket unix
                                         `agenthub mcp` (processo filho do agente)
                                         ferramentas: view_project, list_files, use_skill,
-                                        describe_project, request_hire (só o CEO)
+                                        describe_project, request_hire (só o CEO), update_team_member (CEO: todos; gerentes: só a própria equipe)
 ```
 
 - **Protocolo único (ACP).** `agy acp` é nativo. O Claude usa o adaptador npm `@agentclientprotocol/claude-agent-acp` (versão fixada, 0.117.1 hoje). No Rust, o crate `agent-client-protocol`, protocolo v1. Ele entrega texto em streaming, uso de ferramentas e pedidos de permissão sem interpretar terminal.
