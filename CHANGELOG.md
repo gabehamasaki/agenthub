@@ -13,6 +13,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Motor de fluxo da v2: dependências entre cards (com recusa de ciclos e "Bloqueado por #N" no card), modo de autonomia por card (`Ask` responde sem worktree nem gates), reabertura de execuções que falharam (na mesma worktree ou numa nova), detecção de agente travado e agendador com limite de execuções simultâneas.
 - Merge Queue local: a execução aprovada é rebaseada na branch do projeto, roda os gates de novo e entra por fast-forward. Conflito pausa a execução; gate que falha devolve o card a "Em andamento". O merge automático é opt-in por projeto (`auto_merge_enabled`, desligado por padrão).
 
+## [1.31.0] - 2026-12-15
+
+### Adicionado
+
+- Renovação de contexto sob demanda: o botão "Renovar agora os ociosos" nos detalhes do projeto e o botão de renovar no painel de cada agente trocam o chat por uma nota na hora (só de quem está ocioso). A renovação automática agora é por projeto (desligado, 10%, 25% ou 50% do contexto) e o padrão caiu de 50% para 25%.
+
 ## [1.30.0] - 2026-12-15
 
 ### Adicionado

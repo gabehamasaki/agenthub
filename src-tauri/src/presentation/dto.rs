@@ -139,6 +139,7 @@ pub struct ProjectDto {
     cycle_cost_cap_micros: Option<u64>,
     resumes_after_limit: bool,
     ceo_updates: bool,
+    idle_renewal_percent: u8,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -192,6 +193,7 @@ impl From<Project> for ProjectDto {
             cycle_cost_cap_micros: project.cycle_cost_cap(),
             resumes_after_limit: project.resumes_after_limit(),
             ceo_updates: project.ceo_updates(),
+            idle_renewal_percent: project.idle_renewal_percent(),
         }
     }
 }

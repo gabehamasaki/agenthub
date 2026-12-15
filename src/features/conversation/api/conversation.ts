@@ -58,6 +58,15 @@ export function useClearChat(projectId: string, agentId: string) {
   });
 }
 
+/** Swaps the chat for a note now. Resolves to false when the agent is not idle. */
+export function useRenewChat(projectId: string, agentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => callCommand<boolean>("renew_agent_chat", { projectId, agentId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: entriesKey(projectId, agentId) }),
+  });
+}
+
 export function useCancelTask() {
   return useMutation({
     mutationFn: (taskId: string) => callCommand<null>("cancel_task", { taskId }),
