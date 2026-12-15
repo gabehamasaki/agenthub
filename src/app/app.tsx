@@ -36,6 +36,7 @@ import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
+import { PluginDetectionNotice } from "../features/plugins/components/plugin-detection-notice";
 import { RecoveryNotice } from "./recovery-notice";
 import { ApprovalRequests } from "./approval-requests";
 import { WorkAlerts } from "./work-alerts";
@@ -273,6 +274,7 @@ export function App() {
         )}
       </div>
       <RecoveryNotice />
+      {project && <PluginDetectionNotice key={project.id} projectId={project.id} />}
       <ApprovalRequests onOpenDocument={openDocument} />
       <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}

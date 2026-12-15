@@ -53,3 +53,27 @@ export function useSetGodotExecutable(projectId: string) {
     onSuccess: (status) => queryClient.setQueryData(godotKey(projectId), status),
   });
 }
+
+const detectionsKey = (projectId: string) => ["plugin-detections", projectId];
+
+/** Turns on, once, the plugins that the folder of the project is for; returns the ones not yet announced. */
+export function useDetectedPlugins(projectId: string) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: detectionsKey(projectId),
+    queryFn: async () => {
+      const found = await callCommand<Plugin[]>("detect_plugins", { projectId });
+      await queryClient.invalidateQueries({ queryKey: pluginsKey(projectId) });
+      return found;
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useAcknowledgePluginDetection(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pluginId: string) => callCommand<null>("acknowledge_plugin_detection", { projectId, pluginId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: detectionsKey(projectId) }),
+  });
+}
