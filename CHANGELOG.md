@@ -17,6 +17,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- No chat, os arquivos editados pelo agente aparecem como mini cards (nome, caminho e linhas +/-) fora do bloco recolhido de passos; clique no card para ver o diff.
 - No quadro, as subtasks não aparecem mais como cards próprios: ficam dentro do card da história, tarefa ou bug, com o progresso e a lista.
 - O escritório e o organograma agora funcionam como um whiteboard: arraste para mover para qualquer lado e use Ctrl com a roda (ou o pinch) para aproximar e afastar à vontade, de 10% a 2000%, sem barras de rolagem nem limite de borda. No escritório, os nomes somem quando o zoom fica muito baixo.
 
