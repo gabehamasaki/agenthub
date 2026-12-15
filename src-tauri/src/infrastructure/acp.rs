@@ -700,6 +700,9 @@ fn is_usage_limit(detail: &str) -> bool {
         "quota",
         "rate limit",
         "usage limit",
+        // Claude: `You've hit your 5-hour limit`, with `"errorKind":"rate_limit"` in its JSON.
+        "rate_limit",
+        "hit your",
     ]
     .iter()
     .any(|sign| detail.contains(sign))
@@ -713,6 +716,13 @@ mod tests {
     fn tells_a_spent_plan_from_other_errors() {
         let quota = Error::internal_error().data("HTTP 429 RESOURCE_EXHAUSTED: quota exceeded");
         assert!(matches!(runtime_error(quota), RuntimeError::UsageLimit(_)));
+        let five_hour = Error::internal_error().data(
+            r#"You've hit your 5-hour limit · resets 3:30pm: {"errorKind":"rate_limit","rateLimit":{"status":"rejected"}}"#,
+        );
+        assert!(matches!(
+            runtime_error(five_hour),
+            RuntimeError::UsageLimit(_)
+        ));
         let crash = Error::internal_error().data("socket closed");
         assert!(matches!(runtime_error(crash), RuntimeError::Unexpected(_)));
     }

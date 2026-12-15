@@ -254,8 +254,9 @@ function FailureMessage({
     case "limitReached":
       return (
         <p className="error">
-          A CLI parou ao atingir um limite de uso, do turno ou do plano. Confira
-          o painel Planos.
+          A tarefa parou ao atingir um limite de uso, do turno ou do plano. Se
+          foi o do plano, peça de novo quando ele renovar (horários no painel
+          Planos) ou ligue “Voltar sozinho” nos ajustes do projeto.
         </p>
       );
     case "programNotFound":
