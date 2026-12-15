@@ -636,7 +636,7 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
 }
 
 const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
-const STATUSES: [&str; 3] = ["todo", "in_progress", "done"];
+const STATUSES: [&str; 5] = ["todo", "in_progress", "testing", "ready_to_deploy", "done"];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
 fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
@@ -680,7 +680,8 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
             name: UPDATE_WORK_ITEM,
             description: "Changes a card that you created or that belongs to you or to someone \
                           who reports to you. Leave out what does not change. Move your card to \
-                          done when its work is finished."
+                          testing while its work is checked, to ready_to_deploy once it waits \
+                          in a pull request, and to done when it is finished."
                 .into(),
             input: json!({
                 "type": "object",
@@ -722,6 +723,8 @@ fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
     match status {
         "todo" => Ok(WorkItemStatus::Todo),
         "in_progress" => Ok(WorkItemStatus::InProgress),
+        "testing" => Ok(WorkItemStatus::Testing),
+        "ready_to_deploy" => Ok(WorkItemStatus::ReadyToDeploy),
         "done" => Ok(WorkItemStatus::Done),
         _ => Err(HubError::Refused(format!("unknown status: {status}"))),
     }
@@ -731,6 +734,8 @@ fn status_key(status: WorkItemStatus) -> &'static str {
     match status {
         WorkItemStatus::Todo => "todo",
         WorkItemStatus::InProgress => "in_progress",
+        WorkItemStatus::Testing => "testing",
+        WorkItemStatus::ReadyToDeploy => "ready_to_deploy",
         WorkItemStatus::Done => "done",
     }
 }
