@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorkItem, WorkItemKind } from "../types/work-item.ts";
-import { buildDelegations, buildHierarchy, needsParent, possibleParents } from "./hierarchy.ts";
+import { buildDelegations, epicOf, buildHierarchy, needsParent, possibleParents } from "./hierarchy.ts";
 
 function item(number: number, kind: WorkItemKind): WorkItem {
   return {
@@ -63,4 +63,14 @@ test("groups open cards by who handed them to whom and counts the done ones", ()
   assert.equal(lines.length, 2);
   assert.deepEqual(lines[0], { reporterId: "ceo", assigneeId: "dev", open: [a], doneCount: 1 });
   assert.equal(lines[1].reporterId, null);
+});
+
+test("finds the epic of a card, also through its parent", () => {
+  const epic = item(1, "epic");
+  const story = { ...item(2, "story"), parentId: epic.id };
+  const subtask = { ...item(3, "subtask"), parentId: story.id };
+  const all = [epic, story, subtask, item(4, "bug")];
+  assert.equal(epicOf(story, all), epic);
+  assert.equal(epicOf(subtask, all), epic);
+  assert.equal(epicOf(all[3], all), null);
 });
