@@ -189,13 +189,15 @@ async fn antigravity_models(program: &PathBuf) -> Result<Vec<Model>, RuntimeErro
             false => RuntimeError::Unexpected(detail),
         });
     }
-    Ok(group_by_model(&String::from_utf8_lossy(&output.stdout)))
+    Ok(gemini_models(&String::from_utf8_lossy(&output.stdout)))
 }
 
 /// `gemini-4-neon-high<TAB>Gemini 4 Neon (High)` is the level `high` of `gemini-4-neon`.
-fn group_by_model(listing: &str) -> Vec<Model> {
+/// Antigravity also lists Claude models, but the owner runs those on the Claude CLI.
+fn gemini_models(listing: &str) -> Vec<Model> {
     let mut models: Vec<Model> = Vec::new();
-    for (id, name) in listing.lines().filter_map(|line| line.split_once('\t')) {
+    let lines = listing.lines().filter_map(|line| line.split_once('\t'));
+    for (id, name) in lines.filter(|(id, _)| id.starts_with("gemini")) {
         let leveled = id.rsplit_once('-').zip(name.rsplit_once(" ("));
         let (model_id, model_name, effort) = match leveled {
             Some(((model_id, level), (model_name, _))) if ANTIGRAVITY_EFFORTS.contains(&level) => {
@@ -227,4 +229,26 @@ fn group_by_model(listing: &str) -> Vec<Model> {
         });
     }
     models
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_only_the_gemini_models_of_antigravity() {
+        let listing = "gemini-4-neon-low\tGemini 4 Neon (Low)\n\
+                       gemini-4-neon-high\tGemini 4 Neon (High)\n\
+                       claude-sonnet-5-5\tClaude Sonnet 5.5\n\
+                       claude-opus-5-5-high\tClaude Opus 5.5 (High)\n";
+        let models = gemini_models(listing);
+        let ids: Vec<_> = models.iter().map(|model| model.id.as_str()).collect();
+        assert_eq!(ids, ["gemini-4-neon"]);
+        let efforts: Vec<_> = models[0]
+            .efforts
+            .iter()
+            .map(|effort| effort.id.as_str())
+            .collect();
+        assert_eq!(efforts, ["low", "high"]);
+    }
 }

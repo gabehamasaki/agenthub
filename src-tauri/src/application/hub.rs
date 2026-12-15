@@ -274,7 +274,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             view["openProposal"] = proposed.collect();
             let mut clis = Vec::new();
             for provider in self.usable_providers(agent.profile().provider).await {
-                clis.push(match self.models_to_hire(provider).await {
+                clis.push(match self.models.list(provider).await {
                     Ok(models) => {
                         json!({ "cli": provider_key(provider), "models": describe_models(&models) })
                     }
@@ -350,7 +350,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             if !chooses_model {
                 continue;
             }
-            let models = self.models_to_hire(provider).await.map_err(|error| {
+            let models = self.models.list(provider).await.map_err(|error| {
                 HubError::Refused(format!(
                     "could not list the models: {error}. Leave model out"
                 ))
@@ -370,22 +370,6 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         self.store.save_proposal(project.id(), &proposal)?;
         self.events.proposal_changed(project.id());
         Ok("The owner is reviewing the proposal on screen. Nobody was hired yet.".into())
-    }
-
-    /// Antigravity also offers Claude models, but the owner keeps Claude for the Claude CLI and
-    /// hires on Antigravity to use Gemini. When it lists no Gemini model, all of them stay.
-    async fn models_to_hire(&self, provider: Provider) -> Result<Vec<Model>, RuntimeError> {
-        let models = self.models.list(provider).await?;
-        if provider != Provider::Antigravity {
-            return Ok(models);
-        }
-        let (gemini, others): (Vec<Model>, Vec<Model>) = models
-            .into_iter()
-            .partition(|model| model.id.starts_with("gemini"));
-        match gemini.is_empty() {
-            true => Ok(others),
-            false => Ok(gemini),
-        }
     }
 
     /// The CLI that runs the CEO, plus the other one when the user can use it.
