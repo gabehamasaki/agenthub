@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useWorkItems } from "../api/work-items";
 import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
+import { Assignee } from "./assignee";
+import { HierarchyView } from "./hierarchy-view";
 import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
 
 const COLUMNS: { status: WorkItemStatus; label: string }[] = [
@@ -25,6 +27,7 @@ export function Board({ projectId, people }: BoardProps) {
   const items = useWorkItems(projectId);
   const [kind, setKind] = useState<WorkItemKind | "">("");
   const [assignee, setAssignee] = useState("");
+  const [view, setView] = useState<"columns" | "hierarchy">("columns");
   const [opened, setOpened] = useState<Opened>(null);
   const all = items.data ?? [];
   const shown = all.filter(
@@ -37,29 +40,41 @@ export function Board({ projectId, people }: BoardProps) {
   return (
     <main className="board">
       <div className="board-bar">
-        <label className="field">
-          Tipo
-          <select value={kind} onChange={(event) => setKind(event.target.value as WorkItemKind | "")}>
-            <option value="">Todos</option>
-            {Object.entries(KIND_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Responsável
-          <select value={assignee} onChange={(event) => setAssignee(event.target.value)}>
-            <option value="">Todos</option>
-            <option value={NOBODY}>Ninguém</option>
-            {people.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {view === "columns" && (
+          <>
+          <label className="field">
+            Tipo
+            <select value={kind} onChange={(event) => setKind(event.target.value as WorkItemKind | "")}>
+              <option value="">Todos</option>
+              {Object.entries(KIND_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Responsável
+            <select value={assignee} onChange={(event) => setAssignee(event.target.value)}>
+              <option value="">Todos</option>
+              <option value={NOBODY}>Ninguém</option>
+              {people.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          </>
+        )}
+        <div className="view-switch" role="group" aria-label="Visualização">
+          <button type="button" aria-pressed={view === "columns"} onClick={() => setView("columns")}>
+            Colunas
+          </button>
+          <button type="button" aria-pressed={view === "hierarchy"} onClick={() => setView("hierarchy")}>
+            Hierarquia
+          </button>
+        </div>
         <button type="button" className="button primary" onClick={() => setOpened("new")}>
           Novo card
         </button>
@@ -70,25 +85,28 @@ export function Board({ projectId, people }: BoardProps) {
           Nenhum card ainda. Crie o primeiro ou peça ao CEO para planejar o trabalho no quadro.
         </p>
       )}
-      <div className="board-columns">
-        {COLUMNS.map(({ status, label }) => {
-          const cards = shown.filter((item) => item.status === status);
-          return (
-            <section key={status} className="window board-column" aria-label={label}>
-              <h2 className="window-title">
-                {label} <small>{cards.length}</small>
-              </h2>
-              <ul>
-                {cards.map((item) => (
-                  <li key={item.id}>
-                    <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+      {view === "hierarchy" && <HierarchyView items={all} people={people} onOpen={setOpened} />}
+      {view === "columns" && (
+        <div className="board-columns">
+          {COLUMNS.map(({ status, label }) => {
+            const cards = shown.filter((item) => item.status === status);
+            return (
+              <section key={status} className="window board-column" aria-label={label}>
+                <h2 className="window-title">
+                  {label} <small>{cards.length}</small>
+                </h2>
+                <ul>
+                  {cards.map((item) => (
+                    <li key={item.id}>
+                      <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
       {opened && (
         <WorkItemDialog
           key={opened}
@@ -125,17 +143,7 @@ function Card({ item, items, people, onOpen }: CardProps) {
           em #{parent.number} {parent.title}
         </small>
       )}
-      <span className="work-assignee" data-empty={!assignee}>
-        <span className="work-avatar" aria-hidden="true">
-          {assignee && (
-            <span
-              className="face"
-              style={{ backgroundImage: `url("/sprites/characters/${assignee.outfit}.png")` }}
-            />
-          )}
-        </span>
-        <strong>{assignee?.name ?? "Sem responsável"}</strong>
-      </span>
+      <Assignee person={assignee} />
     </button>
   );
 }

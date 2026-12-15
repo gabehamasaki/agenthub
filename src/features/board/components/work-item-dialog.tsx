@@ -11,7 +11,7 @@ export const KIND_LABELS: Record<WorkItemKind, string> = {
   bug: "Bug",
 };
 
-const STATUS_LABELS: Record<WorkItemStatus, string> = {
+export const STATUS_LABELS: Record<WorkItemStatus, string> = {
   todo: "A fazer",
   inProgress: "Em andamento",
   testing: "Em teste",
