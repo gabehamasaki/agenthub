@@ -1,7 +1,11 @@
 use crate::domain::{
     agent::AgentId,
+    attachment::{Attachment, AttachmentError},
     project::{Project, ProjectId},
-    repositories::{AgentRepository, ProjectRepository, RepositoryError, WorkItemRepository},
+    repositories::{
+        AgentRepository, AttachmentRepository, ProjectRepository, RepositoryError,
+        WorkItemRepository,
+    },
     work_item::{NewWorkItem, WorkItem, WorkItemError, WorkItemId, WorkItemKind, WorkItemStatus},
 };
 
@@ -17,6 +21,8 @@ pub enum WorkItemsError {
     AssigneeOutsideProject,
     #[error(transparent)]
     Invalid(#[from] WorkItemError),
+    #[error(transparent)]
+    InvalidAttachment(#[from] AttachmentError),
     #[error(transparent)]
     Repository(#[from] RepositoryError),
 }
@@ -101,4 +107,27 @@ fn check_assignee(
         return Err(WorkItemsError::AssigneeOutsideProject);
     }
     Ok(())
+}
+
+/// Attaches a document to a card; the same name in the same card replaces the document.
+/// `author_id` is `None` when the user writes it.
+pub fn attach_document(
+    store: &(impl WorkItemRepository + AttachmentRepository),
+    work_item_id: WorkItemId,
+    author_id: Option<AgentId>,
+    name: &str,
+    content: &str,
+) -> Result<Attachment, WorkItemsError> {
+    store
+        .find_work_item(work_item_id)?
+        .ok_or(WorkItemsError::NotFound)?;
+    let attachment = match store.find_attachment_by_name(work_item_id, name.trim())? {
+        Some(mut existing) => {
+            existing.rewrite(name, content)?;
+            existing
+        }
+        None => Attachment::create(work_item_id, name, content, author_id)?,
+    };
+    store.save_attachment(&attachment)?;
+    Ok(attachment)
 }

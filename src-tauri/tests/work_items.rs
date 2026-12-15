@@ -4,13 +4,14 @@ use agenthub_lib::{
         create_project::create_project,
         team_choice::TeamChoice,
         work_items::{
-            WorkItemDraft, WorkItemEdit, WorkItemsError, create_work_item, edit_work_item,
+            WorkItemDraft, WorkItemEdit, WorkItemsError, attach_document, create_work_item,
+            edit_work_item,
         },
     },
     domain::{
         agent::{Agent, AgentProfile, Provider},
         project::Project,
-        repositories::WorkItemRepository,
+        repositories::{AttachmentRepository, WorkItemRepository},
         work_item::{WorkItemKind, WorkItemStatus},
     },
     infrastructure::sqlite::SqliteDatabase,
@@ -149,4 +150,30 @@ fn refuses_parents_and_assignees_from_other_projects() {
         Err(WorkItemsError::AssigneeOutsideProject)
     ));
     assert!(db.work_items_of(project.id()).unwrap().is_empty());
+}
+
+#[test]
+fn attaching_the_same_name_replaces_the_document() {
+    let (_directory, db, project, _agent) = setup();
+    let epic =
+        create_work_item(&db, project.id(), None, draft(WorkItemKind::Epic, "Login")).unwrap();
+
+    attach_document(&db, epic.id(), None, "PRD", "v1").unwrap();
+    attach_document(&db, epic.id(), None, " PRD ", "v2").unwrap();
+    attach_document(&db, epic.id(), None, "TDD", "design").unwrap();
+
+    let documents = db.attachments_of(epic.id()).unwrap();
+    let texts: Vec<_> = documents.iter().map(|d| (d.name(), d.content())).collect();
+    assert_eq!(texts, [("PRD", "v2"), ("TDD", "design")]);
+}
+
+#[test]
+fn a_document_needs_a_name() {
+    let (_directory, db, project, _agent) = setup();
+    let epic =
+        create_work_item(&db, project.id(), None, draft(WorkItemKind::Epic, "Login")).unwrap();
+
+    let result = attach_document(&db, epic.id(), None, "  ", "text");
+
+    assert!(matches!(result, Err(WorkItemsError::InvalidAttachment(_))));
 }

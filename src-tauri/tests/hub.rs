@@ -18,6 +18,7 @@ use agenthub_lib::{
     domain::team::TeamId,
     domain::{
         agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
+        attachment::Attachment,
         chat::ContextUsage,
         conversation::Entry,
         hiring::{Candidate, NewMember},
@@ -86,6 +87,7 @@ impl OfficeEvents for RecordedEvents {
     fn proposal_changed(&self, _: ProjectId) {
         self.0.lock().unwrap().push("proposal");
     }
+    fn attachment_changed(&self, _: &Attachment) {}
     fn work_item_changed(&self, _: &WorkItem) {
         self.0.lock().unwrap().push("work item");
     }
@@ -221,6 +223,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "forget",
             "list_work_items",
             "create_work_item",
+            "attach_document",
             "update_work_item"
         ]
     );

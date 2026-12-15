@@ -38,3 +38,13 @@ export interface Person {
   /** The sprite of the raccoon, shown next to the cards it holds. */
   outfit: string;
 }
+
+/** A document of a card, such as a PRD or a TDD, written in Markdown. */
+export interface Attachment {
+  id: string;
+  workItemId: string;
+  name: string;
+  content: string;
+  /** Null when the user wrote it. */
+  authorId: string | null;
+}

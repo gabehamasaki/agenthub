@@ -4006,3 +4006,18 @@ dialog.window:not([open]) {
 .whats-new > .window {
   flex: none;
 }
+
+.attachments {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 2px solid var(--line);
+}
+
+.attachment pre {
+  margin: 4px 0 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+}

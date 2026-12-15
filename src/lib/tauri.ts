@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   blankSkillSteps: "Escreva os passos da skill.",
   skillNameTaken: "Já existe uma skill do app com esse nome. Escolha outro.",
   blankComment: "Escreva o comentário.",
+  blankAttachmentName: "Dê um nome ao documento.",
   invalidCommentLines: "Essas linhas não são válidas para um comentário.",
   reviewCommentNotFound: "Esse comentário não existe mais.",
   homeNotFound: "Não encontrei a sua pasta de usuário, onde as CLIs guardam o que foi instalado.",
