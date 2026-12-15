@@ -400,9 +400,12 @@ textarea {
 }
 
 .choices .button small {
+  padding: 0 6px;
+  border: 2px solid currentColor;
+  color: inherit;
   font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
-  opacity: 0.8;
 }
 
 .choices > small {
@@ -1135,6 +1138,81 @@ pre {
 
 .hunk-diff [data-line="removed"] {
   background: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+.hunk-diff tr[data-line] {
+  cursor: pointer;
+}
+
+.hunk-diff [data-selected="true"] {
+  outline: 2px solid var(--lamp);
+  outline-offset: -2px;
+}
+
+.hunk-diff .comment-row td {
+  padding: 6px 12px;
+  background: var(--bar);
+  font: 14px/1.4 system-ui, sans-serif;
+  white-space: normal;
+}
+
+.comment,
+.comment-form {
+  display: grid;
+  gap: 6px;
+  max-width: 70ch;
+}
+
+.comment[data-resolved="true"] {
+  opacity: 0.6;
+}
+
+.comment header {
+  display: flex;
+  gap: 10px;
+  color: var(--soft);
+}
+
+.comment p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.comment-outdated {
+  color: var(--danger-text);
+}
+
+.comment-quote {
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--well);
+  color: var(--soft);
+  white-space: pre-wrap;
+}
+
+.comment-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.comment-form textarea {
+  font: inherit;
+  resize: vertical;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.comment-lost {
+  padding: 8px 12px;
+}
+
+.comment-lost h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--soft);
 }
 
 .review-note {
@@ -2152,6 +2230,9 @@ dialog.window:not([open]) {
   top: 16px;
   left: 16px;
   z-index: 2;
+  /* As wide as the proposal and no wider: without it the long reasons stretch this box across the
+     room, and its scrollbar and its clicks land in the middle of the room. */
+  max-width: min(560px, calc(100% - 32px));
   max-height: calc(100% - 140px);
   overflow: auto;
 }
@@ -3054,4 +3135,32 @@ dialog.window:not([open]) {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+
+/* The CLI mark replaces its name. It takes the colour of the CLI around it. */
+.provider-icon {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--claude);
+}
+
+.provider-icon[data-provider="antigravity"] {
+  color: var(--antigravity);
+}
+
+.plan-meter .provider-icon,
+.runner-toggle .provider-icon,
+.runner-columns .provider-icon {
+  margin-right: 4px;
+}
+
+.plan header :is(h2, h3) .provider-icon,
+.plan-connection header h2 .provider-icon,
+.cli-extensions-cli .window-title .provider-icon,
+.agent-header .provider-icon {
+  width: 20px;
+  height: 20px;
 }

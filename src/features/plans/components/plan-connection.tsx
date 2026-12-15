@@ -1,3 +1,4 @@
+import { ProviderIcon } from "../../../components/provider-icon";
 import { hasErrorCode } from "../../../lib/tauri";
 import { useInstallCli, usePlanLimits } from "../api/plans";
 import type { PlanProvider } from "../types/plan";
@@ -13,7 +14,9 @@ export function PlanConnection({ provider, name }: { provider: PlanProvider; nam
   return (
     <section className="plan-connection" data-provider={provider} aria-label={name}>
       <header>
-        <h2>{name}</h2>
+        <h2>
+          <ProviderIcon provider={provider} label={name} />
+        </h2>
         {limits.isPending && <span role="status">Verificando…</span>}
         {limits.data && <span className="connected">Conectado</span>}
         {isLoggedOut && <span>Falta entrar</span>}

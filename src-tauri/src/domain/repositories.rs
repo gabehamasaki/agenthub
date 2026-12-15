@@ -6,6 +6,7 @@ use super::{
     conversation::Entry,
     hiring::Proposal,
     project::{Project, ProjectId},
+    review_comment::{ReviewComment, ReviewCommentId},
     seat::Seat,
     task::{Task, TaskId},
     team::{Team, TeamId},
@@ -102,6 +103,21 @@ pub trait WorkItemRepository {
     fn work_items_of(&self, project_id: ProjectId) -> Result<Vec<WorkItem>, RepositoryError>;
     /// The number that the project's next item takes.
     fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
+}
+
+/// What the user said about the code that the agents changed.
+pub trait ReviewRepository {
+    fn save_review_comment(&self, comment: &ReviewComment) -> Result<(), RepositoryError>;
+    fn find_review_comment(
+        &self,
+        id: ReviewCommentId,
+    ) -> Result<Option<ReviewComment>, RepositoryError>;
+    /// Ordered by file and line.
+    fn review_comments_of(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Vec<ReviewComment>, RepositoryError>;
+    fn delete_review_comment(&self, id: ReviewCommentId) -> Result<(), RepositoryError>;
 }
 
 pub trait UsageRepository {
