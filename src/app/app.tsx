@@ -6,7 +6,7 @@ import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents, useStartTask } from "../features/conversation/api/conversation";
-import { useWorkItemEvents } from "../features/board/api/work-items";
+import { useAttachmentEvents, useWorkItemEvents } from "../features/board/api/work-items";
 import { useTeamEvents } from "../features/agents/api/agents";
 import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
@@ -66,6 +66,7 @@ export function App() {
   useProposalEvents();
   useModelEvents();
   useWorkItemEvents();
+  useAttachmentEvents();
   useTeamEvents();
   const [isPrepared, setIsPrepared] = useState(() => localStorage.getItem(PREPARED_KEY) !== null);
   const liveAgents = useLiveAgents();

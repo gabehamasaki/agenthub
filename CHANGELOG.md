@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Anexos nos cards do quadro: os agentes (ferramenta `attach_document`) e você anexam documentos em Markdown, como o PRD de um épico ou o TDD de uma história, e eles aparecem no card.
+
 ## [1.11.0] - 2026-12-15
 
 ### Adicionado

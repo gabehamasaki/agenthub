@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
-import type { WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
+import type { Attachment, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
 
 export const workItemsKey = (projectId: string) => ["workItems", projectId];
 const workItemsKeyOf = (item: WorkItem) => workItemsKey(item.projectId);
@@ -33,5 +33,29 @@ export function useEditWorkItem(projectId: string) {
     mutationFn: ({ id, edit }: { id: string; edit: WorkItemEdit }) =>
       callCommand<WorkItem>("edit_work_item", { id, edit }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: workItemsKey(projectId) }),
+  });
+}
+
+const attachmentsKey = (workItemId: string) => ["attachments", workItemId];
+const attachmentsKeyOf = (attachment: Attachment) => attachmentsKey(attachment.workItemId);
+
+/** Mount once: agents attach documents to cards of any project. */
+export function useAttachmentEvents() {
+  useListEvents<Attachment>("attachment-changed", attachmentsKeyOf);
+}
+
+export function useAttachments(workItemId: string) {
+  return useQuery({
+    queryKey: attachmentsKey(workItemId),
+    queryFn: () => callCommand<Attachment[]>("list_attachments", { workItemId }),
+  });
+}
+
+export function useAttachDocument(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (document: { name: string; content: string }) =>
+      callCommand<Attachment>("attach_document", { workItemId, ...document }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: attachmentsKey(workItemId) }),
   });
 }
