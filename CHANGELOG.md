@@ -10,7 +10,20 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
-- O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha. Com a CLI informando o custo (Claude Code), uma linha "Chat" mostra também o custo estimado do chat atual ao vivo, durante o turno.
+- No cabeçalho do chat do agente, uma linha "Chat" mostra o custo estimado do chat atual ao vivo, durante o turno, quando a CLI informa o custo (Claude Code).
+- Botão "Pedir ao CEO que estude o projeto" na aba Memória e skills: para projetos que já estão em andamento, o CEO lê o código e preenche a memória (Mapa do projeto, convenções, decisões) e cria skills do projeto, sem contratar ninguém.
+
+### Alterado
+
+- Os agentes agora seguem o pipeline do quadro: o card avança uma etapa por vez (a fazer, em andamento, em teste, pronto p/ deploy, feito) e não dá para pular. Quem confere pode devolver o card a "Em andamento" informando o motivo, que fica registrado na descrição. Você continua movendo os cards livremente.
+- O pedido que um agente recebe de um colega deixa de aparecer como balão amarelo do usuário na conversa: vira um cartão "Pedido de {nome}" com o card do quadro, claramente distinto das suas mensagens.
+
+## [1.18.0] - 2026-12-15
+
+### Adicionado
+
+- Ferramenta `request_staff`: líderes (como o tech lead ou o diretor de arte) pedem ao CEO mais uma pessoa para o time deles quando o trabalho passa do que a equipe dá conta. O CEO avalia, propõe a contratação como sempre (você aprova na tela) ou recusa com o motivo, e o líder lê a resposta.
+- O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha.
 
 ## [1.17.0] - 2026-12-15
 

@@ -115,6 +115,11 @@ impl Delegation for RecordedEvents {
     fn report_back(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
         Ok(())
     }
+
+    fn ask_ceo(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
+        self.0.lock().unwrap().push("ask ceo");
+        Ok(())
+    }
 }
 
 struct Office {
@@ -222,7 +227,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
     };
     let for_the_ceo: Vec<_> = TOOL_NAMES
         .iter()
-        .filter(|name| **name != "report_back")
+        .filter(|name| !["report_back", "request_staff"].contains(name))
         .collect();
     assert_eq!(names(&office.ceo).iter().collect::<Vec<_>>(), for_the_ceo);
     assert!(names(&office.ceo).contains(&"update_team_member"));
@@ -283,6 +288,50 @@ async fn work_is_passed_only_to_who_reports_to_the_agent() {
         *office.events.0.lock().unwrap(),
         ["work item", "work item", "delegation"]
     );
+}
+
+#[tokio::test]
+async fn only_a_leader_asks_the_ceo_for_more_people() {
+    let office = Office::open(true);
+    let request = json!({ "role": "QA", "reason": "Ninguém testa o que o time entrega." });
+    refusal(
+        office
+            .call(&office.zeca, "request_staff", request.clone())
+            .await,
+    );
+    refusal(
+        office
+            .call(&office.ceo, "request_staff", request.clone())
+            .await,
+    );
+
+    let profile = AgentProfile {
+        name: "Lia".into(),
+        role_title: "Dev".into(),
+        area: None,
+        gender: None,
+        instructions: String::new(),
+        outfit: None,
+        provider: Provider::Claude,
+        model: None,
+        voice: None,
+    };
+    create_agent(
+        &*office.db,
+        &*office.db,
+        office.project.team_id(),
+        profile,
+        Some(office.zeca.id()),
+    )
+    .unwrap();
+    let seat = office.seat_of(&office.zeca);
+    let tools = office.hub.tools(seat).unwrap();
+    assert!(tools.iter().any(|tool| tool.name == "request_staff"));
+    let answer = office.call(&office.zeca, "request_staff", request).await;
+    assert!(answer.unwrap().starts_with("The CEO has your request."));
+    let blank = json!({ "role": " ", "reason": "x" });
+    refusal(office.call(&office.zeca, "request_staff", blank).await);
+    assert_eq!(*office.events.0.lock().unwrap(), ["ask ceo"]);
 }
 
 #[tokio::test]
@@ -778,11 +827,37 @@ async fn managers_plan_on_the_board_and_pass_cards_on() {
     assert!(card.contains("\"status\": \"in_progress\""), "{card}");
     assert!(card.contains("\"reporter\": \"Bento\""), "{card}");
 
-    let finished = json!({ "number": 2, "status": "done" });
+    let skipped = json!({ "number": 2, "status": "done" });
+    refusal(office.call(&office.zeca, "update_work_item", skipped).await);
+    let unexplained = json!({ "number": 2, "status": "testing" });
     office
-        .call(&office.zeca, "update_work_item", finished)
+        .call(&office.zeca, "update_work_item", unexplained)
         .await
         .unwrap();
+    let rejected = json!({ "number": 2, "status": "in_progress" });
+    refusal(
+        office
+            .call(&office.zeca, "update_work_item", rejected)
+            .await,
+    );
+    let rejected = json!({ "number": 2, "status": "in_progress", "reason": "falta o teste" });
+    office
+        .call(&office.zeca, "update_work_item", rejected)
+        .await
+        .unwrap();
+    let card = office
+        .call(&office.zeca, "list_work_items", json!({ "number": 2 }))
+        .await
+        .unwrap();
+    assert!(card.contains("Devolvido de testing"), "{card}");
+    assert!(card.contains("falta o teste"), "{card}");
+    for stage in ["testing", "ready_to_deploy", "done"] {
+        let step = json!({ "number": 2, "status": stage });
+        office
+            .call(&office.zeca, "update_work_item", step)
+            .await
+            .unwrap();
+    }
     let epic_of_the_ceo = json!({ "number": 1, "status": "done" });
     refusal(
         office
@@ -801,6 +876,10 @@ async fn managers_plan_on_the_board_and_pass_cards_on() {
             "work item",
             "work item",
             "delegation",
+            "work item",
+            "work item",
+            "work item",
+            "work item",
             "work item"
         ]
     );

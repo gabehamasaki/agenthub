@@ -50,6 +50,7 @@ const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const DELEGATE_TASK: &str = "delegate_task";
 const REPORT_BACK: &str = "report_back";
+const REQUEST_STAFF: &str = "request_staff";
 const UPDATE_TEAM_MEMBER: &str = "update_team_member";
 const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
@@ -75,6 +76,7 @@ pub const TOOL_NAMES: &[&str] = &[
     DELETE_SKILL,
     DELEGATE_TASK,
     REPORT_BACK,
+    REQUEST_STAFF,
     UPDATE_TEAM_MEMBER,
 ];
 
@@ -137,6 +139,9 @@ pub trait Delegation: Send + Sync {
 
     /// Saves what the agent reports about the task it is working on.
     fn report_back(&self, seat: Seat, report: &str) -> Result<(), TaskRunnerError>;
+
+    /// Asks the CEO, in the project of the seat, for a decision on the task the agent is working on.
+    fn ask_ceo(&self, seat: Seat, request: &str) -> Result<(), TaskRunnerError>;
 }
 
 pub struct Hub<S, A, M, E> {
@@ -250,6 +255,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         }
         if !reports.is_empty() {
             tools.push(delegate_task_tool(&reports));
+            if !is_ceo {
+                tools.push(request_staff_tool());
+            }
             tools.push(update_team_member_tool(is_ceo));
         }
         Ok(tools)
@@ -275,6 +283,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             REPORT_BACK if !agent.is_ceo() => {
                 self.report_back(&agent, &project, &read_arguments(arguments)?)
+            }
+            REQUEST_STAFF if !agent.is_ceo() => {
+                self.request_staff(&agent, &project, &read_arguments(arguments)?)
             }
             UPDATE_TEAM_MEMBER => {
                 self.update_team_member(&agent, &project, read_arguments(arguments)?)
@@ -338,6 +349,45 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .report_back(Seat::of(agent, project), &report)
             .map_err(|error| HubError::Refused(error.to_string()))?;
         Ok("Report saved. Now end your turn with a short closing message.".into())
+    }
+
+    fn request_staff(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: &StaffRequestInput,
+    ) -> Result<String, HubError> {
+        if self.reports_of(agent, project)?.is_empty() {
+            return Err(HubError::Refused(
+                "only whoever leads a team asks for more people".into(),
+            ));
+        }
+        if input.role.trim().is_empty() || input.reason.trim().is_empty() {
+            return Err(HubError::Refused(
+                "say which role you need and why in role and reason".into(),
+            ));
+        }
+        let request = format!(
+            "{} ({}) pede mais gente para o time dele.\n\nFunção: {}\nPor quê: {}\n\nAvalie o \
+             pedido. Se concordar, proponha a contratação com `request_hire`, com `reportsTo` \
+             igual a {}: o dono aprova na tela. Se não concordar, diga por quê no relatório.",
+            agent.profile().name,
+            agent.profile().role_title,
+            input.role.trim(),
+            input.reason.trim(),
+            agent.profile().name,
+        );
+        self.delegation
+            .ask_ceo(Seat::of(agent, project), &request)
+            .map_err(|error| match error {
+                TaskRunnerError::Repository(error) => HubError::Repository(error),
+                error => HubError::Refused(error.to_string()),
+            })?;
+        Ok(
+            "The CEO has your request. End your turn when you have nothing else to do: you get \
+            their answer in a message."
+                .into(),
+        )
     }
 
     fn delegate_task(
@@ -665,11 +715,37 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             Some(status) => read_status(status)?,
             None => item.status(),
         };
+        let mut description = input
+            .description
+            .unwrap_or_else(|| item.description().to_owned());
+        if status != item.status() {
+            if !item.status().follows(status) {
+                return Err(HubError::Refused(format!(
+                    "card #{} is in {} and cannot go straight to {}: cards go forward one stage at \
+                     a time (todo, in_progress, testing, ready_to_deploy, done) and come back only \
+                     to in_progress, with a reason",
+                    item.number(),
+                    status_key(item.status()),
+                    status_key(status),
+                )));
+            }
+            if item.status().is_rejection(status) {
+                let reason = input.reason.as_deref().map(str::trim).unwrap_or_default();
+                if reason.is_empty() {
+                    return Err(HubError::Refused(
+                        "say in reason what must be fixed before the card comes back".into(),
+                    ));
+                }
+                description = format!(
+                    "{}\n\n## Devolvido de {}\n{reason}",
+                    description.trim_end(),
+                    status_key(item.status())
+                );
+            }
+        }
         let edit = WorkItemEdit {
             title: input.title.unwrap_or_else(|| item.title().to_owned()),
-            description: input
-                .description
-                .unwrap_or_else(|| item.description().to_owned()),
+            description,
             status,
             assignee_id,
         };
@@ -1189,6 +1265,32 @@ fn report_back_tool() -> HubTool {
     }
 }
 
+fn request_staff_tool() -> HubTool {
+    HubTool {
+        name: REQUEST_STAFF,
+        description: "Asks the CEO for one more person in your team when the work is more than \
+                      the people who report to you can do. It hires no one: the CEO decides and, \
+                      if they agree, proposes the hire for the owner to approve. Then end your \
+                      turn: you get the answer in a new message. Ask only after splitting the \
+                      work among everyone who reports to you."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "role": {
+                    "type": "string",
+                    "description": "Job title of who you need, with at most 4 words",
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "What work this person takes that your team cannot",
+                },
+            },
+            "required": ["role", "reason"],
+        }),
+    }
+}
+
 fn update_team_member_tool(is_ceo: bool) -> HubTool {
     let scope = if is_ceo {
         "anyone in the team, and may name the CEO (yourself) in reportsTo to put someone at the top"
@@ -1308,9 +1410,11 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
         HubTool {
             name: UPDATE_WORK_ITEM,
             description: "Changes a card that you created or that belongs to you or to someone \
-                          who reports to you. Leave out what does not change. Park a card that is not ready to be worked on in backlog. Move your card to \
-                          testing while its work is checked, to ready_to_deploy once it waits \
-                          in a pull request, and to done when it is finished."
+                          who reports to you. Leave out what does not change. Park a card that is not ready to be worked on in backlog. Cards follow the \
+                          pipeline one stage at a time: todo, in_progress, testing while its work \
+                          is checked, ready_to_deploy once it waits in a pull request, done when \
+                          it is finished. Whoever checks a card may reject it back to in_progress \
+                          with a reason."
                 .into(),
             input: json!({
                 "type": "object",
@@ -1320,6 +1424,11 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
                     "description": { "type": "string" },
                     "status": { "type": "string", "enum": STATUSES },
                     "assignee": { "type": "string", "enum": people },
+                    "reason": {
+                        "type": "string",
+                        "description": "Required to bring a card back from testing or \
+                                        ready_to_deploy to in_progress: what must be fixed",
+                    },
                 },
                 "required": ["number"],
             }),
@@ -1517,6 +1626,12 @@ struct DelegationInput {
 }
 
 #[derive(Deserialize)]
+struct StaffRequestInput {
+    role: String,
+    reason: String,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TeamMemberInput {
     name: String,
@@ -1549,6 +1664,7 @@ struct UpdateItemInput {
     description: Option<String>,
     status: Option<String>,
     assignee: Option<String>,
+    reason: Option<String>,
 }
 
 #[derive(Deserialize)]
