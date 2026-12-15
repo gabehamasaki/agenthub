@@ -14,7 +14,10 @@ use super::{
     project_files::list_project_files,
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
-    work_items::{WorkItemDraft, WorkItemEdit, WorkItemsError, create_work_item, edit_work_item},
+    work_items::{
+        WorkItemDraft, WorkItemEdit, WorkItemsError, attach_document, create_work_item,
+        edit_work_item,
+    },
 };
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
@@ -23,8 +26,8 @@ use crate::domain::{
     memory::Memory,
     project::Project,
     repositories::{
-        AgentRepository, MemoryRepository, ProjectRepository, PromptRepository, ProposalRepository,
-        RepositoryError, WorkItemRepository,
+        AgentRepository, AttachmentRepository, MemoryRepository, ProjectRepository,
+        PromptRepository, ProposalRepository, RepositoryError, WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -44,6 +47,7 @@ const UPDATE_TEAM_MEMBER: &str = "update_team_member";
 const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
 const UPDATE_WORK_ITEM: &str = "update_work_item";
+const ATTACH_DOCUMENT: &str = "attach_document";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -55,6 +59,7 @@ pub const TOOL_NAMES: &[&str] = &[
     FORGET,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
+    ATTACH_DOCUMENT,
     UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
@@ -85,6 +90,7 @@ pub trait HubStore:
     + PromptRepository
     + MemoryRepository
     + WorkItemRepository
+    + AttachmentRepository
     + Send
     + Sync
     + 'static
@@ -98,6 +104,7 @@ impl<T> HubStore for T where
         + PromptRepository
         + MemoryRepository
         + WorkItemRepository
+        + AttachmentRepository
         + Send
         + Sync
         + 'static
@@ -210,6 +217,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             LIST_WORK_ITEMS => self.list_work_items(&project, &read_arguments(arguments)?),
             CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
             UPDATE_WORK_ITEM => self.update_work_item(&agent, &project, read_arguments(arguments)?),
+            ATTACH_DOCUMENT => self.attach_document(&agent, &project, read_arguments(arguments)?),
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
             }
@@ -501,6 +509,11 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .filter(|child| child.parent_id() == Some(item.id()))
             .map(summary);
         view["children"] = children.collect();
+        let attachments = self.store.attachments_of(item.id())?;
+        view["documents"] = attachments
+            .iter()
+            .map(|document| json!({ "name": document.name(), "content": document.content() }))
+            .collect();
         Ok(format!("{view:#}"))
     }
 
@@ -544,17 +557,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     ) -> Result<String, HubError> {
         let item = self.work_item(project, input.number)?;
         let people = self.own_people(agent, project)?;
-        let is_theirs = agent.is_ceo()
-            || item.reporter_id() == Some(agent.id())
-            || people
-                .iter()
-                .any(|person| Some(person.id()) == item.assignee_id());
-        if !is_theirs {
-            return Err(HubError::Refused(format!(
-                "card #{} belongs to someone who does not report to you",
-                item.number()
-            )));
-        }
+        self.ensure_theirs(agent, &item, &people)?;
         let assignee_id = match &input.assignee {
             Some(name) => Some(self.find_person(&people, name)?.id()),
             None => item.assignee_id(),
@@ -575,6 +578,52 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         self.events.work_item_changed(&item);
         let item = self.start_if_assigned(agent, project, item)?;
         Ok(format!("Updated card #{}.", item.number()))
+    }
+
+    fn ensure_theirs(
+        &self,
+        agent: &Agent,
+        item: &WorkItem,
+        people: &[Agent],
+    ) -> Result<(), HubError> {
+        let is_theirs = agent.is_ceo()
+            || item.reporter_id() == Some(agent.id())
+            || people
+                .iter()
+                .any(|person| Some(person.id()) == item.assignee_id());
+        if is_theirs {
+            return Ok(());
+        }
+        Err(HubError::Refused(format!(
+            "card #{} belongs to someone who does not report to you",
+            item.number()
+        )))
+    }
+
+    /// Same reach as `update_work_item`. Writing a name that the card already has replaces it.
+    fn attach_document(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: AttachDocumentInput,
+    ) -> Result<String, HubError> {
+        let item = self.work_item(project, input.number)?;
+        let people = self.own_people(agent, project)?;
+        self.ensure_theirs(agent, &item, &people)?;
+        let document = attach_document(
+            &*self.store,
+            item.id(),
+            Some(agent.id()),
+            &input.name,
+            &input.content,
+        )
+        .map_err(refuse_work_item)?;
+        self.events.attachment_changed(&document);
+        Ok(format!(
+            "Attached \"{}\" to card #{}.",
+            document.name(),
+            item.number()
+        ))
     }
 
     /// A card to do that belongs to someone else is work for them: they take it without waiting
@@ -975,7 +1024,7 @@ const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
 const STATUSES: [&str; 5] = ["todo", "in_progress", "testing", "ready_to_deploy", "done"];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
-fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
+fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
     let mut people: Vec<_> = reports.iter().map(|agent| &agent.profile().name).collect();
     people.push(&agent.profile().name);
     [
@@ -1013,6 +1062,24 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
                     "assignee": { "type": "string", "enum": people },
                 },
                 "required": ["kind", "title"],
+            }),
+        },
+        HubTool {
+            name: ATTACH_DOCUMENT,
+            description: "Attaches a document to a card, such as the PRD of an epic or the TDD of \
+                          a story or subtask. Same reach as update_work_item. Using the name of \
+                          a document that the card already has replaces it. Write in Markdown and \
+                          in the owner's language. list_work_items with the card's number shows \
+                          its documents."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer", "description": "Number of the card" },
+                    "name": { "type": "string", "description": "For example PRD or TDD" },
+                    "content": { "type": "string" },
+                },
+                "required": ["number", "name", "content"],
             }),
         },
         HubTool {
@@ -1236,6 +1303,13 @@ struct UpdateItemInput {
     description: Option<String>,
     status: Option<String>,
     assignee: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct AttachDocumentInput {
+    number: u32,
+    name: String,
+    content: String,
 }
 
 #[derive(Deserialize)]

@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   directoryInUse: "Já existe um projeto nessa pasta.",
   projectNotFound: "Esse projeto não existe mais.",
   blankComment: "Escreva o comentário.",
+  blankAttachmentName: "Dê um nome ao documento.",
   invalidCommentLines: "Essas linhas não são válidas para um comentário.",
   reviewCommentNotFound: "Esse comentário não existe mais.",
   homeNotFound: "Não encontrei a sua pasta de usuário, onde as CLIs guardam o que foi instalado.",

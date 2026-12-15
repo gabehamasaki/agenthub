@@ -9,11 +9,12 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ChangedFileDto, CliExtensionsDto, CommentDraftInput, ContextUsageDto,
-        DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto,
-        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
-        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, AttachmentDto, ChangedFileDto, CliExtensionsDto, CommentDraftInput,
+        ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto,
+        LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto,
+        ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto,
+        ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
+        WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -30,9 +31,9 @@ use crate::{
         hiring::Proposal,
         project::ProjectId,
         repositories::{
-            AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            ProposalRepository, ReviewRepository, TaskRepository, TeamRepository, UsageRepository,
-            WorkItemRepository,
+            AgentRepository, AttachmentRepository, ChatRepository, ConversationRepository,
+            ProjectRepository, ProposalRepository, ReviewRepository, TaskRepository,
+            TeamRepository, UsageRepository, WorkItemRepository,
         },
         review_comment::ReviewCommentId,
         seat::Seat,
@@ -798,6 +799,32 @@ pub fn list_work_items(
 ) -> Result<Vec<WorkItemDto>, CommandError> {
     let items = database.work_items_of(ProjectId(project_id))?;
     Ok(items.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn list_attachments(
+    database: State<'_, Arc<SqliteDatabase>>,
+    work_item_id: Uuid,
+) -> Result<Vec<AttachmentDto>, CommandError> {
+    let attachments = database.attachments_of(WorkItemId(work_item_id))?;
+    Ok(attachments.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn attach_document(
+    database: State<'_, Arc<SqliteDatabase>>,
+    work_item_id: Uuid,
+    name: String,
+    content: String,
+) -> Result<AttachmentDto, CommandError> {
+    let attachment = application::work_items::attach_document(
+        &**database,
+        WorkItemId(work_item_id),
+        None,
+        &name,
+        &content,
+    )?;
+    Ok((&attachment).into())
 }
 
 #[tauri::command]

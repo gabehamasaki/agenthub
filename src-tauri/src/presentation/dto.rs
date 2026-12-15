@@ -16,6 +16,7 @@ use crate::{
     },
     domain::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
+        attachment::Attachment,
         chat::ContextUsage,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
@@ -981,6 +982,29 @@ impl From<&WorkItem> for WorkItemDto {
             parent_id: item.parent_id().map(|id| id.0),
             assignee_id: item.assignee_id().map(|id| id.0),
             reporter_id: item.reporter_id().map(|id| id.0),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentDto {
+    id: Uuid,
+    work_item_id: Uuid,
+    name: String,
+    content: String,
+    /// Absent when the user wrote it.
+    author_id: Option<Uuid>,
+}
+
+impl From<&Attachment> for AttachmentDto {
+    fn from(attachment: &Attachment) -> Self {
+        Self {
+            id: attachment.id().0,
+            work_item_id: attachment.work_item_id().0,
+            name: attachment.name().to_owned(),
+            content: attachment.content().to_owned(),
+            author_id: attachment.author_id().map(|id| id.0),
         }
     }
 }

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::{
     agent::{Agent, AgentId},
+    attachment::Attachment,
     chat::Chat,
     conversation::Entry,
     hiring::Proposal,
@@ -119,6 +120,18 @@ pub trait WorkItemRepository {
     fn work_items_of(&self, project_id: ProjectId) -> Result<Vec<WorkItem>, RepositoryError>;
     /// The number that the project's next item takes.
     fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
+}
+
+/// The documents attached to cards.
+pub trait AttachmentRepository {
+    fn save_attachment(&self, attachment: &Attachment) -> Result<(), RepositoryError>;
+    fn find_attachment_by_name(
+        &self,
+        work_item_id: WorkItemId,
+        name: &str,
+    ) -> Result<Option<Attachment>, RepositoryError>;
+    /// Oldest first.
+    fn attachments_of(&self, work_item_id: WorkItemId) -> Result<Vec<Attachment>, RepositoryError>;
 }
 
 /// What the user said about the code that the agents changed.
