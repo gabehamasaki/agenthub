@@ -1130,6 +1130,65 @@ async fn the_card_follows_the_task_that_carries_it_out() {
 }
 
 #[tokio::test]
+async fn a_card_in_testing_goes_to_the_qa_before_the_request_is_read() {
+    let office = Office::open();
+    let qa = create_agent(
+        &*office.db,
+        &*office.db,
+        office.project.team_id(),
+        AgentProfile {
+            role_title: "QA".into(),
+            ..profile("Quinn")
+        },
+        None,
+    )
+    .unwrap();
+    let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
+    let request = office.assign(&ceo, "wait");
+    office
+        .until("the CEO starts", || !office.prompts().is_empty())
+        .await;
+    let draft = WorkItemDraft {
+        kind: WorkItemKind::Task,
+        title: "Passes".into(),
+        description: String::new(),
+        parent_id: None,
+        assignee_id: None,
+    };
+    let mut card = create_work_item(&*office.db, office.project.id(), None, draft).unwrap();
+    card.move_to(WorkItemStatus::InProgress);
+    office.db.save_work_item(&card).unwrap();
+    office
+        .runner
+        .delegate_task(
+            office.seat(&ceo),
+            office.zeca.id(),
+            "test it",
+            Some(card.id()),
+        )
+        .unwrap();
+    office.runtime.gate.add_permits(1);
+    office
+        .until("the request is done", || {
+            office.status(request) == TaskStatus::Done
+        })
+        .await;
+
+    let checks = office.db.tasks_delegated_from(request).unwrap();
+    let assignees: Vec<_> = checks.iter().map(|task| task.seat().agent_id).collect();
+    assert_eq!(assignees, [office.zeca.id(), qa.id()]);
+    assert!(checks.iter().all(|task| *task.status() == TaskStatus::Done));
+    assert!(
+        office
+            .prompts()
+            .iter()
+            .any(|prompt| prompt.contains("está em teste"))
+    );
+    let card = office.db.find_work_item(card.id()).unwrap().unwrap();
+    assert_eq!(card.status(), WorkItemStatus::Testing);
+}
+
+#[tokio::test]
 async fn cancelling_a_task_cancels_what_was_passed_on() {
     let office = Office::open();
     let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();

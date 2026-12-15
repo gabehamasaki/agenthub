@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Quando um card entra em "Em teste", o app cria sozinho a tarefa de QA para alguém do time com cargo QA (o que estiver livre), sem esperar o líder lembrar. O QA só confere e devolve o relatório; quem entregou o card decide aprovar ou rejeitar com o motivo. Se o QA está ocupado, a tarefa espera na fila dele. Sem QA no time, o card fica em teste para o líder.
+
 ## [1.20.0] - 2026-12-15
 
 ### Adicionado
