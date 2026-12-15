@@ -110,6 +110,10 @@ impl Delegation for RecordedEvents {
         self.0.lock().unwrap().push("delegation");
         Ok(())
     }
+
+    fn report_back(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
+        Ok(())
+    }
 }
 
 struct Office {
@@ -215,7 +219,11 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
         let tools = office.hub.tools(seat).unwrap();
         tools.into_iter().map(|tool| tool.name).collect()
     };
-    assert_eq!(names(&office.ceo), TOOL_NAMES);
+    let for_the_ceo: Vec<_> = TOOL_NAMES
+        .iter()
+        .filter(|name| **name != "report_back")
+        .collect();
+    assert_eq!(names(&office.ceo).iter().collect::<Vec<_>>(), for_the_ceo);
     assert!(names(&office.ceo).contains(&"update_team_member"));
     assert_eq!(
         names(&office.zeca),
@@ -230,7 +238,8 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "list_work_items",
             "create_work_item",
             "attach_document",
-            "update_work_item"
+            "update_work_item",
+            "report_back"
         ]
     );
 
@@ -272,6 +281,27 @@ async fn work_is_passed_only_to_who_reports_to_the_agent() {
     assert_eq!(
         *office.events.0.lock().unwrap(),
         ["work item", "work item", "delegation"]
+    );
+}
+
+#[tokio::test]
+async fn whoever_is_not_the_ceo_reports_back_in_a_fixed_format() {
+    let office = Office::open(true);
+    let names = |agent| {
+        let seat = office.seat_of(agent);
+        let tools = office.hub.tools(seat).unwrap();
+        tools.iter().map(|tool| tool.name).collect::<Vec<_>>()
+    };
+    assert!(names(&office.zeca).contains(&"report_back"));
+    assert!(!names(&office.ceo).contains(&"report_back"));
+
+    let report = json!({ "done": "Testes passam.", "risks": "Nenhum" });
+    let saved = office.call(&office.zeca, "report_back", report).await;
+    assert!(saved.unwrap().starts_with("Report saved."));
+    refusal(
+        office
+            .call(&office.zeca, "report_back", json!({ "done": " " }))
+            .await,
     );
 }
 

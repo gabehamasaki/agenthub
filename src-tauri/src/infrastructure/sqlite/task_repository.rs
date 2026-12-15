@@ -16,7 +16,7 @@ pub(super) const VISIBLE_SINCE_CLEAR: &str = "(task.created_at >= COALESCE((SELE
 const SELECT_TASKS: &str = "
     SELECT task.id, task.project_id, task.assignee_id, task.description, task.status,
            task.failure_code, task.failure_detail, origin.id, origin.assignee_id,
-           task.work_item_id
+           task.work_item_id, task.report
     FROM tasks AS task
     LEFT JOIN tasks AS origin ON origin.id = task.delegated_from";
 
@@ -33,12 +33,13 @@ impl TaskRepository for SqliteDatabase {
         self.connection().execute(
             "INSERT INTO tasks
                  (id, project_id, assignee_id, description, status, failure_code, failure_detail,
-                  delegated_from, work_item_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                  delegated_from, work_item_id, report)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT (id) DO UPDATE SET
                  status = excluded.status,
                  failure_code = excluded.failure_code,
-                 failure_detail = excluded.failure_detail",
+                 failure_detail = excluded.failure_detail,
+                 report = excluded.report",
             params![
                 task.id().0.to_string(),
                 task.seat().project_id.0.to_string(),
@@ -49,6 +50,7 @@ impl TaskRepository for SqliteDatabase {
                 failure.and_then(failure_detail),
                 task.origin().map(|origin| origin.task_id.0.to_string()),
                 task.work_item().map(|id| id.0.to_string()),
+                task.report(),
             ],
         )?;
         Ok(())
@@ -142,7 +144,8 @@ fn read_task(row: &Row) -> rusqlite::Result<Task> {
         row.get(3)?,
         status,
     )
-    .for_work_item(work_item))
+    .for_work_item(work_item)
+    .with_report(row.get(10)?))
 }
 
 fn read_failure(row: &Row) -> rusqlite::Result<TaskFailure> {
