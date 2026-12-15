@@ -745,6 +745,7 @@ async fn the_note_follows_the_agent_to_another_cli() {
 
     let requests = office.runtime.requests.lock().unwrap();
     let role_for = |prompt: &str| &requests.iter().find(|turn| turn.0 == prompt).unwrap().2;
+    assert!(role_for("next").contains("Como a empresa funciona"));
     assert!(role_for("next").ends_with("Falta o cupom."));
     assert!(!role_for("other").contains("Falta o cupom."));
 }
@@ -872,7 +873,8 @@ async fn instructions_carry_the_description_and_the_users_edits() {
     assert!(default.contains("Tipo do projeto: Loja online\nEscopo: Vende café.\nTags: react"));
     assert!(default.contains("Escreva testes."));
     assert!(default.contains("- readme:") && !default.contains("- onboarding:"));
-    assert_eq!(requests[1].2, "Aja como Zeca. {unknown}");
+    assert!(requests[1].2.starts_with("Aja como Zeca. {unknown}\n\n"));
+    assert!(requests[1].2.contains("Como a empresa funciona"));
 }
 
 #[tokio::test]

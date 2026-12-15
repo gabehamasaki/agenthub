@@ -671,11 +671,12 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                 ("instructions", &profile.instructions),
             ],
         )?;
+        let company = render(&*self.store, prompts::COMPANY, &[])?;
         let Some(note) = handoff else {
-            return Ok(role);
+            return Ok(format!("{role}\n\n{company}"));
         };
         let continuation = render(&*self.store, prompts::CONTINUATION, &[("note", note)])?;
-        Ok(format!("{role}\n\n{continuation}"))
+        Ok(format!("{role}\n\n{company}\n\n{continuation}"))
     }
 
     fn save_task(&self, task: &Task) -> Result<(), TaskRunnerError> {
