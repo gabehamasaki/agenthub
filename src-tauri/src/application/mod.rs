@@ -8,6 +8,7 @@ pub mod describe_project;
 pub mod documents;
 pub mod hire_team;
 pub mod hub;
+pub mod meetings;
 mod permissions;
 pub mod ports;
 mod project_files;

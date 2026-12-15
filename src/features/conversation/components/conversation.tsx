@@ -46,9 +46,9 @@ export function Conversation({
   const scroller = useRef<HTMLDivElement>(null);
   const followsBottom = useRef(true);
   const [restored, setRestored] = useState<{ text: string; id: number } | null>(null);
-  // A message that waits for the agent shows in the queue, not in the thread, until it is read.
+  // A message or request that waits for the agent shows in the queue, not in the thread, until it is read.
   const hasReply = (taskId: string) => entries.data?.some((entry) => entry.taskId === taskId);
-  const isWaiting = (task: Task) => task.status === "queued" && task.delegatorId === null && !hasReply(task.id);
+  const isWaiting = (task: Task) => task.status === "queued" && !hasReply(task.id);
   const queue = tasks.data?.filter(isWaiting) ?? [];
   const error = tasks.error ?? entries.error;
 
@@ -92,6 +92,7 @@ export function Conversation({
       {children}
       <MessageQueue
         messages={queue}
+        nameOf={nameOf}
         onEdit={(text) => setRestored({ text, id: (restored?.id ?? 0) + 1 })}
       />
       <TaskComposer

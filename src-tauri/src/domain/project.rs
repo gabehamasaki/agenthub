@@ -18,6 +18,8 @@ pub struct Project {
     permissions: Permissions,
     /// The most a cycle may cost, estimated, in millionths of a dollar. `None`: no limit.
     cycle_cost_cap_micros: Option<u64>,
+    /// Whether the agents wait for the plan's usage limit to reset and go on by themselves.
+    resumes_after_limit: bool,
 }
 
 /// What the agents of a project may do without asking the user.
@@ -123,6 +125,7 @@ impl Project {
             brief,
             permissions,
             cycle_cost_cap_micros: None,
+            resumes_after_limit: true,
         }
     }
 
@@ -134,6 +137,20 @@ impl Project {
 
     pub fn set_cycle_cost_cap(&mut self, micros: Option<u64>) {
         self.cycle_cost_cap_micros = micros.filter(|micros| *micros > 0);
+    }
+
+    #[must_use]
+    pub fn with_resumes_after_limit(mut self, resumes: bool) -> Self {
+        self.resumes_after_limit = resumes;
+        self
+    }
+
+    pub fn set_resumes_after_limit(&mut self, resumes: bool) {
+        self.resumes_after_limit = resumes;
+    }
+
+    pub fn resumes_after_limit(&self) -> bool {
+        self.resumes_after_limit
     }
 
     pub fn cycle_cost_cap(&self) -> Option<u64> {

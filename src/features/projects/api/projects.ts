@@ -20,6 +20,8 @@ export interface Project {
   permissions: Permissions;
   /** Estimated, in millionths of a dollar. Absent: no limit. */
   cycleCostCapMicros: number | null;
+  /** Whether the agents go on by themselves when the plan's usage limit resets. */
+  resumesAfterLimit: boolean;
 }
 
 export type Permissions = "ask" | "insideProject" | "everything";
@@ -79,6 +81,14 @@ export function useSetCycleCostCap(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (micros: number | null) => callCommand<Project>("set_cycle_cost_cap", { projectId, micros }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+  });
+}
+
+export function useSetResumesAfterLimit(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (resumes: boolean) => callCommand<Project>("set_resumes_after_limit", { projectId, resumes }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
   });
 }
