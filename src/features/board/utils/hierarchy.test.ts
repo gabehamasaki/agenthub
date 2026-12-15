@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorkItem, WorkItemKind } from "../types/work-item.ts";
-import { buildHierarchy, needsParent, possibleParents } from "./hierarchy.ts";
+import { buildDelegations, buildHierarchy, needsParent, possibleParents } from "./hierarchy.ts";
 
 function item(number: number, kind: WorkItemKind): WorkItem {
   return {
@@ -52,4 +52,15 @@ test("keeps an epic with no cards and omits the loose group when empty", () => {
   const groups = buildHierarchy([item(1, "epic")]);
   assert.equal(groups.length, 1);
   assert.deepEqual(groups[0].children, []);
+});
+
+test("groups open cards by who handed them to whom and counts the done ones", () => {
+  const a = { ...item(1, "task"), reporterId: "ceo", assigneeId: "dev" };
+  const b = { ...item(2, "bug"), reporterId: "ceo", assigneeId: "dev", status: "done" as const };
+  const c = { ...item(3, "story"), assigneeId: "dev" };
+  const d = { ...item(4, "task"), reporterId: "ceo", assigneeId: "qa", status: "done" as const };
+  const lines = buildDelegations([a, b, c, d, item(5, "epic")]);
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines[0], { reporterId: "ceo", assigneeId: "dev", open: [a], doneCount: 1 });
+  assert.equal(lines[1].reporterId, null);
 });
