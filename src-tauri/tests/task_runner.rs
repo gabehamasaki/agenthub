@@ -5,6 +5,7 @@ use std::{
 
 use agenthub_lib::{
     application::{
+        approvals::ApprovalRequest,
         change_team::change_team,
         create_agent::create_agent,
         create_ceo::create_ceo,
@@ -277,6 +278,7 @@ impl OfficeEvents for RecordedEvents {
         self.0.lock().unwrap().push(agent.clone());
     }
     fn attachment_changed(&self, _: &Attachment) {}
+    fn approval_requested(&self, _: &ApprovalRequest) {}
     fn work_item_changed(&self, _: &WorkItem) {}
     fn team_changed(&self, _: TeamId) {}
 }

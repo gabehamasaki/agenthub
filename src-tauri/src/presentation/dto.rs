@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     application::{
+        approvals::ApprovalRequest,
         cli_extensions::{CliExtension, CliExtensions, ExtensionKind, ExtensionOrigin},
         cycle_report::ReportedTask,
         ports::{
@@ -1083,6 +1084,30 @@ impl From<&WorkItem> for WorkItemDto {
             assignee_id: item.assignee_id().map(|id| id.0),
             reporter_id: item.reporter_id().map(|id| id.0),
             tested_by_id: item.tested_by().map(|id| id.0),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalRequestDto {
+    id: u64,
+    project_id: Uuid,
+    agent_id: Uuid,
+    title: String,
+    description: String,
+    files: Vec<String>,
+}
+
+impl From<&ApprovalRequest> for ApprovalRequestDto {
+    fn from(request: &ApprovalRequest) -> Self {
+        Self {
+            id: request.id,
+            project_id: request.seat.project_id.0,
+            agent_id: request.seat.agent_id.0,
+            title: request.title.clone(),
+            description: request.description.clone(),
+            files: request.files.clone(),
         }
     }
 }

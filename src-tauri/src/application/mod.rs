@@ -1,3 +1,4 @@
+pub mod approvals;
 pub mod change_team;
 pub mod cli_extensions;
 pub mod create_agent;

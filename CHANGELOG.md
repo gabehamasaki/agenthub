@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `ask_approval` do hub, para qualquer agente pedir a aprovação do dono (um design, um briefing, um plano): abre um pop-up no centro da tela, no mesmo estilo do fim de ciclo, com a descrição, as imagens e arquivos anexados, os botões Aprovar / Não aprovar e um campo de comentário. O agente fica esperando e recebe a resposta com o que foi digitado. Pedidos pendentes voltam se o app recarregar.
+
 ### Desempenho
 
 - Quem passou trabalho adiante (como o CEO) lê no máximo 3.000 caracteres do relatório de cada pessoa, com aviso de que o resto está na conversa dela. Resultados longos deixam de inflar o contexto, e o custo, de tudo que vem depois.
