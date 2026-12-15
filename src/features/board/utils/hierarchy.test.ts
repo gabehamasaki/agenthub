@@ -15,6 +15,7 @@ function item(number: number, kind: WorkItemKind): WorkItem {
     parentId: null,
     assigneeId: null,
     reporterId: null,
+    testedById: null,
   };
 }
 

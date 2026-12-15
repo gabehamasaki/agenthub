@@ -14,6 +14,7 @@ const card = (number: number, reporterId: string | null, assigneeId: string | nu
   parentId: null,
   assigneeId,
   reporterId,
+  testedById: null,
 });
 
 const people = [

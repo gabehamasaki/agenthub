@@ -1062,6 +1062,8 @@ pub struct WorkItemDto {
     assignee_id: Option<Uuid>,
     /// Absent when the user created it.
     reporter_id: Option<Uuid>,
+    /// Absent while the card waits for a tester.
+    tested_by_id: Option<Uuid>,
 }
 
 impl From<&WorkItem> for WorkItemDto {
@@ -1077,6 +1079,7 @@ impl From<&WorkItem> for WorkItemDto {
             parent_id: item.parent_id().map(|id| id.0),
             assignee_id: item.assignee_id().map(|id| id.0),
             reporter_id: item.reporter_id().map(|id| id.0),
+            tested_by_id: item.tested_by().map(|id| id.0),
         }
     }
 }
