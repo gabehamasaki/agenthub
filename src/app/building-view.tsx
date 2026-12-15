@@ -44,7 +44,9 @@ export function BuildingView({
       .sort((a, b) => Number(b.id === project.id) - Number(a.id === project.id));
 
   function toMember(agent: Agent): RoomMember {
-    const current = busy.find(({ agentId }) => agentId === agent.id);
+    const own = busy.filter(({ agentId }) => agentId === agent.id);
+    const current = own.find((live) => !isResting(live)) ?? own[0];
+    const isOnBreak = current !== undefined && isResting(current);
     const workplace = projects.find(({ id }) => id === current?.projectId);
     const shown = workplace ?? projectsOf(agent.teamId)[0] ?? project;
     const activity = describeActivity(current);
@@ -54,7 +56,8 @@ export function BuildingView({
       roleTitle: agent.roleTitle,
       outfit: agent.outfit,
       provider: agent.provider,
-      isWorking: current !== undefined,
+      isWorking: current !== undefined && !isOnBreak,
+      isResting: isOnBreak,
       isAsking: current !== undefined && current.permissions.length > 0,
       status: workplace && workplace.id !== project.id ? `${workplace.name}: ${activity}` : activity,
       mood: moodOf(current),
@@ -116,10 +119,15 @@ const TOOL_MOODS: Record<ToolKind, Mood> = {
 /** The command line has no kind for tests, so their usual words give them away. */
 const TEST_COMMAND = /\b(test|tests|vitest|jest|pytest|spec)\b/i;
 
+/** Writing the note and the wait for the new chat both happen away from the desk. */
+const isResting = ({ activity }: LiveAgent) =>
+  activity.type === "writingHandoff" || activity.type === "resting";
+
 function moodOf(live: LiveAgent | undefined): Mood {
   if (!live) return "thinking";
   if (live.permissions.length > 0) return "asking";
   const { activity } = live;
+  if (activity.type === "resting") return "resting";
   if (activity.type === "writingHandoff") return "handingOff";
   if (activity.type === "waitingForLimit") return "waitingLimit";
   if (activity.type !== "usingTool") return "thinking";
