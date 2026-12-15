@@ -8,6 +8,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.14.1] - 2026-12-15
+
+### Corrigido
+
+- Na aba Revisão, o formulário de comentário só abre quando você solta o arrasto sobre as linhas.
+
 ## [1.14.0] - 2026-12-15
 
 ### Adicionado
