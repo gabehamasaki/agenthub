@@ -36,7 +36,10 @@ if (command === "usage --json") {
 
 if (command === "models") {
   console.log("Fetching available models...");
-  console.log("neon-high\tNeon (High)\nneon-low\tNeon (Low)\nmaestro\tMaestro (Argon)");
+  console.log(
+    "gemini-neon-high\tGemini Neon (High)\ngemini-neon-low\tGemini Neon (Low)\n" +
+      "gemini-maestro\tGemini Maestro (Argon)\nclaude-opus-high\tClaude Opus (High)",
+  );
   process.exit();
 }
 
