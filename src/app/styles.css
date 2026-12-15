@@ -3077,6 +3077,26 @@ dialog.window:not([open]) {
   color: var(--soft);
 }
 
+.subtask-list {
+  display: grid;
+  gap: 3px;
+  font-size: 0.85em;
+}
+
+.subtask-count {
+  color: var(--soft);
+}
+
+.subtask-list progress {
+  width: 100%;
+  height: 6px;
+}
+
+.subtask-line[data-done="true"] {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
 .work-card[data-kind="epic"],
 .kind-icon[data-kind="epic"] {
   --kind: var(--code-key);

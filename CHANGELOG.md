@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- No quadro, as subtasks não aparecem mais como cards próprios: ficam dentro do card da história, tarefa ou bug, com o progresso e a lista.
+
 ### Corrigido
 
 - Tabelas largas no chat não espremem mais as colunas nem quebram os trechos de código palavra por palavra: as colunas têm largura mínima e a tabela rola na horizontal.
