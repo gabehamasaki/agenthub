@@ -2758,6 +2758,34 @@ dialog.window:not([open]) {
   --kind: var(--danger);
 }
 
+.work-assignee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 2px solid var(--line);
+  font-size: 16px;
+}
+
+.work-assignee[data-empty="true"] {
+  color: var(--soft);
+}
+
+.work-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  background: var(--bar);
+}
+
+.work-avatar .face {
+  --face-scale: 0.75;
+  margin-left: -1px;
+}
+
 .work-kind {
   color: var(--soft);
   font-size: 13px;

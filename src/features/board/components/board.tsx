@@ -125,7 +125,17 @@ function Card({ item, items, people, onOpen }: CardProps) {
           em #{parent.number} {parent.title}
         </small>
       )}
-      <small>{assignee?.name ?? "Sem responsável"}</small>
+      <span className="work-assignee" data-empty={!assignee}>
+        <span className="work-avatar" aria-hidden="true">
+          {assignee && (
+            <span
+              className="face"
+              style={{ backgroundImage: `url("/sprites/characters/${assignee.outfit}.png")` }}
+            />
+          )}
+        </span>
+        <strong>{assignee?.name ?? "Sem responsável"}</strong>
+      </span>
     </button>
   );
 }
