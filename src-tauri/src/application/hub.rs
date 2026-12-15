@@ -130,9 +130,6 @@ pub trait Delegation: Send + Sync {
         to: AgentId,
         description: &str,
     ) -> Result<(), TaskRunnerError>;
-
-    /// Queues a task for someone without waiting on it: nobody gets the result back.
-    fn start_task(&self, seat: Seat, description: &str) -> Result<(), TaskRunnerError>;
 }
 
 pub struct Hub<S, A, M, E> {
@@ -683,7 +680,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     }
 
     /// A card to do that belongs to someone else is work for them: they take it without waiting
-    /// to be asked, in parallel with everyone else. Cards you keep for yourself stay as they are.
+    /// to be asked, in parallel with everyone else, and the results come back to whoever gave it.
+    /// Cards you keep for yourself stay as they are.
     fn start_if_assigned(
         &self,
         agent: &Agent,
@@ -702,12 +700,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             item.number(),
             item.title()
         );
-        let seat = Seat {
-            project_id: project.id(),
-            agent_id: assignee_id,
-        };
+        // A delegation, so the results come back to whoever gave the card.
         self.delegation
-            .start_task(seat, description.trim())
+            .delegate_task(Seat::of(agent, project), assignee_id, description.trim())
             .map_err(|error| match error {
                 TaskRunnerError::Repository(error) => HubError::Repository(error),
                 error => HubError::Refused(error.to_string()),
@@ -1191,8 +1186,9 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
                           assignee only plans. Giving a to-do card to someone else starts their work \
                           on it right away, in parallel with the others, and moves it to \
                           in_progress: do that only once the plan is approved, and do not also \
-                          delegate_task the same card. Use delegate_task when you need the result \
-                          back. Write in the owner's language."
+                          delegate_task the same card. Like delegate_task, it brings you the \
+                          results in a new message once everyone finishes, so end your turn \
+                          after passing the cards. Write in the owner's language."
                 .into(),
             input: json!({
                 "type": "object",

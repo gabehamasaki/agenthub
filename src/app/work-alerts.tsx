@@ -78,7 +78,7 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
         const reported = report.find(({ id }) => id === task.id);
         const agentName = reported?.agentName ?? "Um guaxinim";
         const room = projects?.find(({ id }) => id === task.projectId)?.name ?? "um projeto";
-        const alert = describeAlert(kind, task, agentName, room, finishMessage(reported?.entries ?? []));
+        const alert = describeAlert(kind, task, agentName, room, finishMessage(reported?.entries ?? []), report.length > 1);
         show(alert);
       })().catch((error: unknown) => console.error("could not alert the user", error));
     });
@@ -215,6 +215,8 @@ function describeAlert(
   agentName: string,
   room: string,
   report: { text: string; choices: Choice[] },
+  /** Whether the agent passed work on: otherwise it only answered, such as with a plan to approve. */
+  hadTeamWork: boolean,
 ): Alert {
   const base = { id: task.id, taskId: task.id, projectId: task.projectId, agentId: task.assigneeId, kind };
   if (task.status === "failed") {
@@ -230,7 +232,7 @@ function describeAlert(
   const decision = report.choices.length > 0 ? " Escolha como seguir no AgentHub." : " Veja o relatório no AgentHub.";
   return {
     ...base,
-    title: `Ciclo concluído em ${room}`,
+    title: hadTeamWork ? `Ciclo concluído em ${room}` : `${agentName} respondeu em ${room}`,
     body: `${agentName}: ${shorten(message || task.description)}${decision}`,
     message,
     choices: report.choices,
