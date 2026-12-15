@@ -19,5 +19,8 @@ export interface MeetingMessage {
 export interface Person {
   id: string;
   name: string;
+  roleTitle: string;
   outfit: string;
+  /** Runs the meeting and closes each round with a summary. */
+  isCeo: boolean;
 }

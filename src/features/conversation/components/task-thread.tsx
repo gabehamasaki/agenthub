@@ -5,7 +5,7 @@ import { ImageStrip } from "./image-strip";
 import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
-import { splitChoices } from "../utils/choices";
+import { splitChoices } from "../../../utils/choices";
 import { groupSteps, type ToolEntry } from "../utils/steps";
 import { ContinueOverLimit, LIMIT_NOTICE } from "./continue-over-limit";
 import { PlanSteps } from "./plan-steps";
