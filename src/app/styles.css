@@ -2152,6 +2152,9 @@ dialog.window:not([open]) {
   top: 16px;
   left: 16px;
   z-index: 2;
+  /* As wide as the proposal and no wider: without it the long reasons stretch this box across the
+     room, and its scrollbar and its clicks land in the middle of the room. */
+  max-width: min(560px, calc(100% - 32px));
   max-height: calc(100% - 140px);
   overflow: auto;
 }
