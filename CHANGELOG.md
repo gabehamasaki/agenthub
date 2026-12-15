@@ -6,15 +6,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
-### Adicionado
-
-- Retrospectiva leve ao fechar um épico: quando um agente move um épico para "Feito", a resposta da ferramenta pede uma nota "Retro: …" de no máximo três linhas na memória do projeto (o que funcionou, o que travou, o que fazer diferente), que todos os agentes leem nos próximos ciclos.
-
-## [1.21.0] - 2026-12-15
+## [1.22.0] - 2026-12-15
 
 ### Adicionado
 
 - Limite de custo por ciclo, opcional e por projeto (nos detalhes do projeto, desligado por padrão): quando o custo estimado do ciclo chega no limite, o ciclo para e avisa na conversa de quem recebeu o pedido. A mensagem de parada tem o botão "Continuar com o limite 50% maior", que sobe o limite e reenvia o pedido.
+- Retrospectiva leve ao fechar um épico: quando um agente move um épico para "Feito", a resposta da ferramenta pede uma nota "Retro: …" de no máximo três linhas na memória do projeto (o que funcionou, o que travou, o que fazer diferente), que todos os agentes leem nos próximos ciclos.
+
+## [1.21.0] - 2026-12-15
 
 ### Adicionado
 
