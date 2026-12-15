@@ -73,6 +73,8 @@ pub trait ChatRepository {
     /// Chats the agents will continue, which excludes those from a CLI they no longer use.
     fn current_chats(&self) -> Result<Vec<Chat>, RepositoryError>;
     fn delete_chat(&self, seat: Seat) -> Result<(), RepositoryError>;
+    /// Drops the chat and hides everything said until now, so the agent starts from nothing.
+    fn clear_history(&self, seat: Seat) -> Result<(), RepositoryError>;
 }
 
 /// The hires that the CEO proposed and the user has not answered, one proposal per project.

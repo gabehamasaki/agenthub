@@ -6,6 +6,8 @@ export type Activity =
   | { type: "thinking" }
   | { type: "usingTool"; toolKind: ToolKind; title: string }
   | { type: "writingHandoff" }
+  /** Swapped its full chat and is on a break until the next one starts. */
+  | { type: "resting" }
   /** The plan ran out of usage; the agent asks again by itself at `retryAtMs`. */
   | { type: "waitingForLimit"; retryAtMs: number };
 

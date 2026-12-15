@@ -12,6 +12,7 @@ const LOOKS: Record<Exclude<Mood, "thinking" | "asking">, { icon: PixelIconName;
   tidying: { icon: "box", sparks: ["📦", "🧹"] },
   working: { icon: "gear", sparks: ["⚙️", "🔧"] },
   handingOff: { icon: "note", sparks: ["📝", "💌"] },
+  resting: { icon: "clock", sparks: ["💤", "☕"] },
   waitingLimit: { icon: "clock", sparks: ["⏳", "💤"] },
 };
 

@@ -603,6 +603,16 @@ pub fn cancel_all_tasks(runner: State<'_, Arc<OfficeRunner>>) -> Result<(), Comm
     Ok(runner.cancel_all()?)
 }
 
+/// Forgets the conversation with the agent, which starts a new chat with its next task.
+#[tauri::command(async)]
+pub fn clear_chat(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    agent_id: Uuid,
+) -> Result<(), CommandError> {
+    Ok(runner.clear_chat(seat(project_id, agent_id))?)
+}
+
 #[tauri::command(async)]
 pub fn cancel_task(
     runner: State<'_, Arc<OfficeRunner>>,

@@ -217,6 +217,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
         [
             "view_project",
             "list_files",
+            "find_files",
             "use_skill",
             "remember",
             "recall",
@@ -311,6 +312,42 @@ async fn lists_the_files_without_the_terminal() {
     assert_eq!(list().await.unwrap(), "The folder is empty.");
     std::fs::write(office.directory.path().join("shop/index.ts"), "").unwrap();
     assert_eq!(list().await.unwrap(), "index.ts");
+}
+
+#[tokio::test]
+async fn lists_one_folder_and_finds_files_by_name_or_text() {
+    let office = Office::open(true);
+    let shop = office.directory.path().join("shop");
+    std::fs::create_dir_all(shop.join("src")).unwrap();
+    std::fs::write(shop.join("README.md"), "Coffee shop\n").unwrap();
+    std::fs::write(
+        shop.join("src/cart.ts"),
+        "const total = 0;\nexport const Total = 1;\n",
+    )
+    .unwrap();
+    let call = |tool: &'static str, arguments| office.call(&office.zeca, tool, arguments);
+
+    let listed = call("list_files", json!({ "folder": "src" }))
+        .await
+        .unwrap();
+    assert_eq!(listed, "src/cart.ts");
+    for outside in ["..", "/etc", "src/../.."] {
+        refusal(call("list_files", json!({ "folder": outside })).await);
+    }
+    refusal(call("list_files", json!({ "folder": "missing" })).await);
+
+    let by_name = call("find_files", json!({ "name": "CART" })).await.unwrap();
+    assert_eq!(by_name, "src/cart.ts");
+    let by_text = call("find_files", json!({ "text": "total" }))
+        .await
+        .unwrap();
+    assert_eq!(
+        by_text,
+        "src/cart.ts:1: const total = 0;\nsrc/cart.ts:2: export const Total = 1;"
+    );
+    let nothing = call("find_files", json!({ "text": "tea" })).await.unwrap();
+    assert_eq!(nothing, "Nothing found.");
+    refusal(call("find_files", json!({ "name": " " })).await);
 }
 
 #[tokio::test]

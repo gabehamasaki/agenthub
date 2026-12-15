@@ -115,3 +115,16 @@ test("whoever gets work interrupts the break and types at their own desk", () =>
     assert.deepEqual([actor.view, actor.isMirrored], [view, isMirrored]);
   });
 });
+
+test("whoever rests leaves the desk at once and does not come back until the break ends", () => {
+  const plan = planBuilding(COMPANY);
+  const random = seeded(11);
+  let actor = seatActor(plan.seats[0], random);
+  let walked = false;
+  for (let time = 0; time < 120; time += FRAME) {
+    actor = stepActor(actor, false, FRAME, { plan, seat: plan.seats[0], taken: [], mayStroll: false, isResting: true, random });
+    walked ||= actor.motion === "walk";
+    if (time > 60) assert.ok(!isSameTile(actor.spot, plan.seats[0]));
+  }
+  assert.ok(walked);
+});
