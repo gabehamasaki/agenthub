@@ -3927,7 +3927,8 @@ dialog.window:not([open]) {
   color: var(--soft);
 }
 
-.review-send select {
+.review-send select,
+.review-send input {
   padding: 4px;
 }
 

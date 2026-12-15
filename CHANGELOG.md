@@ -12,6 +12,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Na aba Revisão, é possível commitar tudo o que mudou (com mensagem), fazer push e pull sem sair do app. Tudo roda na pasta do projeto, então já serve para worktrees quando cada card tiver o seu.
 - No quadro, uma aba só para os épicos (com o progresso dos cards de cada um, e sem épicos nas colunas) e uma aba Backlog, com um novo status de card para o trabalho que ainda está sendo escrito e que ninguém começa.
 - Anexos nos cards do quadro: os agentes (ferramenta `attach_document`) e você anexam documentos em Markdown, como o PRD de um épico ou o TDD de uma história, e eles aparecem no card.
 
