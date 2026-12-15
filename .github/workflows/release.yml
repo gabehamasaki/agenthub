@@ -68,6 +68,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Without this, Whisper is compiled for the CI runner's own CPU and the app dies with an
+          # illegal instruction on machines that lack some of its extensions.
+          GGML_NATIVE: "OFF"
           # Signs the packages, so the installed apps accept them as updates.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

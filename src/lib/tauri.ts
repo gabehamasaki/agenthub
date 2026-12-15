@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   blankComment: "Escreva o comentário.",
   invalidCommentLines: "Essas linhas não são válidas para um comentário.",
   reviewCommentNotFound: "Esse comentário não existe mais.",
+  homeNotFound: "Não encontrei a sua pasta de usuário, onde as CLIs guardam o que foi instalado.",
   blankAgentName: "Dê um nome ao guaxinim.",
   ceoAlreadyExists: "A empresa já tem um CEO. Abra o AgentHub de novo para vê-lo.",
   blankRoleTitle: "Informe o cargo.",

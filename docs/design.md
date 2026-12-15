@@ -22,7 +22,7 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
                                                      ↑ socket unix
                                         `agenthub mcp` (processo filho do agente)
                                         ferramentas: view_project, list_files, use_skill,
-                                        describe_project, request_hire (só o CEO)
+                                        describe_project, request_hire (só o CEO), update_team_member (CEO: todos; gerentes: só a própria equipe)
 ```
 
 - **Protocolo único (ACP).** `agy acp` é nativo. O Claude usa o adaptador npm `@agentclientprotocol/claude-agent-acp` (versão fixada, 0.117.1 hoje). No Rust, o crate `agent-client-protocol`, protocolo v1. Ele entrega texto em streaming, uso de ferramentas e pedidos de permissão sem interpretar terminal.
@@ -33,6 +33,12 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 - Todo texto que o app manda aos agentes pode ser editado na tela **Prompts**: as skills (`onboarding`, `interview`, `hiring`, `readme`) e os textos fixos (quem é cada guaxinim, quem é o CEO, chat novo e nota de passagem). Os padrões vêm com o app, em `src-tauri/src/application/prompts/`; o banco guarda só o que o usuário mudou, e "Restaurar padrão" apaga a mudança.
 - No chat, `/` abre a lista de skills que aquele guaxinim pode usar e `@` busca arquivos do projeto pelo caminho (até 30, os mais curtos primeiro). As CLIs tomam uma mensagem que começa com `/` por um comando delas, então o app manda antes da mensagem uma linha com as skills pedidas.
 - As instruções de cada guaxinim listam as skills que ele pode usar. Ele lê o passo a passo pela ferramenta `use_skill`, então a versão editada vale na próxima vez que ele a pedir. Onboarding e contratação são só do CEO.
+
+### Skills, plugins e MCP das CLIs
+- As CLIs já carregam o que o usuário instalou nelas: o adaptador do Claude lê as configurações de usuário, projeto e local. O app só lê os mesmos arquivos para mostrar o que cada guaxinim tem, com `list_cli_extensions`.
+- **Claude:** skills em `~/.claude/skills` e `.claude/skills`, comandos em `commands/` (contam como skills), plugins de `~/.claude/plugins/installed_plugins.json` ligados em `enabledPlugins` (usuário < projeto < local), e MCP de `~/.claude.json` (usuário e do projeto), `.mcp.json` e dos plugins.
+- **Antigravity:** skills em `.agents/skills`, `~/.gemini/config/skills`, `~/.agents/skills`, `~/.gemini/antigravity-cli/skills` e `~/.gemini/skills`, plugins em `~/.gemini/config/plugins` (com as skills deles) e MCP em `~/.gemini/config/mcp_config.json`.
+- Com o mesmo nome, vale o primeiro, na ordem acima. Um arquivo que existe mas não abre (JSON quebrado, sem permissão) é listado como ilegível, e o resto continua aparecendo.
 
 ### Harness de contexto (ciclo de sessões)
 Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
@@ -100,6 +106,10 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 - Cada guaxinim usa o padrão da CLI ou um modelo escolhido; só um modelo escolhido pode ter esforço. As listas vêm da CLI, uma vez por abertura do app, e cada modelo traz os próprios níveis.
 - A escolha é aplicada em todo turno, inclusive no da nota de passagem, e não troca o chat.
 - Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
+
+### Em segundo plano
+- Fechar a janela só a esconde: os agentes seguem trabalhando e os avisos do sistema continuam saindo, porque a tela continua carregada. O app fica na bandeja do sistema; clicar no ícone reabre a janela, e **Sair** no menu do ícone encerra os agentes e fecha de verdade.
+- Se o ícone da bandeja não puder ser criado (por exemplo, Linux sem `libayatana-appindicator`), fechar a janela fecha o app, para o usuário nunca ficar com um app escondido sem saída.
 
 ### Avisos e relatório do ciclo
 - **Ciclo** é o pedido do usuário: a tarefa que ele deu e tudo o que foi delegado a partir dela.

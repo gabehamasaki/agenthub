@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{
-    AppHandle, Emitter, State, WebviewWindow,
+    AppHandle, Emitter, Manager, State, WebviewWindow,
     ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_updater::UpdaterExt;
@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ChangedFileDto, CommentDraftInput, ContextUsageDto, DailySpendDto,
-        DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MissingVoicesDto,
-        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
-        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto,
-        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, ChangedFileDto, CliExtensionsDto, CommentDraftInput, ContextUsageDto,
+        DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto,
+        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
+        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
+        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -389,6 +389,24 @@ pub fn delete_review_comment(
 }
 
 #[tauri::command(async)]
+pub fn list_cli_extensions(
+    app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<CliExtensionsDto, CommandError> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| CommandError::home_not_found(&error))?;
+    let found = application::cli_extensions::list_cli_extensions(
+        &**database,
+        ProjectId(project_id),
+        &home,
+    )?;
+    Ok(found.into())
+}
+
+#[tauri::command(async)]
 pub fn list_documents(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
@@ -643,19 +661,31 @@ pub async fn transcribe(
     voice: State<'_, Arc<VoiceKit>>,
     request: Request<'_>,
 ) -> Result<String, CommandError> {
+    Ok(voice.transcribe(recording(&request)?).await?)
+}
+
+/// What the user said so far, while still recording. Same body as `transcribe`.
+#[tauri::command]
+pub async fn transcribe_draft(
+    voice: State<'_, Arc<VoiceKit>>,
+    request: Request<'_>,
+) -> Result<String, CommandError> {
+    Ok(voice.transcribe_draft(recording(&request)?).await?)
+}
+
+fn recording(request: &Request<'_>) -> Result<Vec<f32>, CommandError> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(CommandError::invalid_audio());
     };
     if bytes.len() % 4 != 0 {
         return Err(CommandError::invalid_audio());
     }
-    let audio = bytes
+    Ok(bytes
         .as_chunks::<4>()
         .0
         .iter()
         .map(|sample| f32::from_le_bytes(*sample))
-        .collect();
-    Ok(voice.transcribe(audio).await?)
+        .collect())
 }
 
 /// The body is the image. The `x-file-extension` header says which kind it is. Returns the path

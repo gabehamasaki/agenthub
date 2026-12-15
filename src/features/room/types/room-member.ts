@@ -9,6 +9,19 @@ export interface TeamArea {
   staff: RoomMember[];
 }
 
+export type Mood =
+  | "thinking"
+  | "reading"
+  | "editing"
+  | "searching"
+  | "running"
+  | "testing"
+  | "browsing"
+  | "tidying"
+  | "working"
+  | "handingOff"
+  | "asking";
+
 export interface RoomMember {
   id: string;
   name: string;
@@ -19,6 +32,8 @@ export interface RoomMember {
   isAsking: boolean;
   /** What the member is doing now, in the words shown to the user. */
   status: string;
+  /** Picks the picture of the balloon over the head while working. */
+  mood: Mood;
   /** Shown on the plate, next to the name. */
   badge?: ReactNode;
 }
