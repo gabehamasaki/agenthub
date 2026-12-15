@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { showContextMenu } from "../../../lib/context-menu";
 import { type ReviewComment, useAddComment } from "../api/review";
 import { isOutdated, numberOf, quoteLines, rowsOf, type Side, sideOf } from "../utils/comment-anchor";
 import { type DiffRow, parseUnifiedDiff } from "../utils/unified-diff";
@@ -73,6 +74,12 @@ export function HunkDiff({ projectId, path, text, truncated, comments }: HunkDif
                   data-selected={isSelected(row)}
                   title="Clique para comentar. Shift+clique estende a seleção."
                   onClick={(event) => choose(row, event.shiftKey)}
+                  onContextMenu={(event) =>
+                    showContextMenu(event, [
+                      { label: "Comentar esta linha", onSelect: () => choose(row, false) },
+                      { label: "Copiar linha", onSelect: () => void navigator.clipboard.writeText(row.text) },
+                    ])
+                  }
                 >
                   <td className="number">{row.oldNumber}</td>
                   <td className="number">{row.newNumber}</td>

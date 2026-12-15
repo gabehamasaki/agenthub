@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react";
 import { useState } from "react";
 import { useWorkItems } from "../api/work-items";
 import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
+import { epicOf } from "../utils/hierarchy";
 import { Assignee } from "./assignee";
 import { HierarchyView } from "./hierarchy-view";
 import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
@@ -12,6 +14,11 @@ const COLUMNS: { status: WorkItemStatus; label: string }[] = [
   { status: "readyToDeploy", label: "Pronto p/ deploy" },
   { status: "done", label: "Concluído" },
 ];
+
+/** A steady color for each epic, so its cards read as a group at a glance. */
+export function epicStyle(epic: WorkItem): CSSProperties {
+  return { "--epic-hue": (epic.number * 67) % 360 } as CSSProperties;
+}
 
 const NOBODY = "nobody";
 
@@ -129,16 +136,35 @@ interface CardProps {
   onOpen: () => void;
 }
 
+const KIND_ICONS: Record<WorkItemKind, string> = {
+  epic: "⚑",
+  story: "❏",
+  task: "✓",
+  subtask: "↳",
+  bug: "!",
+};
+
 function Card({ item, items, people, onOpen }: CardProps) {
+  const epic = epicOf(item, items);
   const parent = items.find(({ id }) => id === item.parentId);
   const assignee = people.find(({ id }) => id === item.assigneeId);
   return (
     <button type="button" className="work-card" data-kind={item.kind} onClick={onOpen}>
-      <span className="work-kind">
-        {KIND_LABELS[item.kind]} #{item.number}
+      <span className="work-head">
+        <span className="kind-icon" data-kind={item.kind} aria-hidden="true">
+          {KIND_ICONS[item.kind]}
+        </span>
+        <span className="work-kind">
+          {KIND_LABELS[item.kind]} #{item.number}
+        </span>
       </span>
-      <strong>{item.title}</strong>
-      {parent && (
+      <strong className="work-title">{item.title}</strong>
+      {epic && (
+        <span className="epic-chip" style={epicStyle(epic)}>
+          {epic.title}
+        </span>
+      )}
+      {parent && parent !== epic && (
         <small>
           em #{parent.number} {parent.title}
         </small>
