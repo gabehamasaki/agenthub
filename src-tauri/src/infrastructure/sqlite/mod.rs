@@ -16,6 +16,7 @@ mod review_repository;
 mod task_repository;
 mod team_repository;
 mod usage_repository;
+mod verification_repository;
 mod work_item_repository;
 mod work_run_repository;
 
@@ -77,6 +78,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0045_plugin_detections.sql"),
     include_str!("migrations/0046_work_runs.sql"),
     include_str!("migrations/0047_run_checkpoints_and_protected_paths.sql"),
+    include_str!("migrations/0048_verification_gates.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

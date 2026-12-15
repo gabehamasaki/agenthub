@@ -1,0 +1,20 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+OpenGL API OpenGL 3.3.0 NVIDIA 551.23 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3060
+
+Loading resource: res://scenes/main.tscn
+Loading resource: res://scenes/player.tscn
+Loading resource: res://assets/sprites/player.png
+Loading resource: res://assets/sprites/enemy.png
+Loading resource: res://assets/audio/jump.ogg
+SCRIPT ERROR: Parse Error: Identifier "speeed" not declared in the current scope.
+          at: GDScript::reload (res://scripts/player.gd:14)
+ERROR: Failed to load script "res://scripts/player.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript.cpp:2755)
+SCRIPT ERROR: Parse Error: Identifier "speeed" not declared in the current scope.
+          at: GDScript::reload (res://scripts/player.gd:22)
+Loading resource: res://assets/fonts/ui.ttf
+=== Running tests ===
+  test_jump ... PASSED
+  test_walk ... FAILED: expected 5, got 3
+  test_dash ... PASSED
+Tests: 3 run, 2 passed, 1 failed

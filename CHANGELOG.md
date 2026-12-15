@@ -12,6 +12,9 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - AgentHub v2, base de isolamento: cada execução ganha uma worktree Git própria (`.ah/w/<id>`, caminho curto para o Windows, remoção com novas tentativas e limpeza no próximo boot), checkpoints dos arquivos que podem ser restaurados e `protected_paths`, globs de arquivos rastreados que nunca entram em commits (#174).
 
+- AgentHub v2, Verification Gates: cada execução passa por gates de build, testes e lint (`.agenthub/config.toml`, o que foi salvo no projeto ou o que a pasta indica, como `cargo test` e `pnpm tsc --noEmit`) e o agente conserta as falhas até `max_fix_attempts`; depois a execução vai para `Failed`. O modo Ask não roda gates (#175).
+- Economia de tokens: a saída dos gates é compactada antes de voltar ao agente (sem ANSI, só os blocos de falha, erros repetidos contados uma vez, teto de 8 KB) e o log completo fica em `.agenthub/logs/gates/`. Os bytes antes e depois ficam gravados em `gate_executions` (#175).
+
 ### Alterado
 
 - Revisão: o botão "Commitar tudo" não faz mais `git add --all` na pasta do projeto. Você marca os arquivos que entram no commit (todos vêm marcados) e os protegidos aparecem bloqueados (#174).

@@ -131,6 +131,7 @@ pub trait WorkRunRepository {
     fn save_run(&self, run: &WorkRun) -> Result<(), RepositoryError>;
     fn find_run(&self, id: Uuid) -> Result<Option<WorkRun>, RepositoryError>;
     fn set_run_status(&self, id: Uuid, status: RunStatus) -> Result<(), RepositoryError>;
+    fn set_fix_attempts(&self, id: Uuid, attempts: u32) -> Result<(), RepositoryError>;
 
     /// Takes the next step number of the run.
     fn add_checkpoint(

@@ -1,4 +1,7 @@
 //! The deterministic engine of v2: runs, their isolated workspaces and what guards them.
 
+pub mod output_compactor;
+pub mod project_config;
+pub mod verification_runner;
 pub mod workflow_engine;
 pub mod workspace_manager;

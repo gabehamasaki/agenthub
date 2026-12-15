@@ -1,0 +1,42 @@
+[1m[92m   Compiling[0m c v0.1.0 (/tmp/fx/c)
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:1:34
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m pub fn f() -> i32 { let x: i32 = "a"; let y: u8 = 1i64; undefined_fn(); x }
+  [1m[94m|[0m                            [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                            [1m[94m|[0m
+  [1m[94m|[0m                            [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:1:51
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m pub fn f() -> i32 { let x: i32 = "a"; let y: u8 = 1i64; undefined_fn(); x }
+  [1m[94m|[0m                                              [1m[94m--[0m   [1m[91m^^^^[0m [1m[91mexpected `u8`, found `i64`[0m
+  [1m[94m|[0m                                              [1m[94m|[0m
+  [1m[94m|[0m                                              [1m[94mexpected due to this[0m
+  [1m[94m|[0m
+[1m[96mhelp[0m: change the type of the numeric literal from `i64` to `u8`
+  [1m[94m|[0m
+[1m[94m1[0m [91m- [0mpub fn f() -> i32 { let x: i32 = "a"; let y: u8 = 1[91mi64[0m; undefined_fn(); x }
+[1m[94m1[0m [92m+ [0mpub fn f() -> i32 { let x: i32 = "a"; let y: u8 = 1[92mu8[0m; undefined_fn(); x }
+  [1m[94m|[0m
+
+[1m[91merror[E0425][0m[1m: cannot find function `undefined_fn` in this scope[0m
+ [1m[94m--> [0msrc/lib.rs:1:57
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m pub fn f() -> i32 { let x: i32 = "a"; let y: u8 = 1i64; undefined_fn(); x }
+  [1m[94m|[0m                                                         [1m[91m^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:2:34
+  [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m pub fn g() -> i32 { let x: i32 = "b"; x }
+  [1m[94m|[0m                            [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                            [1m[94m|[0m
+  [1m[94m|[0m                            [1m[94mexpected due to this[0m
+
+[1mSome errors have detailed explanations: E0308, E0425.[0m
+[1mFor more information about an error, try `rustc --explain E0308`.[0m
+[1m[91merror[0m: could not compile `c` (lib) due to 4 previous errors
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[0m: could not compile `c` (lib test) due to 4 previous errors
