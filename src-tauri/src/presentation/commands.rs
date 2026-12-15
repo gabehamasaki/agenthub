@@ -12,9 +12,9 @@ use super::{
         AgentDto, AgentInput, AttachmentDto, ChangedFileDto, CliExtensionsDto, CommentDraftInput,
         ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto,
         LiveAgentDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto, ProposalDto,
-        ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto,
-        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        PermissionsDto, PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto,
+        ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput,
+        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -686,13 +686,13 @@ pub fn answer_permission(
 }
 
 #[tauri::command(async)]
-pub fn allow_everything(
+pub fn set_permissions(
     runner: State<'_, Arc<OfficeRunner>>,
     project_id: Uuid,
-    allows: bool,
+    permissions: PermissionsDto,
 ) -> Result<ProjectDto, CommandError> {
     Ok(runner
-        .allow_everything(ProjectId(project_id), allows)?
+        .set_permissions(ProjectId(project_id), permissions.into())?
         .into())
 }
 
@@ -709,8 +709,12 @@ pub async fn list_models(
 pub async fn list_plan_limits(
     plans: State<'_, CliPlans>,
     provider: ProviderDto,
+    fresh: Option<bool>,
 ) -> Result<Vec<PlanLimitDto>, CommandError> {
-    let limits = plans.limits(provider.into()).await?;
+    let limits = match fresh {
+        Some(true) => plans.fresh_limits(provider.into()).await?,
+        _ => plans.limits(provider.into()).await?,
+    };
     Ok(limits.into_iter().map(Into::into).collect())
 }
 

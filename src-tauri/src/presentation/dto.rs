@@ -24,7 +24,7 @@ use crate::{
         hiring::{Candidate, NewMember, Proposal},
         memory::Memory,
         outfit::Outfit,
-        project::Project,
+        project::{Permissions, Project},
         project_skill::ProjectSkill,
         review_comment::{DiffSide, ReviewComment},
         seat::Seat,
@@ -114,7 +114,35 @@ pub struct ProjectDto {
     name: String,
     path: String,
     brief: Option<ProjectBriefDto>,
-    allows_everything: bool,
+    permissions: PermissionsDto,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PermissionsDto {
+    Ask,
+    InsideProject,
+    Everything,
+}
+
+impl From<Permissions> for PermissionsDto {
+    fn from(permissions: Permissions) -> Self {
+        match permissions {
+            Permissions::Ask => Self::Ask,
+            Permissions::InsideProject => Self::InsideProject,
+            Permissions::Everything => Self::Everything,
+        }
+    }
+}
+
+impl From<PermissionsDto> for Permissions {
+    fn from(permissions: PermissionsDto) -> Self {
+        match permissions {
+            PermissionsDto::Ask => Self::Ask,
+            PermissionsDto::InsideProject => Self::InsideProject,
+            PermissionsDto::Everything => Self::Everything,
+        }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -136,7 +164,7 @@ impl From<Project> for ProjectDto {
                 scope: brief.scope().to_owned(),
                 tags: brief.tags().to_vec(),
             }),
-            allows_everything: project.allows_everything(),
+            permissions: project.permissions().into(),
         }
     }
 }
