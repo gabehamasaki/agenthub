@@ -1,3 +1,4 @@
+import { ProviderIcon } from "../../../components/provider-icon";
 import { hasErrorCode } from "../../../lib/tauri";
 import { usePlanLimits } from "../api/plans";
 import type { PlanLimit, PlanProvider } from "../types/plan";
@@ -23,7 +24,9 @@ export function PlanUsage({ provider, name }: { provider: PlanProvider; name: st
   return (
     <section className="plan" data-provider={provider}>
       <header>
-        <h3>{name}</h3>
+        <h3>
+          <ProviderIcon provider={provider} label={name} />
+        </h3>
         {limits.error && (
           <button
             type="button"
