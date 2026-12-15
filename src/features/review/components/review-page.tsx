@@ -3,6 +3,7 @@ import { reviewMessage } from "../utils/review-message";
 import { type ChangedFile, type ReviewComment, useFileDiff, useMarkdownFile, useProjectChanges, useReviewComments } from "../api/review";
 import { Markdown } from "../../../components/markdown";
 import { PixelIcon } from "../../../components/pixel-icon";
+import { GitActions } from "./git-actions";
 import { HunkDiff } from "./hunk-diff";
 
 const KIND_LABELS = { added: "novo", modified: "alterado", deleted: "apagado" };
@@ -53,6 +54,9 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
     return (
       <main className="reader">
         <p className="window review-empty">Nenhuma mudança desde o último commit. Quando um guaxinim mexer no código, ela aparece aqui.</p>
+        <aside className="window document-list">
+          <GitActions projectId={projectId} hasChanges={false} />
+        </aside>
       </main>
     );
   }
@@ -84,6 +88,7 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
             {sendError && <p className="error">{sendError}</p>}
           </form>
         )}
+        <GitActions projectId={projectId} hasChanges />
         <h2 className="window-title">
           {files.length === 1 ? "1 arquivo alterado" : `${files.length} arquivos alterados`}
         </h2>

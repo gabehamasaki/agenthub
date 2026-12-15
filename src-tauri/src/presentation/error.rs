@@ -131,6 +131,8 @@ impl From<GitError> for CommandError {
         let code = match error {
             GitError::InvalidUrl(_) => "invalidRepositoryUrl",
             GitError::CloneFailed(_) => "cloneFailed",
+            GitError::BlankCommitMessage => "blankCommitMessage",
+            GitError::SyncFailed(_) => "gitSyncFailed",
             GitError::Unavailable(_) | GitError::Failed(_) => "gitFailure",
         };
         Self::new(code, &error)

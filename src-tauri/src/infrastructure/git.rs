@@ -21,6 +21,10 @@ pub enum GitError {
     InvalidUrl(String),
     #[error("git clone failed: {0}")]
     CloneFailed(String),
+    #[error("blank commit message")]
+    BlankCommitMessage,
+    #[error("{0}")]
+    SyncFailed(String),
 }
 
 /// The folder that `git clone` would create: `https://host/team/app.git` gives `app`.
