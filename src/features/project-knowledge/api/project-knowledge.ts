@@ -5,7 +5,16 @@ import { callCommand } from "../../../lib/tauri";
 export interface Memory {
   title: string;
   text: string;
+  /** The agent that wrote it, or null when the owner did. */
+  author: string | null;
+  recallCount: number;
+  /** ISO 8601, UTC. */
+  lastRecalledAt: string | null;
+  updatedAt: string;
 }
+
+/** What the owner sends: the rest is kept by the app. */
+export type MemoryInput = Pick<Memory, "title" | "text">;
 
 /** A procedure of this project that every agent can follow. */
 export interface ProjectSkill {
@@ -27,7 +36,7 @@ export function useMemories(projectId: string) {
 export function useSaveMemory(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (memory: Memory) => callCommand<null>("save_memory", { projectId, ...memory }),
+    mutationFn: (memory: MemoryInput) => callCommand<null>("save_memory", { projectId, ...memory }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: memoriesKey(projectId) }),
   });
 }

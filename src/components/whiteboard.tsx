@@ -3,10 +3,19 @@ import { useWhiteboard } from "../hooks/use-whiteboard";
 import { ZoomControls } from "./zoom-controls";
 
 /** Anything laid out on a board without edges: drag to move, Ctrl and the wheel to zoom. */
-export function Whiteboard({ label, children }: { label: string; children: React.ReactNode }) {
+export function Whiteboard({
+  label,
+  fitZoom,
+  children,
+}: {
+  label: string;
+  /** The zoom that shows everything, when it is not just the content made to fit the view. */
+  fitZoom?: number;
+  children: React.ReactNode;
+}) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const board = useWhiteboard({ viewport, content, scalesContent: true });
+  const board = useWhiteboard({ viewport, content, scalesContent: true, fitZoom });
 
   return (
     <div className="whiteboard-view">
