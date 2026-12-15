@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.25.0] - 2026-12-15
+
 ### Adicionado
 
 - Dá para desligar o repasse do CEO por projeto, nas configurações do projeto (ligado por padrão).
