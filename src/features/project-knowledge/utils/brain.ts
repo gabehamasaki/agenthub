@@ -39,14 +39,38 @@ function keepInside(place: Place): Place {
   };
 }
 
+/** Linked notes are drawn this close, when there is room. */
+const LINK_DISTANCE = 150;
+/** The share of the gap that a link closes in each round. */
+const PULL = 0.15;
+
+function move(place: Place, dx: number, dy: number): Place {
+  return keepInside({ x: place.x + dx, y: place.y + dy });
+}
+
 /**
- * Each note starts where its title says, so it stays put when others come and go, and then the
- * ones that landed on top of each other are pushed apart. The result only depends on the titles.
+ * Each note starts where its title says, so it stays put when others come and go. Then the notes
+ * that link to each other are pulled closer and the ones that landed on top of each other are
+ * pushed apart. The result only depends on the titles and the links.
  */
-export function placesOf(titles: string[]): Map<string, Place> {
+export function placesOf(titles: string[], links: [string, string][] = []): Map<string, Place> {
   const sorted = [...titles].sort();
   const places = sorted.map(startingPlace);
+  const index = new Map(sorted.map((title, position) => [title, position]));
+  const pairs = links.flatMap(([from, to]): [number, number][] => {
+    const [a, b] = [index.get(from), index.get(to)];
+    return a === undefined || b === undefined || a === b ? [] : [[a, b]];
+  });
   for (let round = 0; round < SPREAD_ROUNDS; round++) {
+    for (const [a, b] of pairs) {
+      const dx = places[b].x - places[a].x;
+      const dy = places[b].y - places[a].y;
+      const distance = Math.hypot(dx, dy);
+      if (distance <= LINK_DISTANCE) continue;
+      const pull = ((distance - LINK_DISTANCE) * PULL) / distance;
+      places[a] = move(places[a], dx * pull, dy * pull);
+      places[b] = move(places[b], -dx * pull, -dy * pull);
+    }
     for (let i = 0; i < places.length; i++) {
       for (let j = i + 1; j < places.length; j++) {
         const dx = places[j].x - places[i].x;
@@ -56,12 +80,12 @@ export function placesOf(titles: string[]): Map<string, Place> {
         // Two notes in the very same spot are separated along a direction their titles pick.
         const angle = distance === 0 ? hashed(sorted[i] + sorted[j], 4) * 2 * Math.PI : Math.atan2(dy, dx);
         const push = (MIN_DISTANCE - distance) / 2;
-        places[i] = keepInside({ x: places[i].x - Math.cos(angle) * push, y: places[i].y - Math.sin(angle) * push });
-        places[j] = keepInside({ x: places[j].x + Math.cos(angle) * push, y: places[j].y + Math.sin(angle) * push });
+        places[i] = move(places[i], -Math.cos(angle) * push, -Math.sin(angle) * push);
+        places[j] = move(places[j], Math.cos(angle) * push, Math.sin(angle) * push);
       }
     }
   }
-  return new Map(sorted.map((title, index) => [title, places[index]]));
+  return new Map(sorted.map((title, position) => [title, places[position]]));
 }
 
 /** Pixels of the side of the note's square: the more it is consulted, the bigger. */

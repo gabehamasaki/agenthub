@@ -4416,6 +4416,34 @@ button.note-link {
   color: var(--soft);
 }
 
+.brain-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.brain-links line {
+  stroke: var(--soft);
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.brain-links line[data-open="true"] {
+  stroke: var(--text);
+  stroke-width: 3;
+  opacity: 1;
+}
+
+/* With a note open, what is not next to it steps back. */
+.brain-node[data-dimmed="true"] {
+  opacity: 0.35;
+}
+
+.brain-panel .view-toggle .button {
+  flex: none;
+}
+
 .approval-from {
   color: var(--soft);
 }
