@@ -9,12 +9,12 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, AttachmentDto, ChangedFileDto, CliExtensionsDto, CommentDraftInput,
-        ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto,
-        LiveAgentDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PermissionsDto, PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto,
-        ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput,
-        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, ApprovalRequestDto, AttachmentDto, ChangedFileDto, CliExtensionsDto,
+        CommentDraftInput, ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto,
+        FileDiffDto, GitStatusDto, LiveAgentDto, MemoryDto, MissingVoicesDto, ModelChoiceDto,
+        ModelDto, NewMemberInput, PermissionsDto, PlanLimitDto, ProjectBriefDto, ProjectDto,
+        ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
+        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -22,6 +22,7 @@ use super::{
 use crate::{
     application::{
         self,
+        approvals::{ApprovalAnswer, Approvals},
         ports::{ModelCatalog, PlanAccounts},
         task_runner::TaskRunner,
     },
@@ -682,6 +683,22 @@ pub fn list_daily_spends(
 ) -> Result<Vec<DailySpendDto>, CommandError> {
     let spends = database.daily_spends(days, utc_offset_minutes)?;
     Ok(spends.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command]
+pub fn list_pending_approvals(approvals: State<'_, Arc<Approvals>>) -> Vec<ApprovalRequestDto> {
+    approvals.pending().iter().map(Into::into).collect()
+}
+
+/// `false` when the agent already gave up waiting, so that the screen just drops the request.
+#[tauri::command]
+pub fn answer_approval(
+    approvals: State<'_, Arc<Approvals>>,
+    id: u64,
+    approved: bool,
+    comment: String,
+) -> bool {
+    approvals.answer(id, ApprovalAnswer { approved, comment })
 }
 
 #[tauri::command(async)]

@@ -229,9 +229,12 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
             ))}
           </div>
         )}
+        {alert.kind === "finished" && (
+          <ReplyBox key={alert.id} disabled={isAnswering} onSend={(text) => onAnswer(alert, text)} />
+        )}
         <footer className="actions">
           <button type="button" className="button" onClick={() => onOpenConversation(alert)}>
-            {alert.choices.length > 0 ? "Responder com minhas palavras" : "Abrir conversa"}
+            Abrir conversa
           </button>
           {alert.taskId && (
             <button type="button" className="button" onClick={() => onOpenReport(alert)}>
@@ -263,6 +266,35 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
         )}
       </section>
     </dialog>
+  );
+}
+
+/** Answers right in the dialog, so the user does not have to go to the chat to type. */
+function ReplyBox({ disabled, onSend }: { disabled: boolean; onSend: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const reply = text.trim();
+  return (
+    <form
+      className="work-alert-reply"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (reply) onSend(reply);
+      }}
+    >
+      <textarea
+        aria-label="Sua resposta"
+        placeholder="Ou responda com suas palavras…"
+        value={text}
+        rows={2}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit();
+        }}
+      />
+      <button type="submit" className="button primary" disabled={disabled || !reply}>
+        Enviar
+      </button>
+    </form>
   );
 }
 
@@ -326,7 +358,7 @@ function describeLimitAlert(kind: "paused" | "resumed", live: LiveAgent, agentNa
 }
 
 /** Whoever the agents of the screen say it is, since the event only carries the id. */
-function findAgentName(queryClient: QueryClient, agentId: string): string {
+export function findAgentName(queryClient: QueryClient, agentId: string): string {
   const lists = queryClient.getQueriesData<Agent | Agent[] | null>({ queryKey: ["agents"] });
   const agents = lists.flatMap(([, data]) => (Array.isArray(data) ? data : data ? [data] : []));
   return agents.find(({ id }) => id === agentId)?.name ?? "Um guaxinim";
@@ -342,7 +374,7 @@ function shorten(text: string): string {
  * one: with the window in focus, the alert on screen is enough. Desktop notifications cannot be
  * clicked back into the app, so the taskbar button flashes too.
  */
-async function notifySystem(alert: Alert) {
+export async function notifySystem(alert: Pick<Alert, "title" | "body" | "kind">) {
   const window = getCurrentWindow();
   if (await window.isFocused()) return;
   const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";
