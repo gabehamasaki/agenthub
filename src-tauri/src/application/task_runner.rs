@@ -1384,6 +1384,9 @@ mod commit_message_tests {
     #[test]
     fn drops_code_fences_and_blank_edges() {
         let text = "\n```\nfeat(review): add push\n\n- why\n```\n";
-        assert_eq!(clean_commit_message(text), "feat(review): add push\n\n- why");
+        assert_eq!(
+            clean_commit_message(text),
+            "feat(review): add push\n\n- why"
+        );
     }
 }

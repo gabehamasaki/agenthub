@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- A memória do projeto passa a contar quantas vezes e quando cada nota foi consultada pelos agentes, e a lista de notas informa quem a escreveu.
+
 ## [1.15.0] - 2026-12-15
 
 ### Corrigido
