@@ -29,14 +29,17 @@ use crate::domain::{
     project::{Permissions, Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, MeetingRepository,
-        ProjectRepository, ProjectSkillRepository, PromptRepository, RepositoryError,
-        TaskRepository, UsageRepository, WorkItemRepository,
+        MemoryRepository, ProjectRepository, ProjectSkillRepository, PromptRepository,
+        RepositoryError, TaskRepository, UsageRepository, WorkItemRepository,
     },
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
     usage::TokenSpend,
     work_item::{WorkItemId, WorkItemKind, WorkItemStatus},
 };
+
+/// The individual note where each agent keeps what they are doing, so a new chat can pick it up.
+const CURRENT_STATE_TITLE: &str = "Estado atual";
 
 pub trait WorkStore:
     ProjectRepository
@@ -46,6 +49,7 @@ pub trait WorkStore:
     + ChatRepository
     + PromptRepository
     + ProjectSkillRepository
+    + MemoryRepository
     + UsageRepository
     + WorkItemRepository
     + MeetingRepository
@@ -63,6 +67,7 @@ impl<T> WorkStore for T where
         + ChatRepository
         + PromptRepository
         + ProjectSkillRepository
+        + MemoryRepository
         + UsageRepository
         + WorkItemRepository
         + MeetingRepository
@@ -1258,8 +1263,36 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let Some(note) = handoff else {
             return Ok(format!("{role}\n\n{company}"));
         };
-        let continuation = render(&*self.store, prompts::CONTINUATION, &[("note", note)])?;
+        let memory = self.describe_memory(agent, project)?;
+        let continuation = render(
+            &*self.store,
+            prompts::CONTINUATION,
+            &[("note", note), ("memory", &memory)],
+        )?;
         Ok(format!("{role}\n\n{company}\n\n{continuation}"))
+    }
+
+    /// What a new chat knows from the start: the agent's own current state and which notes exist.
+    fn describe_memory(&self, agent: &Agent, project: &Project) -> Result<String, RepositoryError> {
+        let notes = self.store.memories_of(project.id())?;
+        let visible = notes
+            .iter()
+            .filter(|note| note.owner_id().is_none() || note.owner_id() == Some(agent.id()));
+        let titles: Vec<&str> = visible.clone().map(|note| note.title()).collect();
+        let current_state = visible
+            .filter(|note| note.owner_id().is_some() && note.title() == CURRENT_STATE_TITLE)
+            .map(|note| format!("Seu \"{CURRENT_STATE_TITLE}\":\n{}", note.body()))
+            .next();
+        if titles.is_empty() {
+            return Ok(String::new());
+        }
+        let state = current_state
+            .map(|state| format!("{state}\n\n"))
+            .unwrap_or_default();
+        Ok(format!(
+            "{state}Notas na memória (use `recall` com o título): {}",
+            titles.join("; ")
+        ))
     }
 
     fn save_task(&self, task: &Task) -> Result<(), TaskRunnerError> {

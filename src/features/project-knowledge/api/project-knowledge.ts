@@ -21,10 +21,7 @@ export interface Memory {
 /** What the owner sends: the rest is kept by the app. */
 export type MemoryInput = Pick<Memory, "title" | "text" | "ownerId">;
 
-/** Titles repeat: the project and each agent may have a note with the same one. */
-export function memoryKey({ ownerId, title }: Pick<Memory, "ownerId" | "title">): string {
-  return `${ownerId ?? "project"}|${title}`;
-}
+export { memoryKey } from "../utils/memory-key";
 
 /** A procedure of this project that every agent can follow. */
 export interface ProjectSkill {
