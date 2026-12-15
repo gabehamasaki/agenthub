@@ -3058,6 +3058,11 @@ dialog.window:not([open]) {
   width: min(420px, calc(100% - 40px));
 }
 
+.recovery-notice {
+  right: auto;
+  left: 90px;
+}
+
 .work-alert {
   display: flex;
   flex-direction: column;

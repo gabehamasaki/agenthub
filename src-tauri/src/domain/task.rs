@@ -113,6 +113,15 @@ impl Task {
         Ok(())
     }
 
+    /// Back to the queue after the app closed in the middle of it.
+    pub fn recover(&mut self) -> Result<(), TaskError> {
+        if self.status != TaskStatus::Running {
+            return Err(TaskError::InvalidTransition);
+        }
+        self.status = TaskStatus::Queued;
+        Ok(())
+    }
+
     /// Until everything delegated from this task is closed.
     pub fn wait(&mut self) -> Result<(), TaskError> {
         if self.status != TaskStatus::Running {
