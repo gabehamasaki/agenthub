@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.28.0] - 2026-12-15
+
 ### Adicionado
 
 - Plugin do Godot: ao ligar o plugin, o projeto ganha a skill `godot`, que ensina os agentes a usar as ferramentas `godot_*` (cena, testes, import, árvore de nós) em vez de rodar o Godot no terminal e ler o log inteiro; ao desligar, a skill some. Projetos que já tinham o plugin ligado recebem a skill ao serem abertos. Ela aparece em "Memória e skills".
@@ -16,7 +18,6 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Plugin do Godot: duas ferramentas para os agentes, que só existem com o plugin ligado e o caminho do Godot salvo. `godot_run_scene` roda uma cena sem janela e devolve só o resultado (código de saída, erros e avisos do log, cada um uma vez e com o local) e `godot_run_tests` roda todas as cenas `.tscn` de uma pasta (`tests` por padrão) e diz quais passaram. Assim o agente não precisa rodar o Godot no terminal nem ler o log inteiro.
 - Plugin do Godot: ao abrir um projeto com `project.godot` na pasta (ou numa subpasta direta), o app liga o plugin do Godot sozinho, uma única vez, e avisa na tela. Se você desligar, ele não liga de novo.
 
-## [1.26.0] - 2026-12-15
 ## [1.27.0] - 2026-12-15
 
 ### Adicionado
