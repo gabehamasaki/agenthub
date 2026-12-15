@@ -1,0 +1,38 @@
+export type WorkItemKind = "epic" | "story" | "task" | "subtask" | "bug";
+export type WorkItemStatus = "todo" | "inProgress" | "done";
+
+export interface WorkItem {
+  id: string;
+  projectId: string;
+  /** Unique in the project, shown as `#12`. */
+  number: number;
+  kind: WorkItemKind;
+  title: string;
+  description: string;
+  status: WorkItemStatus;
+  parentId: string | null;
+  assigneeId: string | null;
+  /** Null when the user created it. */
+  reporterId: string | null;
+}
+
+export interface WorkItemDraft {
+  kind: WorkItemKind;
+  title: string;
+  description: string;
+  parentId: string | null;
+  assigneeId: string | null;
+}
+
+export interface WorkItemEdit {
+  title: string;
+  description: string;
+  status: WorkItemStatus;
+  assigneeId: string | null;
+}
+
+/** Someone who can take a card: the team of the project and the CEO. */
+export interface Person {
+  id: string;
+  name: string;
+}
