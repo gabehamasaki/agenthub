@@ -715,6 +715,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             Some(status) => read_status(status)?,
             None => item.status(),
         };
+        let mut rejected = false;
         let mut description = input
             .description
             .unwrap_or_else(|| item.description().to_owned());
@@ -730,6 +731,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 )));
             }
             if item.status().is_rejection(status) {
+                rejected = true;
                 let reason = input.reason.as_deref().map(str::trim).unwrap_or_default();
                 if reason.is_empty() {
                     return Err(HubError::Refused(
@@ -751,6 +753,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         };
         let item = edit_work_item(&*self.store, item.id(), edit).map_err(refuse_work_item)?;
         self.events.work_item_changed(&item);
+        if rejected {
+            return self.send_back(agent, project, &item);
+        }
         let item = self.start_if_assigned(agent, project, item)?;
         Ok(format!("Updated card #{}.", item.number()))
     }
@@ -801,6 +806,56 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         ))
     }
 
+    /// A rejected card goes back to whoever was on it, with the reason in its description, so that
+    /// they fix it without waiting to be asked.
+    fn send_back(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        item: &WorkItem,
+    ) -> Result<String, HubError> {
+        let number = item.number();
+        let Some(assignee_id) = item.assignee_id().filter(|id| *id != agent.id()) else {
+            return Ok(format!("Card #{number} is back in in_progress."));
+        };
+        match self.hand_over(agent, project, item, assignee_id) {
+            Ok(()) => Ok(format!(
+                "Card #{number} is back in in_progress and was sent back to whoever had it."
+            )),
+            Err(HubError::Refused(reason)) => Ok(format!(
+                "Card #{number} is back in in_progress, but nobody was sent to fix it ({reason}). Ask whoever manages them to."
+            )),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// A delegation, so the results come back to whoever gave the card.
+    fn hand_over(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        item: &WorkItem,
+        assignee_id: AgentId,
+    ) -> Result<(), HubError> {
+        let description = format!(
+            "{}\n\nEste é o card #{} do quadro, \"{}\".",
+            item.description(),
+            item.number(),
+            item.title()
+        );
+        self.delegation
+            .delegate_task(
+                Seat::of(agent, project),
+                assignee_id,
+                description.trim(),
+                Some(item.id()),
+            )
+            .map_err(|error| match error {
+                TaskRunnerError::Repository(error) => HubError::Repository(error),
+                error => HubError::Refused(error.to_string()),
+            })
+    }
+
     /// A card to do that belongs to someone else is work for them: they take it without waiting
     /// to be asked, in parallel with everyone else, and the results come back to whoever gave it.
     /// Cards you keep for yourself stay as they are.
@@ -816,24 +871,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         if item.status() != WorkItemStatus::Todo {
             return Ok(item);
         }
-        let description = format!(
-            "{}\n\nEste é o card #{} do quadro, \"{}\".",
-            item.description(),
-            item.number(),
-            item.title()
-        );
-        // A delegation, so the results come back to whoever gave the card.
-        self.delegation
-            .delegate_task(
-                Seat::of(agent, project),
-                assignee_id,
-                description.trim(),
-                Some(item.id()),
-            )
-            .map_err(|error| match error {
-                TaskRunnerError::Repository(error) => HubError::Repository(error),
-                error => HubError::Refused(error.to_string()),
-            })?;
+        self.hand_over(agent, project, &item, assignee_id)?;
         let edit = WorkItemEdit {
             title: item.title().to_owned(),
             description: item.description().to_owned(),
