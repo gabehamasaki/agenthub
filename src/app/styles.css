@@ -101,6 +101,13 @@ textarea {
   padding: 6px 10px;
 }
 
+.file-card > summary strong {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .file-card > summary code {
   flex: 1;
   min-width: 0;
@@ -459,6 +466,7 @@ textarea {
 
 .steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   color: var(--soft);
   font-size: 14px;
