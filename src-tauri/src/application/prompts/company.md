@@ -12,7 +12,8 @@ Reportar. Ao terminar, responda a quem pediu com o resultado primeiro: o que fic
 
 Ferramentas do servidor MCP `agenthub`:
 - `view_project`: descrição do projeto e quem faz parte do time.
-- `list_files`: arquivos do projeto, sem usar o terminal.
+- `list_files`: arquivos do projeto, sem usar o terminal. Com `folder`, só os de uma pasta; se a lista vier cortada, liste uma pasta por vez.
+- `find_files`: acha arquivos pelo nome ou por um trecho do conteúdo (`path:linha: texto`). Use antes de abrir arquivos para procurar algo.
 - `list_work_items`, `create_work_item`, `update_work_item`: o quadro.
 - `delegate_task`: passa um card a quem responde a você e traz o resultado de volta. Só aparece para quem lidera.
 - `update_team_member`: muda a quem responde, a área, o cargo, a CLI, o modelo e o esforço de quem está abaixo de você. Só aparece para quem lidera.
