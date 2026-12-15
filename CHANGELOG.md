@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- O botão "Pedir ao CEO que estude o projeto" agora usa a skill `study` (editável em Prompts): o CEO lê o código de verdade e grava várias notas, nada de só repetir decisões do dono: Mapa do projeto (com índice), Arquitetura, Como rodar e testar, Convenções, uma nota por módulo e por fluxo e Armadilhas, mais skills do projeto tiradas de scripts e do CI. Faz tudo sozinho, sem delegar.
+
 ## [1.20.0] - 2026-12-15
 
 ### Adicionado
