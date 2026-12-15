@@ -2772,14 +2772,21 @@ dialog.window:not([open]) {
   width: 38px;
 }
 
-.context-share {
+.context-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 15ch;
+}
+
+.context-share,
+.token-spend {
   color: var(--text);
-  width: 8ch;
   line-height: 1.2;
 }
 
 @media (max-width: 1100px) {
-  .context-share {
+  .context-meter {
     display: none;
   }
 }

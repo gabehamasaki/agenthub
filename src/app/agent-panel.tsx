@@ -15,6 +15,8 @@ import { useSetPermissions } from "../features/projects/api/projects";
 import { useProjectSkills } from "../features/project-knowledge/api/project-knowledge";
 import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-extensions";
 import { usePrompts } from "../features/prompts/api/prompts";
+import { useDailySpends } from "../features/usage/api/daily-spends";
+import { formatCost, formatTokens, localDay, total } from "../features/usage/utils/summarize";
 import { Conversation } from "../features/conversation/components/conversation";
 import { DictationButton } from "../features/voice/components/dictation-button";
 import { ListenButton } from "../features/voice/components/listen-button";
@@ -53,6 +55,12 @@ export function AgentPanel({
   const clearChat = useClearChat(projectId, agent.id);
   const prompts = usePrompts();
   const extensions = useCliExtensions(projectId);
+  const spends = useDailySpends(1, live ? 3000 : undefined);
+  const today = total(
+    (spends.data ?? []).filter(
+      (spend) => spend.agentId === agent.id && spend.projectId === projectId && spend.day === localDay(0),
+    ),
+  );
 
   function changeFull(full: boolean) {
     localStorage.setItem(FULL_KEY, String(full));
@@ -97,9 +105,23 @@ export function AgentPanel({
           </small>
         </div>
         <ContextRing usage={usage} />
-        <small className="context-share">
-          {Math.round(contextShare(usage) * 100)}% do contexto
-        </small>
+        <div className="context-meter">
+          <small className="context-share">{Math.round(contextShare(usage) * 100)}% do contexto</small>
+          {today.tokens > 0 && (
+            <small
+              className="token-spend"
+              title="Tokens gastos hoje neste projeto; o valor em dólar é estimado pelos preços da API"
+            >
+              {formatTokens(today.tokens)} tokens hoje
+              {today.unpricedTokens < today.tokens && (
+                <>
+                  <br />
+                  {formatCost(today.costMicros)} estimado
+                </>
+              )}
+            </small>
+          )}
+        </div>
         <div className="panel-actions">
           {confirmsClear ? (
             <button
