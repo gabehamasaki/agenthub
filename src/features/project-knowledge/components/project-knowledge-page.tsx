@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MemoryBrain } from "./memory-brain";
 import {
   useDeleteMemory,
   useDeleteProjectSkill,
@@ -10,6 +11,7 @@ import {
 
 /** What is open on the right: a saved one by its title or name, or a new one (`key` null). */
 type Selection = { kind: "memory" | "skill"; key: string | null };
+type View = "list" | "brain";
 
 interface ProjectKnowledgePageProps {
   projectId: string;
@@ -20,6 +22,7 @@ export function ProjectKnowledgePage({ projectId }: ProjectKnowledgePageProps) {
   const memories = useMemories(projectId);
   const skills = useProjectSkills(projectId);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [view, setView] = useState<View>("list");
   const error = memories.error ?? skills.error;
   const isSelected = (kind: Selection["kind"], key: string) =>
     selection?.kind === kind && selection.key === key;
@@ -29,6 +32,19 @@ export function ProjectKnowledgePage({ projectId }: ProjectKnowledgePageProps) {
       <aside className="window document-list">
         <h2 className="window-title">Memória e skills</h2>
         {error && <p className="error">{error.message}</p>}
+        <div className="view-toggle" role="group" aria-label="Como ver a memória">
+          {(["list", "brain"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="button"
+              aria-pressed={view === option}
+              onClick={() => setView(option)}
+            >
+              {option === "list" ? "Lista" : "Cérebro"}
+            </button>
+          ))}
+        </div>
         <section className="prompt-group">
           <h3>Memória</h3>
           <ul>
@@ -75,22 +91,31 @@ export function ProjectKnowledgePage({ projectId }: ProjectKnowledgePageProps) {
           </button>
         </section>
       </aside>
-      {selection?.kind === "memory" && (
-        <MemoryForm
-          key={`memory:${selection.key}`}
-          projectId={projectId}
-          title={selection.key}
-          onClose={() => setSelection(null)}
-        />
-      )}
-      {selection?.kind === "skill" && (
-        <SkillForm
-          key={`skill:${selection.key}`}
-          projectId={projectId}
-          name={selection.key}
-          onClose={() => setSelection(null)}
-        />
-      )}
+      <div className="knowledge-detail" data-view={view}>
+        {view === "brain" && (
+          <MemoryBrain
+            memories={memories.data ?? []}
+            openTitle={selection?.kind === "memory" ? selection.key : null}
+            onOpen={(title) => setSelection({ kind: "memory", key: title })}
+          />
+        )}
+        {selection?.kind === "memory" && (
+          <MemoryForm
+            key={`memory:${selection.key}`}
+            projectId={projectId}
+            title={selection.key}
+            onClose={() => setSelection(null)}
+          />
+        )}
+        {selection?.kind === "skill" && (
+          <SkillForm
+            key={`skill:${selection.key}`}
+            projectId={projectId}
+            name={selection.key}
+            onClose={() => setSelection(null)}
+          />
+        )}
+      </div>
     </main>
   );
 }
@@ -119,6 +144,14 @@ function MemoryForm({ projectId, title: savedTitle, onClose }: MemoryFormProps) 
     >
       <h2 className="window-title">{savedTitle ?? "Nova nota"}</h2>
       <p>Todo guaxinim do projeto consulta estas notas antes de investigar algo. Uma nota por assunto.</p>
+      {saved && (
+        <p className="hint">
+          Escrita por {saved.author ?? "você"}.{" "}
+          {saved.recallCount === 0
+            ? "Nenhum guaxinim a consultou ainda."
+            : `Consultada ${saved.recallCount} ${saved.recallCount === 1 ? "vez" : "vezes"}.`}
+        </p>
+      )}
       <label>
         Título
         <input value={title} onChange={(event) => setTitle(event.target.value)} />
