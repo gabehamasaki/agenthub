@@ -717,7 +717,10 @@ enum ActivityDto {
     Idle,
     Thinking,
     #[serde(rename_all = "camelCase")]
-    UsingTool { tool_kind: ToolKindDto, title: String },
+    UsingTool {
+        tool_kind: ToolKindDto,
+        title: String,
+    },
     WritingHandoff,
 }
 
