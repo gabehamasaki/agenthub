@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{
-    AppHandle, Emitter, State, WebviewWindow,
+    AppHandle, Emitter, Manager, State, WebviewWindow,
     ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_updater::UpdaterExt;
@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto,
-        GitStatusDto, LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PlanLimitDto, ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto,
-        ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
-        WorkItemEditInput,
+        AgentDto, AgentInput, CliExtensionsDto, ContextUsageDto, DailySpendDto,
+        DownloadProgressDto, EntryDto, GitStatusDto, LiveAgentDto, MissingVoicesDto,
+        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
+        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -299,6 +299,24 @@ pub fn read_project_git(
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
     Ok(read_git_status(project.path())?.map(Into::into))
+}
+
+#[tauri::command(async)]
+pub fn list_cli_extensions(
+    app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<CliExtensionsDto, CommandError> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| CommandError::home_not_found(&error))?;
+    let found = application::cli_extensions::list_cli_extensions(
+        &**database,
+        ProjectId(project_id),
+        &home,
+    )?;
+    Ok(found.into())
 }
 
 #[tauri::command(async)]

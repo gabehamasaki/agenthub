@@ -1,4 +1,5 @@
 :root {
+  --title-bar: 32px;
   --lamp: #ffc94a;
   --lamp-shade: #d99a1f;
   /* Text over the lamp color, and over the selected name in the room. */
@@ -1438,7 +1439,7 @@ small {
 .office {
   display: grid;
   grid-template: auto minmax(0, 1fr) / 72px minmax(0, 1fr);
-  height: 100vh;
+  height: calc(100vh - var(--title-bar));
   overflow: hidden;
   /* Faint isometric floor, the same 2:1 tile as the room. */
   background:
@@ -1627,6 +1628,43 @@ small {
 .add-project:hover,
 .hire:hover {
   color: var(--text);
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  height: var(--title-bar);
+  border-bottom: 3px solid var(--line);
+  background: var(--bar);
+  user-select: none;
+}
+
+.title-bar-name {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font: 600 16px/1 var(--display);
+}
+
+.window-control {
+  align-self: stretch;
+  width: 46px;
+  border: 0;
+  border-left: 3px solid var(--line);
+  background: var(--key);
+  cursor: pointer;
+}
+
+.window-control:hover {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.window-control-close:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .top-bar {
@@ -2033,6 +2071,53 @@ dialog.window:not([open]) {
 /* With room to spare the answers use it instead of stopping at a narrow column. */
 .agent-panel[data-wide="true"] .markdown {
   max-width: 96ch;
+}
+
+/* The chat over the whole workspace, which the user asks for. Small windows do it by themselves. */
+.agent-panel[data-full="true"] {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: auto;
+  margin: 0;
+}
+
+/* Lines stay at a readable width, with the thread in the middle of a wide screen. */
+.agent-panel[data-full="true"] .thread-list {
+  align-items: center;
+}
+
+.agent-panel[data-full="true"] .thread-list > * {
+  width: 100%;
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .markdown {
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .composer {
+  padding-inline: max(14px, calc((100% - 110ch) / 2));
+}
+
+.agent-panel[data-full="true"] .permission {
+  align-self: center;
+  width: min(100% - 34px, 110ch);
+}
+
+@media (max-width: 900px) {
+  .agent-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: auto;
+    margin: 0;
+  }
+
+  /* Nothing to widen: the panel already has the whole window. */
+  .panel-actions [data-resize] {
+    display: none;
+  }
 }
 
 .agent-panel > .window-title {
@@ -2491,6 +2576,70 @@ dialog.window:not([open]) {
 .steps-summary {
   margin: 0;
 }
+
+.cli-extensions {
+  align-items: stretch;
+}
+
+.cli-extensions-intro {
+  max-width: 72ch;
+}
+
+.cli-extensions-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.cli-extensions-cli.claude .window-title {
+  box-shadow: inset 0 -4px var(--claude);
+}
+
+.cli-extensions-cli.antigravity .window-title {
+  box-shadow: inset 0 -4px var(--antigravity);
+}
+
+.cli-extensions-group h3 {
+  margin-bottom: 6px;
+  font: 600 17px/1.2 var(--display);
+}
+
+.cli-extensions-group h3 small {
+  color: var(--soft);
+}
+
+.cli-extensions-group ul {
+  display: grid;
+  gap: 6px;
+}
+
+.cli-extensions-group li {
+  padding: 7px 10px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+
+.cli-extensions-group li p {
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.cli-extension-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.cli-extension-origin {
+  padding: 1px 6px;
+  background: var(--bar);
+  font-size: 13px;
+  white-space: nowrap;
 
 .usage {
   align-items: stretch;
