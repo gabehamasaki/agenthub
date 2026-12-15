@@ -72,7 +72,7 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
         "INSERT INTO agents
                  (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
                   model, effort, voice, area, gender)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
              ON CONFLICT (id) DO UPDATE SET
                  name = excluded.name,
                  role_title = excluded.role_title,
