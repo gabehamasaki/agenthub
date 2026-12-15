@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
+import { imagePathsIn } from "../utils/image-paths";
+import { ImageStrip } from "./image-strip";
 import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
@@ -56,6 +58,7 @@ export function TaskThread({
     <article className="thread">
       {delegator && <small className="delegator">De {delegator}</small>}
       <p className="bubble">{task.description}</p>
+      <ImageStrip paths={imagePathsIn(task.description)} />
       {hasReply && (
         <div className="reply">
           {avatar}
@@ -128,6 +131,7 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
       return (
         <>
           <Markdown text={text} onOpenDocument={onOpenDocument} />
+          <ImageStrip paths={imagePathsIn(text)} />
           {choices.length > 0 && (
             <div className="choices" role="group" aria-label="Respostas sugeridas">
               {choices.map(({ label, isRecommended }) => (

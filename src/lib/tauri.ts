@@ -57,6 +57,7 @@ const MESSAGES: Record<string, string> = {
   notMainWindow: "Só a janela principal do AgentHub instala atualizações.",
   unsupportedImage: "Só dá para colar imagens png, jpg, gif ou webp.",
   emptyImage: "A imagem colada está vazia.",
+  imageTooLarge: "A imagem é grande demais para abrir aqui (mais de 15 MB).",
   attachmentNotSaved: "Não consegui guardar a imagem colada. Confira o espaço em disco.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
