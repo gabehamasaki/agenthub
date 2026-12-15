@@ -3666,3 +3666,21 @@ dialog.window:not([open]) {
   overflow: auto;
   padding: 16px 20px;
 }
+
+.review-send {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 3px solid var(--line);
+}
+
+.review-send label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.review-send select {
+  padding: 4px;
+}

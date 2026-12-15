@@ -9,7 +9,6 @@ import { useConversationEvents, useStartTask } from "../features/conversation/ap
 import { useWorkItemEvents } from "../features/board/api/work-items";
 import { useTeamEvents } from "../features/agents/api/agents";
 import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
-import { ReviewPage } from "../features/review/components/review-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
@@ -24,6 +23,7 @@ import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
 import { BoardPage } from "./board-page";
+import { ReviewScreen } from "./review-screen";
 import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
@@ -214,7 +214,7 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
-        {project && page === "review" && <ReviewPage key={project.id} projectId={project.id} />}
+        {project && page === "review" && <ReviewScreen project={project} onSent={(agentId) => openConversation(project.id, agentId)} />}
         {project && page === "extensions" && <CliExtensionsPage key={project.id} projectId={project.id} />}
         {project &&
           page !== "documents" &&
