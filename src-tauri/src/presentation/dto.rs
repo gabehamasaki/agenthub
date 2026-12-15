@@ -22,6 +22,7 @@ use crate::{
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
+        usage::DailySpend,
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
@@ -699,6 +700,41 @@ impl ContextUsageDto {
             agent_id: seat.agent_id.0,
             used_tokens: context.map(|context| context.used_tokens),
             limit_tokens: context.map(ContextUsage::limit_tokens),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailySpendDto {
+    day: String,
+    project_id: Uuid,
+    project_name: String,
+    agent_id: Uuid,
+    agent_name: String,
+    model: String,
+    input_tokens: u64,
+    output_tokens: u64,
+    cache_read_tokens: u64,
+    cache_write_tokens: u64,
+    /// Millionths of a dollar at API prices; `None` for a model without a known price.
+    estimated_cost_micros: Option<u64>,
+}
+
+impl From<DailySpend> for DailySpendDto {
+    fn from(daily: DailySpend) -> Self {
+        Self {
+            estimated_cost_micros: daily.spend.estimated_cost_micros(),
+            day: daily.day,
+            project_id: daily.project_id.0,
+            project_name: daily.project_name,
+            agent_id: daily.agent_id.0,
+            agent_name: daily.agent_name,
+            model: daily.spend.model,
+            input_tokens: daily.spend.input_tokens,
+            output_tokens: daily.spend.output_tokens,
+            cache_read_tokens: daily.spend.cache_read_tokens,
+            cache_write_tokens: daily.spend.cache_write_tokens,
         }
     }
 }

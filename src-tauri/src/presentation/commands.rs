@@ -9,10 +9,10 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
-        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput,
-        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto,
+        LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto,
+        ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto,
+        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -30,7 +30,8 @@ use crate::{
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            ProposalRepository, TaskRepository, TeamRepository, WorkItemRepository,
+            ProposalRepository, TaskRepository, TeamRepository, UsageRepository,
+            WorkItemRepository,
         },
         seat::Seat,
         task::TaskId,
@@ -368,6 +369,17 @@ pub fn list_context_usage(
         .iter()
         .map(|chat| ContextUsageDto::new(chat.seat, chat.context))
         .collect())
+}
+
+/// `days` counts back from now; `None` reads everything.
+#[tauri::command(async)]
+pub fn list_daily_spends(
+    database: State<'_, Arc<SqliteDatabase>>,
+    days: Option<u32>,
+    utc_offset_minutes: i32,
+) -> Result<Vec<DailySpendDto>, CommandError> {
+    let spends = database.daily_spends(days, utc_offset_minutes)?;
+    Ok(spends.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]
