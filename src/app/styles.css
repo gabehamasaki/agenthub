@@ -213,6 +213,7 @@ textarea {
 .form input,
 .form select,
 .form textarea,
+.board-bar select,
 .runner-toggle {
   width: 100%;
   min-width: 0;
@@ -225,6 +226,7 @@ textarea {
 
 /* The system draws its own list in gray, out of both palettes. */
 .form select,
+.board-bar select,
 .runner-toggle {
   appearance: none;
   padding-right: 34px;
@@ -1997,4 +1999,128 @@ dialog.window:not([open]) {
 
 .plan-connection .connected {
   font-weight: 600;
+}
+
+.board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 19px;
+  overflow: auto;
+}
+
+.board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.board-bar select {
+  width: 180px;
+}
+
+.board-bar .button {
+  margin-left: auto;
+}
+
+.board-empty {
+  color: var(--soft);
+}
+
+.board-columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 22px;
+  min-height: 0;
+}
+
+.board-column {
+  min-height: 0;
+}
+
+.board-column .window-title small {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.board-column ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.work-card {
+  --kind: var(--soft);
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-left: 6px solid var(--kind);
+  background: var(--well);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.work-card:hover {
+  filter: brightness(1.04);
+}
+
+.work-card small {
+  color: var(--soft);
+}
+
+.work-card[data-kind="epic"] {
+  --kind: var(--code-key);
+}
+
+.work-card[data-kind="story"] {
+  --kind: var(--code-value);
+}
+
+.work-card[data-kind="task"] {
+  --kind: var(--code-name);
+}
+
+.work-card[data-kind="bug"] {
+  --kind: var(--danger);
+}
+
+.work-kind {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.work-item-dialog {
+  width: min(520px, 100%);
+  margin: auto;
+  color: inherit;
+}
+
+.work-item-dialog::backdrop {
+  background: rgb(12 16 30 / 60%);
+}
+
+.work-children button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-children button:hover {
+  background: var(--bar);
 }
