@@ -121,7 +121,7 @@ const PROMPTS: &[Prompt] = &[
         id: "reporte",
         title: "Reportar",
         kind: PromptKind::Skill { only_ceo: false },
-        description: "Escrever a última mensagem de uma tarefa passada por um colega: feito, ficou \
+        description: "Entregar o relatório de uma tarefa passada por um colega: feito, ficou \
                       de fora, o que conferir e riscos.",
         placeholders: &[],
         default_text: include_str!("prompts/reporte.md"),

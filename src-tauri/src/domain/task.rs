@@ -48,12 +48,16 @@ pub struct Task {
     status: TaskStatus,
     /// The card of the board that this task carries out.
     work_item: Option<WorkItemId>,
+    /// What the assignee reported back, for whoever passed the task on.
+    report: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum TaskError {
     #[error("task description cannot be blank")]
     BlankDescription,
+    #[error("the report cannot be blank")]
+    BlankReport,
     #[error("task cannot change from its current status")]
     InvalidTransition,
 }
@@ -105,6 +109,7 @@ impl Task {
             description,
             status,
             work_item: None,
+            report: None,
         }
     }
 
@@ -117,6 +122,25 @@ impl Task {
 
     pub fn work_item(&self) -> Option<WorkItemId> {
         self.work_item
+    }
+
+    #[must_use]
+    pub fn with_report(mut self, report: Option<String>) -> Self {
+        self.report = report;
+        self
+    }
+
+    pub fn report(&self) -> Option<&str> {
+        self.report.as_deref()
+    }
+
+    pub fn write_report(&mut self, report: &str) -> Result<(), TaskError> {
+        let report = report.trim();
+        if report.is_empty() {
+            return Err(TaskError::BlankReport);
+        }
+        self.report = Some(report.to_owned());
+        Ok(())
     }
 
     pub fn start(&mut self) -> Result<(), TaskError> {
