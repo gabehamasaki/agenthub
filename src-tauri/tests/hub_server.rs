@@ -65,6 +65,10 @@ impl Delegation for Silence {
     fn report_back(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
         Ok(())
     }
+
+    fn ask_ceo(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
+        Ok(())
+    }
 }
 
 impl TurnObserver for Silence {
