@@ -777,11 +777,37 @@ async fn managers_plan_on_the_board_and_pass_cards_on() {
     assert!(card.contains("\"status\": \"in_progress\""), "{card}");
     assert!(card.contains("\"reporter\": \"Bento\""), "{card}");
 
-    let finished = json!({ "number": 2, "status": "done" });
+    let skipped = json!({ "number": 2, "status": "done" });
+    refusal(office.call(&office.zeca, "update_work_item", skipped).await);
+    let unexplained = json!({ "number": 2, "status": "testing" });
     office
-        .call(&office.zeca, "update_work_item", finished)
+        .call(&office.zeca, "update_work_item", unexplained)
         .await
         .unwrap();
+    let rejected = json!({ "number": 2, "status": "in_progress" });
+    refusal(
+        office
+            .call(&office.zeca, "update_work_item", rejected)
+            .await,
+    );
+    let rejected = json!({ "number": 2, "status": "in_progress", "reason": "falta o teste" });
+    office
+        .call(&office.zeca, "update_work_item", rejected)
+        .await
+        .unwrap();
+    let card = office
+        .call(&office.zeca, "list_work_items", json!({ "number": 2 }))
+        .await
+        .unwrap();
+    assert!(card.contains("Devolvido de testing"), "{card}");
+    assert!(card.contains("falta o teste"), "{card}");
+    for stage in ["testing", "ready_to_deploy", "done"] {
+        let step = json!({ "number": 2, "status": stage });
+        office
+            .call(&office.zeca, "update_work_item", step)
+            .await
+            .unwrap();
+    }
     let epic_of_the_ceo = json!({ "number": 1, "status": "done" });
     refusal(
         office
@@ -800,6 +826,10 @@ async fn managers_plan_on_the_board_and_pass_cards_on() {
             "work item",
             "work item",
             "delegation",
+            "work item",
+            "work item",
+            "work item",
+            "work item",
             "work item"
         ]
     );

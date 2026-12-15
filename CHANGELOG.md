@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- Os agentes agora seguem o pipeline do quadro: o card avança uma etapa por vez (a fazer, em andamento, em teste, pronto p/ deploy, feito) e não dá para pular. Quem confere pode devolver o card a "Em andamento" informando o motivo, que fica registrado na descrição. Você continua movendo os cards livremente.
+
 ## [1.18.0] - 2026-12-15
 
 ### Adicionado
