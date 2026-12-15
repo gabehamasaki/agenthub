@@ -14,6 +14,7 @@ use crate::{
         ports::{LoginError, RuntimeError, SpeechError},
         prompts::PromptError,
         read_aloud::ReadAloudError,
+        review_comments::ReviewError,
         task_runner::TaskRunnerError,
         team_choice::TeamChoiceError,
         update_agent::UpdateAgentError,
@@ -23,6 +24,7 @@ use crate::{
         agent::AgentError,
         project::{BriefError, ProjectError},
         repositories::RepositoryError,
+        review_comment::ReviewCommentError,
         task::TaskError,
         team::TeamError,
         work_item::WorkItemError,
@@ -329,6 +331,21 @@ impl From<HireTeamError> for CommandError {
             HireTeamError::TeamIsWorking => Self::new("teamIsWorking", &error),
             HireTeamError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<ReviewError> for CommandError {
+    fn from(error: ReviewError) -> Self {
+        let code = match &error {
+            ReviewError::ProjectNotFound => "projectNotFound",
+            ReviewError::NotFound => "reviewCommentNotFound",
+            ReviewError::Invalid(ReviewCommentError::BlankBody) => "blankComment",
+            ReviewError::Invalid(
+                ReviewCommentError::BlankPath | ReviewCommentError::InvalidLines,
+            ) => "invalidCommentLines",
+            ReviewError::Repository(_) => "storageFailure",
+        };
+        Self::new(code, &error)
     }
 }
 

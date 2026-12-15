@@ -35,4 +35,6 @@ export interface WorkItemEdit {
 export interface Person {
   id: string;
   name: string;
+  /** The sprite of the raccoon, shown next to the cards it holds. */
+  outfit: string;
 }

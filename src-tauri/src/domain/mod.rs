@@ -6,6 +6,7 @@ pub mod hiring;
 pub mod outfit;
 pub mod project;
 pub mod repositories;
+pub mod review_comment;
 pub mod seat;
 pub mod task;
 pub mod team;

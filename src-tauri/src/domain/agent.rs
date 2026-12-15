@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn each_agent_keeps_a_voice_until_one_is_chosen() {
         let team = TeamId(Uuid::new_v4());
-        let voices: Vec<_> = (0..40)
+        let voices: Vec<_> = (0..400)
             .map(|_| Agent::create(team, profile("Zeca")).unwrap().voice())
             .collect();
         assert!(Voice::ALL.iter().all(|voice| voices.contains(voice)));
