@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -95,6 +95,8 @@ pub struct TaskRunner<S, R, E> {
     floor: Mutex<Floor>,
     next_permission_id: AtomicU64,
     closing: AtomicBool,
+    /// Tasks that the app put back in the queue when it opened, with the agent to be told.
+    recovered: Mutex<HashSet<TaskId>>,
 }
 
 #[derive(Default)]
@@ -153,16 +155,46 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             floor: Mutex::default(),
             next_permission_id: AtomicU64::default(),
             closing: AtomicBool::default(),
+            recovered: Mutex::default(),
         }
     }
 
-    /// Closes tasks left behind by a previous run. Call once, before assigning work.
-    pub fn fail_interrupted_tasks(&self) -> Result<(), TaskRunnerError> {
+    /// Takes up the tasks that a previous run left open, because the app closed to update or
+    /// crashed: they go back to the queue and their agents start again. Tasks that the user
+    /// stopped are already cancelled, so they stay stopped. Call once, inside a Tokio runtime.
+    pub fn recover_tasks(self: &Arc<Self>) -> Result<usize, TaskRunnerError> {
+        let mut agents = Vec::new();
+        let mut waiting = Vec::new();
+        let mut recovered = self.recovered.lock().expect("a recovery panicked");
         for mut task in self.store.unfinished_tasks()? {
-            task.fail(TaskFailure::Interrupted)?;
-            self.store.save_task(&task)?;
+            match task.status() {
+                TaskStatus::Running => task.recover()?,
+                TaskStatus::Queued => {}
+                TaskStatus::Waiting => {
+                    waiting.push(task.id());
+                    continue;
+                }
+                _ => continue,
+            }
+            self.save_task(&task)?;
+            recovered.insert(task.id());
+            agents.push(task.seat().agent_id);
         }
-        Ok(())
+        let count = recovered.len();
+        drop(recovered);
+        agents.dedup();
+        for agent_id in agents {
+            self.wake(agent_id)?;
+        }
+        // Whoever delegated may have lost the wake-up that the last result would have given.
+        for task_id in waiting {
+            self.resume_if_answered(task_id)?;
+        }
+        Ok(count)
+    }
+
+    pub fn recovered_count(&self) -> usize {
+        self.recovered.lock().expect("a recovery panicked").len()
     }
 
     /// Queues the task and wakes the agent up. Must be called inside a Tokio runtime.
@@ -510,6 +542,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .run_turn(request, cancel.clone(), Arc::clone(&recorder))
             .await;
         recorder.finish()?;
+        // The task stays as it was, to be recovered when the app opens again.
+        if self.closing.load(Ordering::Relaxed) && matches!(outcome, Ok(TurnOutcome::Cancelled)) {
+            return Ok(());
+        }
         let completed = matches!(outcome, Ok(TurnOutcome::Completed));
         match outcome {
             Ok(TurnOutcome::Completed) if self.has_passed_on(&task, answered.len())? => {
@@ -540,7 +576,19 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     }
 
     fn first_prompt(&self, task: &Task, agent: &Agent) -> Result<String, RepositoryError> {
-        let prompt = name_requested_skills(task.description(), agent.is_ceo());
+        let mut prompt = name_requested_skills(task.description(), agent.is_ceo());
+        if self
+            .recovered
+            .lock()
+            .expect("a recovery panicked")
+            .contains(&task.id())
+        {
+            prompt = format!(
+                "O AgentHub foi fechado enquanto você trabalhava nesta tarefa e acabou de abrir \
+                 de novo. Veja o que já foi feito e continue de onde parou, sem refazer o que \
+                 está pronto.\n\n{prompt}"
+            );
+        }
         let Some(origin) = task.origin() else {
             return Ok(prompt);
         };
