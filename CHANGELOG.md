@@ -4,7 +4,9 @@ Todas as mudanças notáveis do AgentHub ficam neste arquivo, da versão mais no
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-Ao mesclar um PR, adicione uma linha em `## [Não lançado]
+Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa (Adicionado, Alterado, Corrigido, Desempenho). Ao lançar, renomeie essa seção para `## [X.Y.Z] - AAAA-MM-DD`: o texto dela vira o corpo da release no GitHub.
+
+## [Não lançado]
 
 ### Desempenho
 
