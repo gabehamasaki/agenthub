@@ -9,6 +9,7 @@ use crate::domain::{
     project::{Project, ProjectId},
     seat::Seat,
     task::Task,
+    team::TeamId,
     usage::TokenSpend,
     voice::Voice,
     work_item::WorkItem,
@@ -168,6 +169,8 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn project_changed(&self, project: &Project);
     fn proposal_changed(&self, project_id: ProjectId);
     fn work_item_changed(&self, item: &WorkItem);
+    /// Someone of the team changed manager, area or role.
+    fn team_changed(&self, team_id: TeamId);
 }
 
 /// The models that each CLI offers.

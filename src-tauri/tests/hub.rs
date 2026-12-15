@@ -15,6 +15,7 @@ use agenthub_lib::{
         task_runner::TaskRunnerError,
         team_choice::TeamChoice,
     },
+    domain::team::TeamId,
     domain::{
         agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
@@ -87,6 +88,9 @@ impl OfficeEvents for RecordedEvents {
     }
     fn work_item_changed(&self, _: &WorkItem) {
         self.0.lock().unwrap().push("work item");
+    }
+    fn team_changed(&self, _: TeamId) {
+        self.0.lock().unwrap().push("team");
     }
 }
 

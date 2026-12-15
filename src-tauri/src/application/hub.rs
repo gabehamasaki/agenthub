@@ -325,6 +325,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 .map_err(|error| refuse(error.to_string()))?;
         }
         AgentRepository::save(&*self.store, &member)?;
+        self.events.team_changed(project.team_id());
         Ok(format!(
             "{} is now {}, in the area {}, reporting to {}.",
             member.profile().name,

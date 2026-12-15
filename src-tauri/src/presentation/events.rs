@@ -13,6 +13,7 @@ use crate::{
         project::{Project, ProjectId},
         seat::Seat,
         task::Task,
+        team::TeamId,
         work_item::WorkItem,
     },
     infrastructure::models::CachedModels,
@@ -57,6 +58,10 @@ impl OfficeEvents for TauriEvents {
 
     fn work_item_changed(&self, item: &WorkItem) {
         self.emit("work-item-changed", WorkItemDto::from(item));
+    }
+
+    fn team_changed(&self, team_id: TeamId) {
+        self.emit("team-changed", team_id.0);
     }
 }
 

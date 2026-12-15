@@ -1,4 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect } from "react";
 import { callCommand } from "../../../lib/tauri";
 import type { Agent, AgentInput } from "../types/agent";
 import { contextUsageKey } from "./context-usage";
@@ -24,6 +26,19 @@ export function useAgentsOfTeams(teamIds: string[]) {
       error: teams.find(({ error }) => error)?.error ?? null,
     }),
   });
+}
+
+/** Mount once: agents reorganize their team. */
+export function useTeamEvents() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const listening = listen<string>("team-changed", ({ payload: teamId }) => {
+      void queryClient.invalidateQueries({ queryKey: agentsKey(teamId) });
+    });
+    return () => {
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [queryClient]);
 }
 
 /** Creates the agent, or updates it when `agentId` is given. */
