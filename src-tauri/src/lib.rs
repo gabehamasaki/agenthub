@@ -175,6 +175,7 @@ pub fn run() {
             commands::list_daily_spends,
             commands::answer_permission,
             commands::set_permissions,
+            commands::set_cycle_cost_cap,
             commands::list_models,
             commands::list_plan_limits,
             commands::install_cli,

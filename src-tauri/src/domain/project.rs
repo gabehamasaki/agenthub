@@ -16,6 +16,8 @@ pub struct Project {
     /// `None` until the CEO or the user describes the project.
     brief: Option<ProjectBrief>,
     permissions: Permissions,
+    /// The most a cycle may cost, estimated, in millionths of a dollar. `None`: no limit.
+    cycle_cost_cap_micros: Option<u64>,
 }
 
 /// What the agents of a project may do without asking the user.
@@ -120,7 +122,22 @@ impl Project {
             path,
             brief,
             permissions,
+            cycle_cost_cap_micros: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_cycle_cost_cap(mut self, micros: Option<u64>) -> Self {
+        self.cycle_cost_cap_micros = micros;
+        self
+    }
+
+    pub fn set_cycle_cost_cap(&mut self, micros: Option<u64>) {
+        self.cycle_cost_cap_micros = micros.filter(|micros| *micros > 0);
+    }
+
+    pub fn cycle_cost_cap(&self) -> Option<u64> {
+        self.cycle_cost_cap_micros
     }
 
     pub fn assign_team(&mut self, team_id: TeamId) {

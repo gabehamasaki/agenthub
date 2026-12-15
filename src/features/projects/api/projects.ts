@@ -18,6 +18,8 @@ export interface Project {
   brief: ProjectBrief | null;
   /** What the agents may do without asking. */
   permissions: Permissions;
+  /** Estimated, in millionths of a dollar. Absent: no limit. */
+  cycleCostCapMicros: number | null;
 }
 
 export type Permissions = "ask" | "insideProject" | "everything";
@@ -69,6 +71,14 @@ export function useSetPermissions(projectId: string) {
   return useMutation({
     mutationFn: (permissions: Permissions) =>
       callCommand<Project>("set_permissions", { projectId, permissions }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+  });
+}
+
+export function useSetCycleCostCap(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (micros: number | null) => callCommand<Project>("set_cycle_cost_cap", { projectId, micros }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
   });
 }

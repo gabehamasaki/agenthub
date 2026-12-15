@@ -10,6 +10,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Limite de custo por ciclo, opcional e por projeto (nos detalhes do projeto, desligado por padrão): quando o custo estimado do ciclo chega no limite, o ciclo para e avisa na conversa de quem recebeu o pedido. Para continuar, suba o limite e peça de novo.
+
+### Adicionado
+
 - Campo "testado por" nos cards: é preenchido quando o QA (ou quem testa) realmente pega a tarefa do card em teste, não enquanto ela espera na fila. O card em teste mostra "esperando quem teste" ou "sendo testado por X", e o nome fica depois que o card passa. Se o card volta para ser corrigido, o campo zera.
 
 ### Alterado
