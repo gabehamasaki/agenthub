@@ -26,7 +26,7 @@ fn as_whisper_audio(wav: &[u8]) -> Vec<f32> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "downloads about 400 MB"]
+#[ignore = "downloads about 750 MB"]
 async fn what_an_agent_says_can_be_dictated_back() {
     let folder = PathBuf::from(std::env::var("AGENTHUB_VOICE_DIR").unwrap());
     let kit = VoiceKit::new(folder);
