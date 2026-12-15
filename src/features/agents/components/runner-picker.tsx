@@ -14,6 +14,8 @@ type Runner = Pick<AgentInput, "provider" | "model">;
 
 interface RunnerPickerProps {
   value: Runner;
+  /** The CLIs the user is logged in to. The chosen one is always offered. */
+  providers: Provider[];
   onChange: (value: Runner) => void;
 }
 
@@ -25,7 +27,7 @@ function describe({ provider, model }: Runner, chosen: Model | undefined): strin
 }
 
 /** The CLI, its model and the model's effort, each column opening beside the previous one. */
-export function RunnerPicker({ value, onChange }: RunnerPickerProps) {
+export function RunnerPicker({ value, providers, onChange }: RunnerPickerProps) {
   const { provider, model } = value;
   const labelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -73,7 +75,9 @@ export function RunnerPicker({ value, onChange }: RunnerPickerProps) {
       {isOpen && (
         <div className="runner-columns">
           <div role="group" aria-label="CLI">
-            {(Object.keys(PROVIDER_LABELS) as Provider[]).map((id) => (
+            {(Object.keys(PROVIDER_LABELS) as Provider[])
+              .filter((id) => id === provider || providers.includes(id))
+              .map((id) => (
               <Option
                 key={id}
                 label={PROVIDER_LABELS[id]}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PixelIcon } from "../../../components/pixel-icon";
 import { useDownloadProgress, useInstallDictation, useMissingDictation, useTranscribe } from "../api/voice";
 import { describeMicrophoneError, type Recording, startRecording } from "../utils/recorder";
 import { DownloadOffer } from "./download-offer";
@@ -79,19 +80,27 @@ export function DictationButton({ onText }: DictationButtonProps) {
         </p>
       )}
       {recording ? (
-        <button type="button" className="button dictate" aria-pressed="true" onClick={() => void stop()}>
-          Parar {minutes}
+        <button
+          type="button"
+          className="button dictate"
+          aria-pressed="true"
+          aria-label={`Parar de ditar, ${minutes}`}
+          title="Parar de ditar"
+          onClick={() => void stop()}
+        >
+          <PixelIcon name="stop" /> {minutes}
         </button>
       ) : (
         <button
           type="button"
           className="button dictate"
           aria-pressed="false"
+          aria-label="Ditar"
           disabled={transcribe.isPending || install.isPending || missing.isPending}
-          title="Fale e clique de novo para parar. O texto aparece aqui para você revisar."
+          title="Ditar: fale e clique de novo para parar. O texto aparece aqui para você revisar."
           onClick={start}
         >
-          {transcribe.isPending ? "Entendendo…" : "Ditar"}
+          {transcribe.isPending ? "Entendendo…" : <PixelIcon name="microphone" />}
         </button>
       )}
     </>

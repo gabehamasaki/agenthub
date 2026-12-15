@@ -260,6 +260,10 @@ impl Office {
         };
         let events = RecordedEvents::default();
         let runner = TaskRunner::new(Arc::clone(&db), runtime.clone(), events.clone());
+        // Most tests are about asking, which a new project skips.
+        for asking in [&project, &other_project] {
+            runner.allow_everything(asking.id(), false).unwrap();
+        }
         Self {
             _directory: directory,
             db,

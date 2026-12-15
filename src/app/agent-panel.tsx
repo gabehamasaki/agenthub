@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PixelIcon } from "../components/pixel-icon";
 import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
@@ -7,6 +8,7 @@ import { Face } from "../features/agents/components/face";
 import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/types/agent";
 import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
+import { useConnectedProviders } from "../features/plans/api/plans";
 import { useAllowEverything } from "../features/projects/api/projects";
 import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
@@ -42,6 +44,7 @@ export function AgentPanel({
   const prompts = usePrompts();
   const ceo = useCeo();
   const allowEverything = useAllowEverything(projectId);
+  const providers = useConnectedProviders();
   const isCeo = agent.teamId === null;
   const permission = live?.permissions[0];
   const nameOf = (agentId: string) =>
@@ -66,8 +69,13 @@ export function AgentPanel({
           {Math.round(contextShare(usage) * 100)}% do contexto
         </small>
         <div className="panel-actions">
-          <button type="button" onClick={() => setIsWide(!isWide)}>
-            {isWide ? "Estreitar" : "Alargar"}
+          <button
+            type="button"
+            aria-label={isWide ? "Estreitar painel" : "Alargar painel"}
+            title={isWide ? "Estreitar painel" : "Alargar painel"}
+            onClick={() => setIsWide(!isWide)}
+          >
+            <PixelIcon name={isWide ? "collapse" : "expand"} />
           </button>
           <button type="button" className="close" aria-label="Fechar painel" onClick={onClose}>
             ×
@@ -84,7 +92,7 @@ export function AgentPanel({
       </div>
       {tab === "profile" ? (
         <div className="panel-form">
-          <AgentForm teamId={agent.teamId} team={team} agent={agent} />
+          <AgentForm teamId={agent.teamId} team={team} agent={agent} providers={providers} />
         </div>
       ) : (
         <Conversation

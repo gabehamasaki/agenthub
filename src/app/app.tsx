@@ -8,7 +8,7 @@ import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents } from "../features/conversation/api/conversation";
 import { useWorkItemEvents } from "../features/board/api/work-items";
 import { DocumentReader } from "../features/documents/components/document-reader";
-import { usePlanAccess } from "../features/plans/api/plans";
+import { useConnectedProviders } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
 import { type Project, useProjectEvents, useProjects } from "../features/projects/api/projects";
 import { NewProjectDialog } from "../features/projects/components/new-project-dialog";
@@ -56,7 +56,7 @@ export function App() {
   const liveAgents = useLiveAgents();
   const projects = useProjects();
   const ceo = useCeo();
-  const access = usePlanAccess();
+  const providers = useConnectedProviders();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [page, setPage] = useState<Page>("room");
   const [panel, setPanel] = useState<string | null>(null);
@@ -105,7 +105,8 @@ export function App() {
           <ThemeToggle />
         </header>
         {isPrepared ? (
-          <CeoCreation provider={access.claude || !access.antigravity ? "claude" : "antigravity"} />
+          // Starts again once the logins are read, so it never begins with a CLI the user has no login for.
+          <CeoCreation key={providers.join()} providers={providers} />
         ) : (
           <OfficeSetup
             onDone={() => {
