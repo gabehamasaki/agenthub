@@ -109,6 +109,7 @@ pub fn run() {
             commands::cycle_report,
             commands::list_working_agents,
             commands::list_context_usage,
+            commands::list_daily_spends,
             commands::answer_permission,
             commands::allow_everything,
             commands::list_models,
