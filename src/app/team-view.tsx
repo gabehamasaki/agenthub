@@ -1,3 +1,4 @@
+import { Whiteboard } from "../components/whiteboard";
 import { useAgents } from "../features/agents/api/agents";
 import { useCeo } from "../features/agents/api/ceo";
 import { useContextUsage } from "../features/agents/api/context-usage";
@@ -87,7 +88,7 @@ export function TeamView({
       <main className="stage">
         {error && <p className="error app-error">{error.message}</p>}
         {page === "orgChart" && (
-          <div className="stage-scroll">
+          <Whiteboard label="Zoom do organograma">
             <OrgChart
               agents={chart}
               liveAgents={live}
@@ -98,7 +99,7 @@ export function TeamView({
             />
             <DelegationFlow items={workItems.data ?? []} people={everyone} />
             {hiring}
-          </div>
+          </Whiteboard>
         )}
         {page === "room" && <div className="stage-notice">{hiring}</div>}
         {page === "room" && boss && (

@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- O escritório e o organograma agora funcionam como um whiteboard: arraste para mover para qualquer lado e use Ctrl com a roda (ou o pinch) para aproximar e afastar à vontade, de 10% a 2000%, sem barras de rolagem nem limite de borda. No escritório, os nomes somem quando o zoom fica muito baixo.
+
 ## [1.10.0] - 2026-12-15
 
 ### Adicionado
