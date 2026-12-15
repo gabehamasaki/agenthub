@@ -124,6 +124,13 @@ impl Meeting {
         }
     }
 
+    /// Ends the meeting without handing anything to the team. Whatever minutes there are stay.
+    pub fn close(&mut self) -> Result<(), MeetingError> {
+        self.ensure_open()?;
+        self.status = MeetingStatus::Closed;
+        Ok(())
+    }
+
     pub fn approve_minutes(&mut self) -> Result<(), MeetingError> {
         self.ensure_open()?;
         if self.minutes.is_none() {
@@ -221,5 +228,15 @@ mod tests {
         assert_eq!(meeting.propose_minutes("y"), Err(MeetingError::Closed));
         meeting.discard_minutes();
         assert_eq!(meeting.minutes(), Some("Decidido: B"));
+    }
+
+    #[test]
+    fn the_owner_can_end_the_meeting_without_minutes_or_handing_anything_over() {
+        let mut meeting = Meeting::open(ProjectId(Uuid::new_v4()), "x", participants()).unwrap();
+        meeting.propose_minutes("Rascunho").unwrap();
+        meeting.close().unwrap();
+        assert_eq!(meeting.status(), MeetingStatus::Closed);
+        assert_eq!(meeting.minutes(), Some("Rascunho"));
+        assert_eq!(meeting.close(), Err(MeetingError::Closed));
     }
 }

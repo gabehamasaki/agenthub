@@ -11,7 +11,7 @@ import { useStartTask } from "../features/conversation/api/conversation";
 import { cycleReportKey, readCycleReport } from "../features/conversation/api/cycle-report";
 import { CycleReport } from "../features/conversation/components/cycle-report";
 import type { Task } from "../features/conversation/types/conversation";
-import type { Choice } from "../features/conversation/utils/choices";
+import type { Choice } from "../utils/choices";
 import { describeFailure } from "../features/conversation/utils/describe-failure";
 import { finishMessage } from "../features/conversation/utils/finish-message";
 import type { Project } from "../features/projects/api/projects";
