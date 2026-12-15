@@ -12,6 +12,11 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Anexos nos cards do quadro: os agentes (ferramenta `attach_document`) e você anexam documentos em Markdown, como o PRD de um épico ou o TDD de uma história, e eles aparecem no card.
 
+### Alterado
+
+- No chat, os arquivos editados pelo agente aparecem como mini cards (nome, caminho e linhas +/-) fora do bloco recolhido de passos; clique no card para ver o diff.
+- Onde a interface mostrava o nome da CLI (Claude Code, Antigravity), agora aparece o logo oficial de cada uma, com o nome no tooltip.
+
 ## [1.11.0] - 2026-12-15
 
 ### Adicionado
