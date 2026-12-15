@@ -615,9 +615,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             recorder.finish()?;
             // The chat went past its limit: the turn was stopped so the agent can write its note.
             let overflowed = recorder.overflowed.load(Ordering::Relaxed);
-            if overflowed
-                && !cancel.is_cancelled()
-                && matches!(outcome, Ok(TurnOutcome::Cancelled))
+            if overflowed && !cancel.is_cancelled() && matches!(outcome, Ok(TurnOutcome::Cancelled))
             {
                 compacted = self
                     .renew_chat_if_full(&agent, &project, task.id(), cancel.clone())

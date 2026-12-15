@@ -1118,7 +1118,10 @@ async fn a_chat_that_overflows_stops_the_work_and_goes_on_in_a_new_chat() {
     // The new chat has started, so the rest is over.
     assert!(office.runner.working_agents().is_empty());
     let live = office.events.0.lock().unwrap();
-    assert!(live.iter().any(|live| live.activity == AgentActivity::WritingHandoff));
+    assert!(
+        live.iter()
+            .any(|live| live.activity == AgentActivity::WritingHandoff)
+    );
 }
 
 #[tokio::test]
@@ -1166,7 +1169,9 @@ async fn an_agent_at_work_keeps_its_chat() {
     let office = Office::open();
     office.assign(&office.zeca, "wait");
     office
-        .until("the agent works", || !office.runner.working_agents().is_empty())
+        .until("the agent works", || {
+            !office.runner.working_agents().is_empty()
+        })
         .await;
 
     let refused = office.runner.clear_chat(office.seat(&office.zeca));

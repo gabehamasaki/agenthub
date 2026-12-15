@@ -86,12 +86,14 @@ impl ConversationRepository for SqliteDatabase {
         Ok(self
             .connection()
             .query_row(
-                &format!("SELECT entry.content
+                &format!(
+                    "SELECT entry.content
                  FROM conversation_entries AS entry
                  JOIN tasks AS task ON task.id = entry.task_id
                  WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND entry.kind = 'handoff'
                        AND {VISIBLE_SINCE_CLEAR}
-                 ORDER BY entry.rowid DESC LIMIT 1"),
+                 ORDER BY entry.rowid DESC LIMIT 1"
+                ),
                 seat_params(seat),
                 |row| row.get(0),
             )

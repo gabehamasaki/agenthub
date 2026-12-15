@@ -152,11 +152,25 @@ impl CliPlans {
     /// Ends every process left open.
     pub async fn shut_down(&self) {
         self.logins.lock().await.clear();
+        self.close_claude_feed().await;
+    }
+
+    async fn close_claude_feed(&self) {
         let Some(feed) = self.claude_feed.lock().await.take() else {
             return;
         };
         feed.connection.abort();
         let _ = feed.connection.await;
+    }
+
+    /// Claude keeps the numbers it gave for about a minute, so right after the plan was spent a
+    /// connection that is already open answers with old ones. A new connection gets the current
+    /// ones, at the cost of a few seconds.
+    pub async fn fresh_limits(&self, provider: Provider) -> Result<Vec<PlanLimit>, RuntimeError> {
+        if provider == Provider::Claude {
+            self.close_claude_feed().await;
+        }
+        self.limits(provider).await
     }
 
     async fn claude_limits(&self, program: &Path) -> Result<Vec<PlanLimit>, RuntimeError> {
