@@ -4479,6 +4479,103 @@ button.note-link {
   resize: none;
 }
 
+.meeting-room {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 19px;
+  min-width: 0;
+  padding: 19px;
+  overflow: auto;
+}
+
+.meeting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.meeting-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-list li button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  width: 100%;
+  text-align: left;
+}
+
+.meeting-list li button[aria-current="true"] {
+  font-weight: bold;
+}
+
+.meeting-room {
+  align-items: start;
+}
+
+.meeting-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 760px;
+}
+
+.meeting-form {
+  min-width: 320px;
+}
+
+.meeting-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-messages li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.meeting-messages li[data-owner="true"] {
+  align-self: flex-end;
+}
+
+.meeting-minutes {
+  padding: 12px;
+  border: 2px solid currentColor;
+}
+
+.meeting-compose textarea {
+  width: 100%;
+}
+
+.meeting-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.meeting-form .meeting-guest {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.meeting-form .meeting-guest input {
+  width: auto;
+}
+
 .comments {
   display: grid;
   gap: 8px;
