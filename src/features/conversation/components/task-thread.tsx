@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
+import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
 import { groupSteps, type ToolEntry } from "../utils/steps";
@@ -71,19 +72,23 @@ export function TaskThread({
                   <button
                     type="button"
                     className="button quiet"
+                    aria-label="Cancelar tarefa"
+                    title="Cancelar tarefa"
                     disabled={cancelTask.isPending}
                     onClick={() => cancelTask.mutate(task.id)}
                   >
-                    Cancelar tarefa
+                    <PixelIcon name="stop" />
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="button quiet"
+                    aria-label="Enviar de novo"
+                    title="Enviar de novo"
                     disabled={assignTask.isPending}
                     onClick={() => assignTask.mutate(task.description)}
                   >
-                    Enviar de novo
+                    <PixelIcon name="retry" />
                   </button>
                 )}
               </footer>

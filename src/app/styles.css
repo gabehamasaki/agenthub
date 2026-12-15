@@ -2052,3 +2052,22 @@ dialog.window:not([open]) {
     font-size: 21px;
   }
 }
+
+.pixel-icon {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.button:has(> .pixel-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.button.quiet > .pixel-icon,
+.panel-actions .pixel-icon {
+  width: 14px;
+  height: 14px;
+}

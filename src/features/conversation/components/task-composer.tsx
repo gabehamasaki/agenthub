@@ -1,4 +1,5 @@
 import { type ComponentType, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useProjectFiles } from "../api/conversation";
 import { completeMention, findMention, type Mention } from "../utils/mention";
 
@@ -176,8 +177,14 @@ export function TaskComposer({
         onKeyDown={onKeyDown}
       />
       {Dictation && <Dictation onText={insert} />}
-      <button type="submit" className="button primary" disabled={assignTask.isPending}>
-        Enviar
+      <button
+        type="submit"
+        className="button primary"
+        aria-label="Enviar"
+        title="Enviar (Enter)"
+        disabled={assignTask.isPending}
+      >
+        <PixelIcon name="send" />
       </button>
     </form>
   );

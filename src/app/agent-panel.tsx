@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PixelIcon } from "../components/pixel-icon";
 import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
@@ -66,8 +67,13 @@ export function AgentPanel({
           {Math.round(contextShare(usage) * 100)}% do contexto
         </small>
         <div className="panel-actions">
-          <button type="button" onClick={() => setIsWide(!isWide)}>
-            {isWide ? "Estreitar" : "Alargar"}
+          <button
+            type="button"
+            aria-label={isWide ? "Estreitar painel" : "Alargar painel"}
+            title={isWide ? "Estreitar painel" : "Alargar painel"}
+            onClick={() => setIsWide(!isWide)}
+          >
+            <PixelIcon name={isWide ? "collapse" : "expand"} />
           </button>
           <button type="button" className="close" aria-label="Fechar painel" onClick={onClose}>
             ×
