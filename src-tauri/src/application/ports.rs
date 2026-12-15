@@ -1,4 +1,4 @@
-use std::{future::Future, path::PathBuf, sync::Arc};
+use std::{future::Future, path::PathBuf, sync::Arc, time::Duration};
 
 use tokio_util::sync::CancellationToken;
 
@@ -277,4 +277,30 @@ pub trait Speech {
         text: &str,
         voice: Voice,
     ) -> impl Future<Output = Result<Vec<u8>, SpeechError>> + Send;
+}
+
+/// One run of Godot without a window, which ends by itself.
+pub struct GodotRun {
+    pub executable: PathBuf,
+    /// The folder that has `project.godot`.
+    pub project_directory: PathBuf,
+    /// `res://path/to/scene.tscn`.
+    pub scene: String,
+    /// Godot quits after this many frames.
+    pub frames: u32,
+    /// Godot is killed after this long, if it did not quit.
+    pub timeout: Duration,
+}
+
+pub struct GodotOutput {
+    /// `None` when Godot was killed.
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
+    pub took: Duration,
+    /// What Godot printed, errors included.
+    pub log: String,
+}
+
+pub trait GodotRunner: Send + Sync {
+    fn run(&self, run: &GodotRun) -> Result<GodotOutput, String>;
 }
