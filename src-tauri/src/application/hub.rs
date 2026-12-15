@@ -36,6 +36,7 @@ const USE_SKILL: &str = "use_skill";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const DELEGATE_TASK: &str = "delegate_task";
+const UPDATE_TEAM_MEMBER: &str = "update_team_member";
 const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
 const UPDATE_WORK_ITEM: &str = "update_work_item";
@@ -51,6 +52,7 @@ pub const TOOL_NAMES: &[&str] = &[
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
     DELEGATE_TASK,
+    UPDATE_TEAM_MEMBER,
 ];
 
 pub struct HubTool {
@@ -172,6 +174,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         }
         if !reports.is_empty() {
             tools.push(delegate_task_tool(&reports));
+            tools.push(update_team_member_tool(is_ceo));
         }
         Ok(tools)
     }
@@ -184,6 +187,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             LIST_FILES => list_files(&project),
             USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
+            UPDATE_TEAM_MEMBER => {
+                self.update_team_member(&agent, &project, read_arguments(arguments)?)
+            }
             LIST_WORK_ITEMS => self.list_work_items(&project, &read_arguments(arguments)?),
             CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
             UPDATE_WORK_ITEM => self.update_work_item(&agent, &project, read_arguments(arguments)?),
@@ -252,6 +258,81 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             "{} has the task. End your turn when you have nothing else to pass on: you get a \
              message with the results once everyone finishes.",
             input.to
+        ))
+    }
+
+    /// The CEO reorganizes anyone; a manager only the people below them, and only under their own branch.
+    fn update_team_member(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: TeamMemberInput,
+    ) -> Result<String, HubError> {
+        let team = self.store.list_by_team(project.team_id())?;
+        let refuse = |reason: String| HubError::Refused(reason);
+        let mut member = team
+            .iter()
+            .find(|member| member.profile().name == input.name)
+            .cloned()
+            .ok_or_else(|| refuse(format!("nobody is called {} in this team", input.name)))?;
+        // The branch of the agent: everyone below them, at any depth.
+        let mut branch = vec![agent.id()];
+        loop {
+            let deeper: Vec<_> = team
+                .iter()
+                .filter(|other| other.reports_to().is_some_and(|id| branch.contains(&id)))
+                .map(Agent::id)
+                .filter(|id| !branch.contains(id))
+                .collect();
+            if deeper.is_empty() {
+                break;
+            }
+            branch.extend(deeper);
+        }
+        let is_ceo = agent.is_ceo();
+        if !is_ceo && !branch.contains(&member.id()) {
+            return Err(refuse(format!("{} is not below you", input.name)));
+        }
+        let mut profile = member.profile().clone();
+        if let Some(role) = input.role {
+            profile.role_title = role;
+        }
+        if let Some(area) = input.area {
+            profile.area = Some(area);
+        }
+        member
+            .change_profile(profile)
+            .map_err(|error| refuse(error.to_string()))?;
+        if let Some(manager_name) = input.reports_to {
+            let manager = match manager_name.as_str() {
+                name if name == agent.profile().name && is_ceo => None,
+                name => Some(
+                    team.iter()
+                        .find(|other| other.profile().name == name)
+                        .ok_or_else(|| refuse(format!("nobody is called {name} in this team")))?,
+                ),
+            };
+            if !is_ceo && !manager.is_none_or(|other| branch.contains(&other.id())) {
+                return Err(refuse(
+                    "you can only move people under you or your reports".into(),
+                ));
+            }
+            if !is_ceo && manager.is_none() {
+                return Err(refuse("only the CEO can send someone to the top".into()));
+            }
+            member
+                .change_manager(manager.map(Agent::id), &team)
+                .map_err(|error| refuse(error.to_string()))?;
+        }
+        AgentRepository::save(&*self.store, &member)?;
+        Ok(format!(
+            "{} is now {}, in the area {}, reporting to {}.",
+            member.profile().name,
+            member.profile().role_title,
+            member.profile().area.as_deref().unwrap_or("none"),
+            team.iter()
+                .find(|other| Some(other.id()) == member.reports_to())
+                .map_or("the CEO", |other| other.profile().name.as_str()),
         ))
     }
 
@@ -643,6 +724,38 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
     }
 }
 
+fn update_team_member_tool(is_ceo: bool) -> HubTool {
+    let scope = if is_ceo {
+        "anyone in the team, and may name the CEO (yourself) in reportsTo to put someone at the top"
+    } else {
+        "only people below you, and only under you or one of your reports"
+    };
+    HubTool {
+        name: UPDATE_TEAM_MEMBER,
+        description: format!(
+            "Reorganizes the org chart: changes who someone reports to, their area or their role \
+             title. You may change {scope}. Send only what changes. Nobody may report to \
+             themselves or to one of their own reports. Use view_project to see the current chart."
+        ),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "description": "Name of the person to change" },
+                "reportsTo": {
+                    "type": "string",
+                    "description": "Name of the new manager",
+                },
+                "area": {
+                    "type": "string",
+                    "description": "New area, such as Engenharia. Empty takes them out of any area",
+                },
+                "role": { "type": "string", "description": "New role title" },
+            },
+            "required": ["name"],
+        }),
+    }
+}
+
 const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
 const STATUSES: [&str; 5] = ["todo", "in_progress", "testing", "ready_to_deploy", "done"];
 
@@ -854,6 +967,15 @@ struct DelegationInput {
     to: String,
     task: String,
     item: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TeamMemberInput {
+    name: String,
+    reports_to: Option<String>,
+    area: Option<String>,
+    role: Option<String>,
 }
 
 #[derive(Deserialize)]
