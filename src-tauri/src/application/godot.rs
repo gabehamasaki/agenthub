@@ -4,7 +4,10 @@ use std::{
     time::Duration,
 };
 
-use super::ports::{GodotRun, GodotRunner};
+use super::{
+    godot_scene::describe_scene,
+    ports::{GodotRun, GodotRunner},
+};
 use crate::domain::{
     plugin::{Plugin, godot_project_directory},
     project::{Project, ProjectId},
@@ -95,24 +98,46 @@ fn setup(
     store: &(impl PluginRepository + GodotSettingsRepository),
     project: &Project,
 ) -> Result<Setup, String> {
-    if !store
-        .enabled_plugins_of(project.id())
-        .map_err(|e| e.to_string())?
-        .contains(&Plugin::Godot)
-    {
-        return Err("the Godot plugin is off in this project: the owner turns it on in \"Skills e plugins\"".into());
-    }
+    let project_directory = project_directory(store, project)?;
     let executable = store
         .godot_executable_of(project.id())
         .map_err(|e| e.to_string())?
         .ok_or("the owner has not said where Godot is: it goes in \"Skills e plugins\", in the Godot plugin")?;
-    let project_directory = godot_project_directory(project.path()).ok_or(
-        "there is no project.godot in this project's folder or in a folder right inside it",
-    )?;
     Ok(Setup {
         executable: executable.into(),
         project_directory,
     })
+}
+
+/// The folder of the game, for what needs the plugin on but not a Godot to run.
+fn project_directory(store: &impl PluginRepository, project: &Project) -> Result<PathBuf, String> {
+    let enabled = store
+        .enabled_plugins_of(project.id())
+        .map_err(|e| e.to_string())?;
+    if !enabled.contains(&Plugin::Godot) {
+        return Err("the Godot plugin is off in this project: the owner turns it on in \"Skills e plugins\"".into());
+    }
+    godot_project_directory(project.path()).ok_or_else(|| {
+        "there is no project.godot in this project's folder or in a folder right inside it".into()
+    })
+}
+
+/// The nodes of a scene, read from the file: no Godot runs, so it is instant and costs no frames.
+pub fn scene_tree(
+    store: &(impl PluginRepository + GodotSettingsRepository),
+    project: &Project,
+    scene: &str,
+    node: Option<&str>,
+) -> Result<String, String> {
+    let project_directory = project_directory(store, project)?;
+    let scene = resource_path(scene)?;
+    if !scene.ends_with(".tscn") {
+        return Err("only text scenes (.tscn) can be read".into());
+    }
+    let file = project_directory.join(scene.trim_start_matches("res://"));
+    let text =
+        fs::read_to_string(&file).map_err(|error| format!("cannot read {scene}: {error}"))?;
+    describe_scene(&scene, &text, node)
 }
 
 pub fn run_scene(

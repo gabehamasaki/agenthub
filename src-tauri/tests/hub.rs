@@ -1249,7 +1249,12 @@ async fn the_godot_tools_exist_only_while_the_plugin_is_on() {
         .unwrap();
     assert_eq!(
         godot_tools(&hub),
-        ["godot_run_scene", "godot_run_tests", "godot_import"]
+        [
+            "godot_run_scene",
+            "godot_run_tests",
+            "godot_import",
+            "godot_scene_tree"
+        ]
     );
     assert!(godot_tools(&office.hub).is_empty());
 }

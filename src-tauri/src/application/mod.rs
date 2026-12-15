@@ -8,6 +8,7 @@ pub mod cycle_report;
 pub mod describe_project;
 pub mod documents;
 pub mod godot;
+mod godot_scene;
 pub mod hire_team;
 pub mod hub;
 pub mod investor_update;

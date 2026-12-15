@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Plugin do Godot: nova ferramenta `godot_scene_tree`, que lê uma cena `.tscn` direto do arquivo (sem abrir o Godot) e mostra a árvore de nós com tipo, script, cena instanciada, grupos e conexões de sinais; com `node`, mostra as propriedades de um nó. O agente acha um nó ou um script sem ler o arquivo inteiro.
 - Plugin do Godot: nova ferramenta `godot_import`, que reimporta os assets do projeto (imagens, áudio, modelos) como o editor faz ao abrir e diz se deu certo. O agente a usa depois de adicionar ou trocar um arquivo, antes de uma cena usar o asset.
 - Plugin do Godot: duas ferramentas para os agentes, que só existem com o plugin ligado e o caminho do Godot salvo. `godot_run_scene` roda uma cena sem janela e devolve só o resultado (código de saída, erros e avisos do log, cada um uma vez e com o local) e `godot_run_tests` roda todas as cenas `.tscn` de uma pasta (`tests` por padrão) e diz quais passaram. Assim o agente não precisa rodar o Godot no terminal nem ler o log inteiro.
 - Plugin do Godot: ao abrir um projeto com `project.godot` na pasta (ou numa subpasta direta), o app liga o plugin do Godot sozinho, uma única vez, e avisa na tela. Se você desligar, ele não liga de novo.
