@@ -139,66 +139,118 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
 
   return (
     <>
-      {alerts.length > 0 && (
-        <aside className="work-alerts" aria-label="Avisos">
-          {alerts.map((alert) => (
-            <section
-              key={alert.id}
-              className={alert.kind === "stopped" ? "error work-alert" : "notice work-alert"}
-              role={alert.kind === "stopped" ? "alert" : "status"}
-            >
-              <strong>{alert.title}</strong>
-              {alert.message ? (
-                <div className="work-alert-message">
-                  <Markdown text={alert.message} onOpenDocument={onOpenDocument} />
-                </div>
-              ) : (
-                <p>{alert.body}</p>
-              )}
-              {alert.choices.length > 0 && (
-                <div className="choices" role="group" aria-label="Como seguir">
-                  {alert.choices.map(({ label, isRecommended }) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className={isRecommended ? "button primary" : "button"}
-                      disabled={startTask.isPending}
-                      onClick={() => answer(alert, label)}
-                    >
-                      {label}
-                      {isRecommended && <small>recomendado</small>}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <footer className="actions">
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    dismiss(alert.id);
-                    onOpenConversation(alert.projectId, alert.agentId);
-                  }}
-                >
-                  {alert.choices.length > 0 ? "Responder com minhas palavras" : "Abrir conversa"}
-                </button>
-                {alert.taskId && (
-                  <button type="button" className="button" onClick={() => openReport(alert)}>
-                    Ver relatório
-                  </button>
-                )}
-                <button type="button" className="button" onClick={() => dismiss(alert.id)}>
-                  Fechar
-                </button>
-              </footer>
-            </section>
-          ))}
-        </aside>
+      {alerts.length > 0 && !reportOf && (
+        <AlertDialog
+          alerts={alerts}
+          isAnswering={startTask.isPending}
+          onOpenDocument={onOpenDocument}
+          onDismiss={dismiss}
+          onOpenReport={openReport}
+          onAnswer={answer}
+          onOpenConversation={(alert) => {
+            dismiss(alert.id);
+            onOpenConversation(alert.projectId, alert.agentId);
+          }}
+        />
       )}
       {reportOf && (
         <CycleReport taskId={reportOf} onOpenDocument={onOpenDocument} onClose={() => setReportOf(null)} />
       )}
     </>
+  );
+}
+
+interface AlertDialogProps {
+  alerts: Alert[];
+  isAnswering: boolean;
+  onOpenDocument: (path: string) => void;
+  onDismiss: (id: string) => void;
+  onOpenReport: (alert: Alert) => void;
+  onAnswer: (alert: Alert, description: string) => void;
+  onOpenConversation: (alert: Alert) => void;
+}
+
+/** In the middle of the screen, over a dimmed backdrop: the user switches between alerts by hand. */
+function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenReport, onAnswer, onOpenConversation }: AlertDialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [position, setPosition] = useState(0);
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  const index = Math.min(position, alerts.length - 1);
+  const alert = alerts[index];
+  const hasMany = alerts.length > 1;
+
+  return (
+    <dialog
+      ref={dialog}
+      className={alert.kind === "stopped" ? "window work-alert-dialog is-error" : "window work-alert-dialog"}
+      aria-label="Avisos"
+      onCancel={(event) => {
+        event.preventDefault();
+        onDismiss(alert.id);
+      }}
+    >
+      <section role={alert.kind === "stopped" ? "alert" : "status"} className="work-alert">
+        <h2 className="window-title">{alert.title}</h2>
+        {hasMany && (
+          <nav className="work-alert-nav" aria-label="Avisos pendentes">
+            <button type="button" className="button" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
+              ‹
+            </button>
+            <span aria-live="polite">
+              {index + 1} de {alerts.length}
+            </span>
+            <button
+              type="button"
+              className="button"
+              aria-label="Próximo aviso"
+              disabled={index === alerts.length - 1}
+              onClick={() => setPosition(index + 1)}
+            >
+              ›
+            </button>
+          </nav>
+        )}
+        {alert.message ? (
+          <div className="work-alert-message">
+            <Markdown text={alert.message} onOpenDocument={onOpenDocument} />
+          </div>
+        ) : (
+          <p>{alert.body}</p>
+        )}
+        {alert.choices.length > 0 && (
+          <div className="choices" role="group" aria-label="Como seguir">
+            {alert.choices.map(({ label, isRecommended }) => (
+              <button
+                key={label}
+                type="button"
+                className={isRecommended ? "button primary" : "button"}
+                disabled={isAnswering}
+                onClick={() => onAnswer(alert, label)}
+              >
+                {label}
+                {isRecommended && <small>recomendado</small>}
+              </button>
+            ))}
+          </div>
+        )}
+        <footer className="actions">
+          <button type="button" className="button" onClick={() => onOpenConversation(alert)}>
+            {alert.choices.length > 0 ? "Responder com minhas palavras" : "Abrir conversa"}
+          </button>
+          {alert.taskId && (
+            <button type="button" className="button" onClick={() => onOpenReport(alert)}>
+              Ver relatório
+            </button>
+          )}
+          <button type="button" className="button" onClick={() => onDismiss(alert.id)}>
+            {hasMany ? "Próximo" : "Fechar"}
+          </button>
+        </footer>
+      </section>
+    </dialog>
   );
 }
 

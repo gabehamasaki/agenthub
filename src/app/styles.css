@@ -3377,7 +3377,27 @@ dialog.window:not([open]) {
   height: 14px;
 }
 
-/* Above the room and the panels, where a stopped task is seen from any page. */
+/* Centered over a dimmed backdrop, where a finished cycle or a stopped task is seen from any page. */
+.work-alert-dialog {
+  width: min(560px, calc(100% - 40px));
+  max-height: min(80vh, 100%);
+  margin: auto;
+  color: inherit;
+}
+
+.work-alert-dialog::backdrop {
+  background: rgb(12 16 30 / 60%);
+}
+
+.work-alert-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+/* The recovery notice still sits in the corner. */
 .work-alerts {
   position: fixed;
   right: 20px;
@@ -3397,9 +3417,7 @@ dialog.window:not([open]) {
 .work-alert {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  background: var(--window);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  gap: 8px;
 }
 
 .work-alert-message {
