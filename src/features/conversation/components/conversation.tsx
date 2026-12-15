@@ -1,5 +1,7 @@
-import { type ComponentType, type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ComponentType, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useEntries, useTasks } from "../api/conversation";
+import type { Task } from "../types/conversation";
+import { MessageQueue } from "./message-queue";
 import { type Skill, TaskComposer } from "./task-composer";
 import { TaskThread } from "./task-thread";
 
@@ -43,6 +45,11 @@ export function Conversation({
   const entries = useEntries(projectId, agentId);
   const scroller = useRef<HTMLDivElement>(null);
   const followsBottom = useRef(true);
+  const [restored, setRestored] = useState<{ text: string; id: number } | null>(null);
+  // A message that waits for the agent shows in the queue, not in the thread, until it is read.
+  const hasReply = (taskId: string) => entries.data?.some((entry) => entry.taskId === taskId);
+  const isWaiting = (task: Task) => task.status === "queued" && task.delegatorId === null && !hasReply(task.id);
+  const queue = tasks.data?.filter(isWaiting) ?? [];
   const error = tasks.error ?? entries.error;
 
   useLayoutEffect(() => {
@@ -68,7 +75,7 @@ export function Conversation({
             <p>Conte o que precisa. O trabalho acontece na pasta do projeto.</p>
           </div>
         )}
-        {tasks.data?.map((task) => (
+        {tasks.data?.filter((task) => !isWaiting(task)).map((task) => (
           <TaskThread
             key={task.id}
             task={task}
@@ -83,7 +90,12 @@ export function Conversation({
         ))}
       </div>
       {children}
+      <MessageQueue
+        messages={queue}
+        onEdit={(text) => setRestored({ text, id: (restored?.id ?? 0) + 1 })}
+      />
       <TaskComposer
+        restored={restored}
         projectId={projectId}
         agentId={agentId}
         agentName={agentName}

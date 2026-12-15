@@ -594,6 +594,30 @@ async fn cancels_running_waiting_and_queued_tasks() {
 }
 
 #[tokio::test]
+async fn a_message_sent_now_goes_before_the_queue() {
+    let office = Office::open();
+    let running = office.assign(&office.zeca, "wait");
+    let next = office.assign(&office.zeca, "next");
+    let urgent = office.assign(&office.zeca, "urgent");
+    office
+        .until("Zeca uses a tool", || {
+            !office.contents(&office.zeca).is_empty()
+        })
+        .await;
+    office.runner.send_now(urgent).unwrap();
+    office.until_idle().await;
+
+    assert_eq!(office.status(running), TaskStatus::Cancelled);
+    assert_eq!(office.status(urgent), TaskStatus::Done);
+    assert_eq!(office.status(next), TaskStatus::Done);
+    assert_eq!(office.prompts(), ["wait", "urgent", "next"]);
+    assert!(matches!(
+        office.runner.send_now(urgent),
+        Err(TaskRunnerError::Invalid(_))
+    ));
+}
+
+#[tokio::test]
 async fn stopping_everything_cancels_every_open_task() {
     let office = Office::open();
     let running = office.assign(&office.zeca, "wait");

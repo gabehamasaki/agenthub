@@ -42,7 +42,7 @@ use crate::{
     },
     infrastructure::{
         acp::AcpRuntime,
-        attachments::{PastedImageError, PastedImages},
+        attachments::{PastedImageError, PastedImages, read_image as read_image_file},
         cli_installer::CliInstaller,
         git::{GitError, clone_repository, read_git_status, repository_folder_name},
         git_changes::{read_changed_files, read_file_diff},
@@ -487,6 +487,14 @@ pub fn recovered_task_count(runner: State<'_, Arc<OfficeRunner>>) -> usize {
     runner.recovered_count()
 }
 
+#[tauri::command]
+pub async fn send_task_now(
+    runner: State<'_, Arc<OfficeRunner>>,
+    task_id: Uuid,
+) -> Result<(), CommandError> {
+    Ok(runner.send_now(TaskId(task_id))?)
+}
+
 #[tauri::command(async)]
 pub fn cancel_all_tasks(runner: State<'_, Arc<OfficeRunner>>) -> Result<(), CommandError> {
     Ok(runner.cancel_all()?)
@@ -715,6 +723,12 @@ pub fn save_pasted_image(
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default();
     Ok(images.save(extension, bytes)?.display().to_string())
+}
+
+/// Returns the bytes of an image on disk, so that the chat can show it.
+#[tauri::command(async)]
+pub fn read_image(path: PathBuf) -> Result<Response, CommandError> {
+    Ok(Response::new(read_image_file(&path)?))
 }
 
 /// Returns a WAV file in the agent's voice.
