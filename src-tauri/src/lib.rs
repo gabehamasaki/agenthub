@@ -26,6 +26,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let data_directory = app.path().app_data_dir()?;
@@ -112,6 +113,8 @@ pub fn run() {
             commands::install_cli,
             commands::start_login,
             commands::finish_login,
+            commands::check_update,
+            commands::install_update,
             commands::list_work_items,
             commands::create_work_item,
             commands::edit_work_item,
@@ -131,8 +134,13 @@ pub fn run() {
 }
 
 async fn stop_agents_and_exit(app: AppHandle) {
+    stop_agents(&app).await;
+    app.exit(0);
+}
+
+/// Ends every agent and CLI process, which would otherwise outlive the app.
+async fn stop_agents(app: &AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
     app.state::<CliPlans>().shut_down().await;
-    app.exit(0);
 }

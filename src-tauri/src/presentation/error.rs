@@ -53,6 +53,20 @@ impl CommandError {
     pub fn agent_not_found() -> Self {
         Self::new("agentNotFound", &"agent not found")
     }
+
+    pub fn not_main_window() -> Self {
+        Self::new("notMainWindow", &"only the main window installs updates")
+    }
+
+    pub fn no_update() -> Self {
+        Self::new("noUpdate", &"this is already the latest version")
+    }
+}
+
+impl From<tauri_plugin_updater::Error> for CommandError {
+    fn from(error: tauri_plugin_updater::Error) -> Self {
+        Self::new("updateFailed", &error)
+    }
 }
 
 impl From<VoiceError> for CommandError {

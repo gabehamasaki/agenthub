@@ -16,6 +16,7 @@ import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
 import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
+import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
 import { BoardPage } from "./board-page";
@@ -103,6 +104,7 @@ export function App() {
           <p className="brand">AgentHub</p>
           <PlanMeters />
           <DownloadStatus />
+        <UpdateButton />
           <ThemeToggle />
         </header>
         {isPrepared ? (
@@ -147,6 +149,7 @@ export function App() {
         )}
         <PlanMeters />
         <DownloadStatus />
+        <UpdateButton />
         <button
           type="button"
           className="button prompts-toggle"
