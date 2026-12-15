@@ -3310,6 +3310,7 @@ dialog.window:not([open]) {
 .flow-done {
   color: var(--soft);
   font-size: 13px;
+}
 
 /* The CLI mark replaces its name. It takes the colour of the CLI around it. */
 .provider-icon {
