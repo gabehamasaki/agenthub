@@ -70,6 +70,8 @@ pub enum TurnUpdate {
     Plan(Vec<PlanStep>),
     /// Sent once, when the turn ends.
     TokensSpent(Vec<TokenSpend>),
+    /// What the whole chat has cost so far, in millionths of a dollar, as the CLI reports it.
+    SessionCost(u64),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,6 +179,8 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn agent_changed(&self, agent: &LiveAgent);
     /// `None` when the seat has no chat or the new one was not measured yet.
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>);
+    /// Live, while a turn runs; nothing of it is stored.
+    fn session_cost_changed(&self, seat: Seat, cost_micros: u64);
     fn project_changed(&self, project: &Project);
     fn proposal_changed(&self, project_id: ProjectId);
     fn work_item_changed(&self, item: &WorkItem);

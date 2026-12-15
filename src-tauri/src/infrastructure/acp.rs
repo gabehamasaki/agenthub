@@ -118,6 +118,11 @@ impl AgentRuntime for AcpRuntime {
             .name("agenthub")
             .on_receive_notification(
                 async move |notification: acp::SessionNotification, _connection| {
+                    if let acp::SessionUpdate::UsageUpdate(usage) = &notification.update
+                        && let Some(micros) = session_cost_micros(usage)
+                    {
+                        updates.on_update(TurnUpdate::SessionCost(micros));
+                    }
                     if let Some(update) = turn_update(notification.update) {
                         updates.on_update(update);
                     }
@@ -489,6 +494,16 @@ struct TokenCountMeta {
     cached_input_tokens: u64,
     #[serde(default)]
     cached_write_tokens: u64,
+}
+
+/// `None` when the CLI reports no cost, or one in a unit that is not dollars.
+fn session_cost_micros(usage: &acp::UsageUpdate) -> Option<u64> {
+    let cost = usage.cost.as_ref()?;
+    if cost.currency != "USD" || !cost.amount.is_finite() || cost.amount < 0.0 {
+        return None;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Some((cost.amount * 1_000_000.0).round() as u64)
 }
 
 fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {

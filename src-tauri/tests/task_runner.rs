@@ -257,6 +257,7 @@ impl OfficeEvents for RecordedEvents {
     fn context_changed(&self, _: Seat, context: Option<ContextUsage>) {
         self.1.lock().unwrap().push(context);
     }
+    fn session_cost_changed(&self, _: Seat, _: u64) {}
     fn project_changed(&self, _: &Project) {}
     fn proposal_changed(&self, _: ProjectId) {}
     fn agent_changed(&self, agent: &LiveAgent) {

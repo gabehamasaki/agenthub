@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- No cabeçalho do chat do agente, uma linha "Chat" mostra o custo estimado do chat atual ao vivo, durante o turno, quando a CLI informa o custo (Claude Code).
 - Botão "Pedir ao CEO que estude o projeto" na aba Memória e skills: para projetos que já estão em andamento, o CEO lê o código e preenche a memória (Mapa do projeto, convenções, decisões) e cria skills do projeto, sem contratar ninguém.
 
 ### Alterado
