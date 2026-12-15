@@ -94,6 +94,8 @@ pub fn run() {
             commands::save_prompt,
             commands::reset_prompt,
             commands::read_project_git,
+            commands::list_project_changes,
+            commands::read_project_diff,
             commands::list_documents,
             commands::read_document,
             commands::find_project_files,

@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto,
-        GitStatusDto, LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PlanLimitDto, ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto,
-        ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
-        WorkItemEditInput,
+        AgentDto, AgentInput, ChangedFileDto, ContextUsageDto, DailySpendDto, DownloadProgressDto,
+        EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MissingVoicesDto, ModelChoiceDto,
+        ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto, PromptDto,
+        ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -44,6 +44,7 @@ use crate::{
         attachments::{PastedImageError, PastedImages},
         cli_installer::CliInstaller,
         git::{GitError, clone_repository, read_git_status, repository_folder_name},
+        git_changes::{read_changed_files, read_file_diff},
         models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
@@ -299,6 +300,29 @@ pub fn read_project_git(
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
     Ok(read_git_status(project.path())?.map(Into::into))
+}
+
+/// `None` when the project's folder is not a git repository.
+#[tauri::command(async)]
+pub fn list_project_changes(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Option<Vec<ChangedFileDto>>, CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    let files = read_changed_files(project.path())?;
+    Ok(files.map(|files| files.into_iter().map(Into::into).collect()))
+}
+
+#[tauri::command(async)]
+pub fn read_project_diff(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    path: String,
+) -> Result<FileDiffDto, CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    Ok(read_file_diff(project.path(), &path)?.into())
 }
 
 #[tauri::command(async)]

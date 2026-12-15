@@ -7,6 +7,7 @@ import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents, useStartTask } from "../features/conversation/api/conversation";
 import { useWorkItemEvents } from "../features/board/api/work-items";
+import { ReviewPage } from "../features/review/components/review-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
@@ -27,7 +28,7 @@ import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "board" | "documents";
+type ProjectPage = TeamPage | "board" | "review" | "documents";
 type Page = ProjectPage | "prompts" | "usage";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
@@ -40,6 +41,7 @@ const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
   { id: "board", label: "Quadro" },
+  { id: "review", label: "Revisão" },
   { id: "documents", label: "Documentos" },
 ];
 
@@ -201,7 +203,8 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
-        {project && page !== "documents" && page !== "board" && page !== "prompts" && page !== "usage" && (
+        {project && page === "review" && <ReviewPage key={project.id} projectId={project.id} />}
+        {project && page !== "documents" && page !== "board" && page !== "review" && page !== "prompts" && page !== "usage" && (
           <TeamView
             project={project}
             page={page}
