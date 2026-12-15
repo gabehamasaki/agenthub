@@ -143,6 +143,7 @@ pub fn run() {
             commands::transcribe,
             commands::transcribe_draft,
             commands::save_pasted_image,
+            commands::read_image,
             commands::read_aloud,
             commands::list_tasks,
             commands::list_entries,

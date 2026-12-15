@@ -3406,3 +3406,86 @@ dialog.window:not([open]) {
   width: 20px;
   height: 20px;
 }
+
+.image-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.image-strip button {
+  display: block;
+  padding: 0;
+  border: 3px solid var(--line);
+  background: var(--well);
+  cursor: zoom-in;
+}
+
+.image-strip img {
+  display: block;
+  max-width: 220px;
+  max-height: 160px;
+  image-rendering: auto;
+}
+
+.image-strip button span,
+.image-missing {
+  display: block;
+  padding: 8px 12px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.attachment-thumbnail {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+}
+
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: rgb(0 0 0 / 0.85);
+}
+
+.image-viewer header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--bar);
+}
+
+.image-viewer header strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-canvas {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.image-canvas img {
+  max-width: 100%;
+  max-height: 100%;
+  cursor: zoom-in;
+}
+
+.image-canvas[data-actual="true"] img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}

@@ -10,6 +10,8 @@ import {
 } from "react";
 import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useProjectFiles, useSavePastedImage } from "../api/conversation";
+import { useImage } from "../api/images";
+import { isImagePath } from "../utils/image-paths";
 import { addAttachments, baseName, withAttachments } from "../utils/attachments";
 import { useDroppedFiles } from "../utils/use-dropped-files";
 import { completeMention, findMention, type Mention } from "../utils/mention";
@@ -193,6 +195,7 @@ export function TaskComposer({
         <ul className="attachments" aria-label="Anexos">
           {attachments.map((path) => (
             <li key={path} title={path}>
+              <ComposerThumbnail path={path} />
               <span>{baseName(path)}</span>
               <button
                 type="button"
@@ -281,4 +284,10 @@ function describeEmpty(mention: Mention, skillCount: number, isSearching: boolea
   }
   if (skillCount === 0) return "Nenhuma skill disponível.";
   return `Nenhuma skill com “${mention.query}”. Edite as skills na tela Prompts.`;
+}
+
+function ComposerThumbnail({ path }: { path: string }) {
+  const image = useImage(path, isImagePath(path));
+  if (!image.data) return null;
+  return <img className="attachment-thumbnail" src={image.data} alt="" />;
 }
