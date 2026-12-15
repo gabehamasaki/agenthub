@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAgents } from "../features/agents/api/agents";
 import { useCeo } from "../features/agents/api/ceo";
 import { useContextUsage } from "../features/agents/api/context-usage";
@@ -41,6 +42,7 @@ export function TeamView({
   onVisit,
   onOpenDocument,
 }: TeamViewProps) {
+  const [chartView, setChartView] = useState<"people" | "flow">("people");
   const providers = useConnectedProviders();
   const agents = useAgents(project.teamId);
   const ceo = useCeo();
@@ -88,15 +90,25 @@ export function TeamView({
         {error && <p className="error app-error">{error.message}</p>}
         {page === "orgChart" && (
           <div className="stage-scroll">
-            <OrgChart
-              agents={chart}
-              liveAgents={live}
-              awayIn={awayIn}
-              contextUsage={context}
-              selectedId={panel}
-              onSelect={setPanel}
-            />
-            <DelegationFlow items={workItems.data ?? []} people={everyone} />
+            <div className="chart-tabs" role="tablist" aria-label="Visão do organograma">
+              <button type="button" role="tab" aria-selected={chartView === "people"} onClick={() => setChartView("people")}>
+                Equipe
+              </button>
+              <button type="button" role="tab" aria-selected={chartView === "flow"} onClick={() => setChartView("flow")}>
+                Fluxo de trabalho
+              </button>
+            </div>
+            {chartView === "people" && (
+              <OrgChart
+                agents={chart}
+                liveAgents={live}
+                awayIn={awayIn}
+                contextUsage={context}
+                selectedId={panel}
+                onSelect={setPanel}
+              />
+            )}
+            {chartView === "flow" && <DelegationFlow items={workItems.data ?? []} agents={chart} />}
             {hiring}
           </div>
         )}
