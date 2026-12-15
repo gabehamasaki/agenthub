@@ -106,6 +106,8 @@ struct Floor {
     desks: HashMap<Seat, Desk>,
     /// The project whose queue each agent empties first.
     focus: HashMap<AgentId, ProjectId>,
+    /// Queued tasks that the user asked to run before the rest of the queue.
+    urgent: HashSet<TaskId>,
 }
 
 impl Floor {
@@ -232,6 +234,28 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         {
             Some(origin) => self.resume_if_answered(origin.task_id),
             None => Ok(()),
+        }
+    }
+
+    /// Runs a queued task before the others of the queue, stopping what its agent is doing in the
+    /// project meanwhile, so that the message is read right away.
+    pub fn send_now(self: &Arc<Self>, task_id: TaskId) -> Result<(), TaskRunnerError> {
+        let task = self
+            .store
+            .find_task(task_id)?
+            .ok_or(TaskRunnerError::TaskNotFound)?;
+        if *task.status() != TaskStatus::Queued {
+            return Err(TaskError::InvalidTransition.into());
+        }
+        let seat = task.seat();
+        let running = {
+            let mut floor = self.floor();
+            floor.urgent.insert(task_id);
+            floor.desks.get(&seat).map(|desk| desk.task_id)
+        };
+        match running {
+            Some(running) => self.cancel_task(running),
+            None => self.wake(seat.agent_id),
         }
     }
 
@@ -479,6 +503,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             floor.focus.insert(agent_id, seat.project_id);
         }
         task.start()?;
+        floor.urgent.remove(&task.id());
         self.save_task(&task)?;
         let desk = Desk::new(task.id());
         self.events.agent_changed(&desk.snapshot(seat));
@@ -500,10 +525,13 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .filter(|task| !floor.desks.contains_key(&task.seat()))
             .collect();
         let focus = floor.focus.get(&agent_id).copied();
+        let urgent = free
+            .iter()
+            .position(|task| floor.urgent.contains(&task.id()));
         let focused = free
             .iter()
             .position(|task| Some(task.seat().project_id) == focus);
-        let Some(index) = focused.or((!free.is_empty()).then_some(0)) else {
+        let Some(index) = urgent.or(focused).or((!free.is_empty()).then_some(0)) else {
             return Ok(None);
         };
         Ok(Some(free.remove(index)))

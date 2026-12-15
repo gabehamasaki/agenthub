@@ -49,6 +49,13 @@ export function useCancelTask() {
   });
 }
 
+/** Runs a queued message before the rest, stopping what the agent is doing now. */
+export function useSendTaskNow() {
+  return useMutation({
+    mutationFn: (taskId: string) => callCommand<null>("send_task_now", { taskId }),
+  });
+}
+
 /** Stops every agent in every project. */
 export function useCancelAllTasks() {
   return useMutation({

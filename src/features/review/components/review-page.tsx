@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { type ChangedFile, type ReviewComment, useFileDiff, useProjectChanges, useReviewComments } from "../api/review";
+import { type ChangedFile, type ReviewComment, useFileDiff, useMarkdownFile, useProjectChanges, useReviewComments } from "../api/review";
+import { Markdown } from "../../../components/markdown";
+import { PixelIcon } from "../../../components/pixel-icon";
 import { HunkDiff } from "./hunk-diff";
 
 const KIND_LABELS = { added: "novo", modified: "alterado", deleted: "apagado" };
@@ -95,14 +97,37 @@ function LineCount({ file }: { file: ChangedFile }) {
 
 function FileDiffView({ projectId, file, comments }: { projectId: string; file: ChangedFile; comments: ReviewComment[] }) {
   const diff = useFileDiff(projectId, file.path);
+  const [isPreview, setIsPreview] = useState(false);
+  const canPreview = /\.md$/i.test(file.path) && file.kind !== "deleted";
+  const markdown = useMarkdownFile(projectId, file.path, canPreview && isPreview);
+  const error = isPreview ? markdown.error : diff.error;
 
   return (
     <article className="window review-file" aria-label={file.path} tabIndex={0}>
       <h2 className="window-title" title={file.path}>
         {file.path}
+        {canPreview && (
+          <button
+            type="button"
+            className="preview-toggle"
+            aria-pressed={isPreview}
+            title={isPreview ? "Voltar para o texto com as mudanças" : "Ver o markdown renderizado"}
+            onClick={() => setIsPreview((current) => !current)}
+          >
+            <PixelIcon name="eye" />
+            Prévia
+          </button>
+        )}
       </h2>
-      {diff.error && <p className="error">{diff.error.message}</p>}
-      {diff.data && <HunkDiff projectId={projectId} path={file.path} text={diff.data.text} truncated={diff.data.truncated} comments={comments} />}
+      {error && <p className="error">{error.message}</p>}
+      {isPreview && markdown.data !== undefined && (
+        <div className="review-preview">
+          <Markdown text={markdown.data} onOpenDocument={() => {}} stripsHtml />
+        </div>
+      )}
+      {!isPreview && diff.data && (
+        <HunkDiff projectId={projectId} path={file.path} text={diff.data.text} truncated={diff.data.truncated} comments={comments} />
+      )}
     </article>
   );
 }

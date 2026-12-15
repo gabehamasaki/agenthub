@@ -47,6 +47,8 @@ impl From<PastedImageError> for CommandError {
         let code = match error {
             PastedImageError::UnsupportedType(_) => "unsupportedImage",
             PastedImageError::Empty => "emptyImage",
+            PastedImageError::RelativePath(_) => "relativePath",
+            PastedImageError::TooLarge => "imageTooLarge",
             PastedImageError::Io(_) => "attachmentNotSaved",
         };
         Self::new(code, &error)

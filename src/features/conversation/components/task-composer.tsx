@@ -3,6 +3,7 @@ import {
   type ClipboardEvent,
   type ComponentType,
   type KeyboardEvent,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -10,6 +11,8 @@ import {
 } from "react";
 import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useProjectFiles, useSavePastedImage } from "../api/conversation";
+import { useImage } from "../api/images";
+import { isImagePath } from "../utils/image-paths";
 import { addAttachments, baseName, withAttachments } from "../utils/attachments";
 import { useDroppedFiles } from "../utils/use-dropped-files";
 import { completeMention, findMention, type Mention } from "../utils/mention";
@@ -32,6 +35,8 @@ interface TaskComposerProps {
   /** A control that puts spoken words at the caret, showing them as they are heard. */
   Dictation?: ComponentType<{ onText: (text: string) => void; onDraft: (text: string | null) => void }>;
   onAssigned: () => void;
+  /** A message taken back from the queue; each new `id` puts its text in the box to edit. */
+  restored?: { text: string; id: number } | null;
 }
 
 export function TaskComposer({
@@ -41,6 +46,7 @@ export function TaskComposer({
   skills,
   Dictation,
   onAssigned,
+  restored,
 }: TaskComposerProps) {
   const assignTask = useAssignTask(projectId, agentId);
   const savePastedImage = useSavePastedImage();
@@ -71,6 +77,18 @@ export function TaskComposer({
     textarea.current.setSelectionRange(nextCaret.current, nextCaret.current);
     nextCaret.current = null;
   }, [description]);
+
+  const restoredId = useRef(restored?.id);
+  useEffect(() => {
+    if (!restored || restored.id === restoredId.current) return;
+    restoredId.current = restored.id;
+    const text = description === "" ? restored.text : `${description}\n${restored.text}`;
+    nextCaret.current = text.length;
+    write(text, text.length);
+    textarea.current?.focus();
+    // Only a new message taken back writes; typing must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored]);
 
   function write(text: string, at: number) {
     setDescription(text);
@@ -193,6 +211,7 @@ export function TaskComposer({
         <ul className="attachments" aria-label="Anexos">
           {attachments.map((path) => (
             <li key={path} title={path}>
+              <ComposerThumbnail path={path} />
               <span>{baseName(path)}</span>
               <button
                 type="button"
@@ -281,4 +300,10 @@ function describeEmpty(mention: Mention, skillCount: number, isSearching: boolea
   }
   if (skillCount === 0) return "Nenhuma skill disponível.";
   return `Nenhuma skill com “${mention.query}”. Edite as skills na tela Prompts.`;
+}
+
+function ComposerThumbnail({ path }: { path: string }) {
+  const image = useImage(path, isImagePath(path));
+  if (!image.data) return null;
+  return <img className="attachment-thumbnail" src={image.data} alt="" />;
 }
