@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   modelUnavailable: "A CLI não oferece mais o modelo escolhido.",
   usageLimit: "A CLI atingiu o limite de uso do plano. Confira o painel Planos.",
   unreadableDirectory: "Não consegui ler a pasta do projeto. Confira se ela ainda existe.",
+  gitFailure: "Não consegui ler o Git da pasta do projeto.",
   documentNotFound: "Esse documento não existe mais neste projeto.",
   documentNotAllowed: "O leitor só abre arquivos .md de dentro da pasta do projeto.",
   documentTooLarge: "Esse documento passa de 1 MB, grande demais para o leitor.",

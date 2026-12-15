@@ -27,8 +27,24 @@ use crate::{
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
-    infrastructure::voice::DownloadProgress,
+    infrastructure::{git::GitStatus, voice::DownloadProgress},
 };
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitStatusDto {
+    branch: Option<String>,
+    changed_files: usize,
+}
+
+impl From<GitStatus> for GitStatusDto {
+    fn from(status: GitStatus) -> Self {
+        Self {
+            branch: status.branch,
+            changed_files: status.changed_files,
+        }
+    }
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -897,6 +913,8 @@ impl From<WorkItemKindDto> for WorkItemKind {
 pub enum WorkItemStatusDto {
     Todo,
     InProgress,
+    Testing,
+    ReadyToDeploy,
     Done,
 }
 
@@ -905,6 +923,8 @@ impl From<WorkItemStatus> for WorkItemStatusDto {
         match status {
             WorkItemStatus::Todo => Self::Todo,
             WorkItemStatus::InProgress => Self::InProgress,
+            WorkItemStatus::Testing => Self::Testing,
+            WorkItemStatus::ReadyToDeploy => Self::ReadyToDeploy,
             WorkItemStatus::Done => Self::Done,
         }
     }
@@ -915,6 +935,8 @@ impl From<WorkItemStatusDto> for WorkItemStatus {
         match status {
             WorkItemStatusDto::Todo => Self::Todo,
             WorkItemStatusDto::InProgress => Self::InProgress,
+            WorkItemStatusDto::Testing => Self::Testing,
+            WorkItemStatusDto::ReadyToDeploy => Self::ReadyToDeploy,
             WorkItemStatusDto::Done => Self::Done,
         }
     }

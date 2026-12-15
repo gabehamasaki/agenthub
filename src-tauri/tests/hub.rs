@@ -233,15 +233,32 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
 #[tokio::test]
 async fn work_is_passed_only_to_who_reports_to_the_agent() {
     let office = Office::open(true);
-    let task = json!({ "to": "Zeca", "task": "Rode os testes." });
+    let card = json!({ "kind": "task", "title": "Testes" });
+    office
+        .call(&office.ceo, "create_work_item", card)
+        .await
+        .unwrap();
+    let task = json!({ "to": "Zeca", "task": "Rode os testes.", "item": 1 });
     let answer = office
         .call(&office.ceo, "delegate_task", task.clone())
         .await;
     assert!(answer.unwrap().starts_with("Zeca has the task."));
     refusal(office.call(&office.zeca, "delegate_task", task).await);
-    let stranger = json!({ "to": "Bento", "task": "Rode os testes." });
+    let stranger = json!({ "to": "Bento", "task": "Rode os testes.", "item": 1 });
     refusal(office.call(&office.ceo, "delegate_task", stranger).await);
-    assert_eq!(*office.events.0.lock().unwrap(), ["delegation"]);
+    assert_eq!(
+        *office.events.0.lock().unwrap(),
+        ["work item", "work item", "delegation"]
+    );
+}
+
+#[tokio::test]
+async fn work_is_planned_on_the_board_before_it_is_passed_on() {
+    let office = Office::open(true);
+    let unplanned = json!({ "to": "Zeca", "task": "Rode os testes." });
+    let reason = refusal(office.call(&office.ceo, "delegate_task", unplanned).await);
+    assert!(reason.contains("create_work_item"));
+    assert!(office.events.0.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
