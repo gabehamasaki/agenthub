@@ -21,6 +21,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- O aviso "Ciclo concluído" (e os outros avisos de trabalho) agora abre no meio da tela, com o fundo escurecido, em vez de ficar no canto sobre o painel do agente. Com mais de um aviso pendente, setas e "1 de 3" deixam trocar de um para o outro à mão, sem avançar sozinho, e o botão de dispensar vira "Próximo" em vez de fechar todos.
 - O pedido que um agente recebe de um colega agora vem montado pelo app, dizendo quem passou a tarefa, qual card ela carrega e o que fazer, em vez de parecer uma mensagem solta do usuário. Nova skill `reporte` ensina o formato da última mensagem (Feito, Ficou de fora, Para conferir, Riscos e dúvidas), que é a única que quem delegou lê.
 - A memória do projeto passa a contar quantas vezes e quando cada nota foi consultada pelos agentes, e a lista de notas informa quem a escreveu.
 
