@@ -1,5 +1,5 @@
 export type WorkItemKind = "epic" | "story" | "task" | "subtask" | "bug";
-export type WorkItemStatus = "todo" | "inProgress" | "testing" | "readyToDeploy" | "done";
+export type WorkItemStatus = "backlog" | "todo" | "inProgress" | "testing" | "readyToDeploy" | "done";
 
 export interface WorkItem {
   id: string;
@@ -37,4 +37,14 @@ export interface Person {
   name: string;
   /** The sprite of the raccoon, shown next to the cards it holds. */
   outfit: string;
+}
+
+/** A document of a card, such as a PRD or a TDD, written in Markdown. */
+export interface Attachment {
+  id: string;
+  workItemId: string;
+  name: string;
+  content: string;
+  /** Null when the user wrote it. */
+  authorId: string | null;
 }

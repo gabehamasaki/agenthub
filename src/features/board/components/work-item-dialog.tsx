@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCreateWorkItem, useEditWorkItem } from "../api/work-items";
 import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
+import { Attachments } from "./attachments";
 import { needsParent, possibleParents } from "../utils/hierarchy";
 
 export const KIND_LABELS: Record<WorkItemKind, string> = {
@@ -12,6 +13,7 @@ export const KIND_LABELS: Record<WorkItemKind, string> = {
 };
 
 export const STATUS_LABELS: Record<WorkItemStatus, string> = {
+  backlog: "Backlog",
   todo: "A fazer",
   inProgress: "Em andamento",
   testing: "Em teste",
@@ -41,7 +43,10 @@ export function WorkItemDialog({ projectId, item, items, people, onOpen, onClose
     <dialog ref={dialog} className="window work-item-dialog" aria-label={title} onClose={onClose}>
       <h2 className="window-title">{title}</h2>
       {item ? (
-        <EditForm projectId={projectId} item={item} items={items} people={people} onOpen={onOpen} onDone={onClose} />
+        <>
+          <EditForm projectId={projectId} item={item} items={items} people={people} onOpen={onOpen} onDone={onClose} />
+          <Attachments workItemId={item.id} people={people} />
+        </>
       ) : (
         <CreateForm projectId={projectId} items={items} people={people} onDone={onClose} />
       )}

@@ -132,6 +132,12 @@ pub fn run() {
             commands::read_project_git,
             commands::list_project_changes,
             commands::read_project_diff,
+            commands::list_memories,
+            commands::save_memory,
+            commands::delete_memory,
+            commands::list_project_skills,
+            commands::save_project_skill,
+            commands::delete_project_skill,
             commands::list_review_comments,
             commands::add_review_comment,
             commands::reword_review_comment,
@@ -175,6 +181,8 @@ pub fn run() {
             commands::list_work_items,
             commands::create_work_item,
             commands::edit_work_item,
+            commands::list_attachments,
+            commands::attach_document,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start AgentHub")

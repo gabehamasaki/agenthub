@@ -1,7 +1,10 @@
 //! What the app tells the agents. The user can edit every text; the ones in `prompts/` are the
 //! defaults.
 
-use crate::domain::repositories::{PromptRepository, RepositoryError};
+use crate::domain::{
+    project_skill::ProjectSkill,
+    repositories::{PromptRepository, RepositoryError},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptKind {
@@ -158,15 +161,16 @@ pub fn reset_prompt(store: &impl PromptRepository, id: &str) -> Result<(), Repos
 
 /// The CLIs take a message that starts with "/" for one of their own commands, so the skills that
 /// the user names as `/name` are listed in a line before the message.
-pub fn name_requested_skills(text: &str, is_ceo: bool) -> String {
+pub fn name_requested_skills(text: &str, is_ceo: bool, project_skills: &[ProjectSkill]) -> String {
     let named: Vec<_> = text
         .split_whitespace()
         .filter_map(|word| word.strip_prefix('/'))
         .map(|word| word.trim_end_matches(|c: char| !c.is_alphanumeric()))
         .collect();
     let requested: Vec<_> = skills_for(is_ceo)
-        .filter(|skill| named.contains(&skill.id))
         .map(|skill| skill.id)
+        .chain(project_skills.iter().map(ProjectSkill::name))
+        .filter(|name| named.contains(name))
         .collect();
     if requested.is_empty() {
         return text.to_owned();
@@ -211,14 +215,16 @@ mod tests {
     fn names_the_skills_that_the_agent_may_use() {
         let text = "Escreva o /readme, depois /hiring. Pasta /tmp/x";
         assert_eq!(
-            name_requested_skills(text, false),
+            name_requested_skills(text, false, &[]),
             format!(
                 "Skills pedidas: readme. Leia cada uma com use_skill antes de começar.\n\n{text}"
             )
         );
-        assert!(name_requested_skills(text, true).starts_with("Skills pedidas: hiring, readme."));
+        assert!(
+            name_requested_skills(text, true, &[]).starts_with("Skills pedidas: hiring, readme.")
+        );
         assert_eq!(
-            name_requested_skills("Sem skill: a/readme", true),
+            name_requested_skills("Sem skill: a/readme", true, &[]),
             "Sem skill: a/readme"
         );
     }

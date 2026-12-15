@@ -26,7 +26,7 @@ use crate::domain::{
     project::{Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-        PromptRepository, RepositoryError, TaskRepository, UsageRepository,
+        ProjectSkillRepository, PromptRepository, RepositoryError, TaskRepository, UsageRepository,
     },
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
@@ -40,6 +40,7 @@ pub trait WorkStore:
     + ConversationRepository
     + ChatRepository
     + PromptRepository
+    + ProjectSkillRepository
     + UsageRepository
     + Send
     + Sync
@@ -54,6 +55,7 @@ impl<T> WorkStore for T where
         + ConversationRepository
         + ChatRepository
         + PromptRepository
+        + ProjectSkillRepository
         + UsageRepository
         + Send
         + Sync
@@ -691,7 +693,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
     }
 
     fn first_prompt(&self, task: &Task, agent: &Agent) -> Result<String, RepositoryError> {
-        let mut prompt = name_requested_skills(task.description(), agent.is_ceo());
+        let project_skills = self.store.project_skills_of(task.seat().project_id)?;
+        let mut prompt = name_requested_skills(task.description(), agent.is_ceo(), &project_skills);
         if self
             .recovered
             .lock()
@@ -852,6 +855,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             true => prompts::CEO,
             false => prompts::ROLE,
         };
+        let project_skills = self.store.project_skills_of(project.id())?;
         let brief = project.brief().map(describe_brief).unwrap_or_default();
         let role_title = match &profile.area {
             Some(area) => format!("{}, da área {area},", profile.role_title),
@@ -865,7 +869,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                 ("role", &role_title),
                 ("project", project.name()),
                 ("brief", &brief),
-                ("skills", &describe_skills(agent.is_ceo())),
+                ("skills", &describe_skills(agent.is_ceo(), &project_skills)),
                 ("instructions", &profile.instructions),
             ],
         )?;

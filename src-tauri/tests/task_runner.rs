@@ -23,6 +23,7 @@ use agenthub_lib::{
     domain::team::TeamId,
     domain::{
         agent::{Agent, AgentProfile, Provider},
+        attachment::Attachment,
         chat::ContextUsage,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
@@ -252,6 +253,7 @@ impl OfficeEvents for RecordedEvents {
     fn agent_changed(&self, agent: &LiveAgent) {
         self.0.lock().unwrap().push(agent.clone());
     }
+    fn attachment_changed(&self, _: &Attachment) {}
     fn work_item_changed(&self, _: &WorkItem) {}
     fn team_changed(&self, _: TeamId) {}
 }

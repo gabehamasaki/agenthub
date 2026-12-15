@@ -10,6 +10,7 @@ pub mod hire_team;
 pub mod hub;
 pub mod ports;
 mod project_files;
+pub mod project_skills;
 pub mod prompts;
 pub mod read_aloud;
 pub mod review_comments;

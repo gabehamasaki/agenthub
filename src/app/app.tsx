@@ -6,8 +6,9 @@ import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents, useStartTask } from "../features/conversation/api/conversation";
-import { useWorkItemEvents } from "../features/board/api/work-items";
+import { useAttachmentEvents, useWorkItemEvents } from "../features/board/api/work-items";
 import { useTeamEvents } from "../features/agents/api/agents";
+import { ProjectKnowledgePage } from "../features/project-knowledge/components/project-knowledge-page";
 import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { useConnectedProviders } from "../features/plans/api/plans";
@@ -33,7 +34,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { RecoveryNotice } from "./recovery-notice";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions";
+type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions" | "knowledge";
 type Page = ProjectPage | "settings";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
@@ -48,6 +49,7 @@ const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "board", label: "Quadro" },
   { id: "review", label: "Revisão" },
   { id: "documents", label: "Documentos" },
+  { id: "knowledge", label: "Memória e skills" },
   { id: "extensions", label: "Skills e plugins" },
 ];
 
@@ -66,6 +68,7 @@ export function App() {
   useProposalEvents();
   useModelEvents();
   useWorkItemEvents();
+  useAttachmentEvents();
   useTeamEvents();
   const [isPrepared, setIsPrepared] = useState(() => localStorage.getItem(PREPARED_KEY) !== null);
   const liveAgents = useLiveAgents();
@@ -221,12 +224,14 @@ export function App() {
         )}
         {project && page === "board" && <BoardPage project={project} />}
         {project && page === "review" && <ReviewScreen project={project} onSent={(agentId) => openConversation(project.id, agentId)} />}
+        {project && page === "knowledge" && <ProjectKnowledgePage key={project.id} projectId={project.id} />}
         {project && page === "extensions" && <CliExtensionsPage key={project.id} projectId={project.id} />}
         {project &&
           page !== "documents" &&
           page !== "board" &&
           page !== "review" &&
           page !== "extensions" &&
+          page !== "knowledge" &&
           page !== "settings" && (
           <TeamView
             project={project}

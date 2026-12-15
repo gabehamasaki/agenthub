@@ -13,6 +13,37 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Botão para limpar o chat de um guaxinim, no cabeçalho do painel: apaga a conversa da tela e o contexto, e a próxima tarefa começa um chat novo do zero.
 - Quando o contexto passa do limite, o guaxinim para o que está fazendo, escreve uma nota para si mesmo e continua a tarefa num chat novo. No escritório, ele sai da mesa, dá uma volta e só volta quando o chat novo começa.
 
+## [1.12.0] - 2026-12-15
+
+### Adicionado
+
+- No quadro, uma aba só para os épicos (com o progresso dos cards de cada um, e sem épicos nas colunas) e uma aba Backlog, com um novo status de card para o trabalho que ainda está sendo escrito e que ninguém começa.
+- Anexos nos cards do quadro: os agentes (ferramenta `attach_document`) e você anexam documentos em Markdown, como o PRD de um épico ou o TDD de uma história, e eles aparecem no card.
+
+### Alterado
+
+- No chat, os arquivos editados pelo agente aparecem como mini cards (nome, caminho e linhas +/-) fora do bloco recolhido de passos; clique no card para ver o diff.
+- Onde a interface mostrava o nome da CLI (Claude Code, Antigravity), agora aparece o logo oficial de cada uma, com o nome no tooltip.
+
+## [1.11.0] - 2026-12-15
+
+### Adicionado
+
+- O fluxo de trabalho entre os guaxinins ganhou uma aba própria no organograma, em forma de fluxograma.
+- Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
+- Skills por projeto: a pedido do dono, o CEO cria skills do projeto (`create_skill`, `delete_skill`). Todo o time as lê com `use_skill` e o dono as chama digitando `/nome`.
+- Aba "Memória e skills" no projeto: o dono vê, escreve, edita e apaga as notas e as skills do projeto. As skills do projeto aparecem no `/` do chat.
+
+
+### Alterado
+
+- No quadro, as subtasks não aparecem mais como cards próprios: ficam dentro do card da história, tarefa ou bug, com o progresso e a lista.
+- O escritório e o organograma agora funcionam como um whiteboard: arraste para mover para qualquer lado e use Ctrl com a roda (ou o pinch) para aproximar e afastar à vontade, de 10% a 2000%, sem barras de rolagem nem limite de borda. No escritório, os nomes somem quando o zoom fica muito baixo.
+
+### Corrigido
+
+- Tabelas largas no chat não espremem mais as colunas nem quebram os trechos de código palavra por palavra: as colunas têm largura mínima e a tabela rola na horizontal.
+
 ## [1.10.0] - 2026-12-15
 
 ### Adicionado
@@ -46,6 +77,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Conversa: fila de mensagens enviadas enquanto o agente está ocupado.
 - Menu de contexto (botão direito) próprio do app, no lugar do menu do navegador.
 - Ao abrir o app, as tarefas que ficaram abertas no fechamento são recuperadas.
+
 
 ### Alterado
 
@@ -99,6 +131,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Onboarding do CEO em todo projeto novo, com triagem por respostas clicáveis.
 - O time é dimensionado por projeto e organizado em áreas com líderes.
 
+
 ### Alterado
 
 - A publicação da release só acontece depois que todos os builds terminam.
@@ -118,6 +151,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Ícones em pixel nos botões do chat, botões de conversa mais discretos e painel do agente mais largo.
 - Só são oferecidas as CLIs em que o usuário está logado.
 - Playbook padrão do CEO para trabalhar e contratar.
+
 
 ### Alterado
 

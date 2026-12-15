@@ -1,0 +1,212 @@
+import { useState } from "react";
+import {
+  useDeleteMemory,
+  useDeleteProjectSkill,
+  useMemories,
+  useProjectSkills,
+  useSaveMemory,
+  useSaveProjectSkill,
+} from "../api/project-knowledge";
+
+/** What is open on the right: a saved one by its title or name, or a new one (`key` null). */
+type Selection = { kind: "memory" | "skill"; key: string | null };
+
+interface ProjectKnowledgePageProps {
+  projectId: string;
+}
+
+/** What the agents know about this project: the notes they keep and the skills the owner taught. */
+export function ProjectKnowledgePage({ projectId }: ProjectKnowledgePageProps) {
+  const memories = useMemories(projectId);
+  const skills = useProjectSkills(projectId);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const error = memories.error ?? skills.error;
+  const isSelected = (kind: Selection["kind"], key: string) =>
+    selection?.kind === kind && selection.key === key;
+
+  return (
+    <main className="reader">
+      <aside className="window document-list">
+        <h2 className="window-title">Memória e skills</h2>
+        {error && <p className="error">{error.message}</p>}
+        <section className="prompt-group">
+          <h3>Memória</h3>
+          <ul>
+            {(memories.data ?? []).map(({ title }) => (
+              <li key={title}>
+                <button
+                  type="button"
+                  aria-current={isSelected("memory", title) ? "true" : undefined}
+                  onClick={() => setSelection({ kind: "memory", key: title })}
+                >
+                  <strong>{title}</strong>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {memories.isSuccess && memories.data.length === 0 && (
+            <p className="hint">Os guaxinins ainda não guardaram nada. Eles anotam o que descobrem, ou você escreve.</p>
+          )}
+          <button type="button" className="button" onClick={() => setSelection({ kind: "memory", key: null })}>
+            Nova nota
+          </button>
+        </section>
+        <section className="prompt-group">
+          <h3>Skills do projeto</h3>
+          <ul>
+            {(skills.data ?? []).map(({ name, description }) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  aria-current={isSelected("skill", name) ? "true" : undefined}
+                  onClick={() => setSelection({ kind: "skill", key: name })}
+                >
+                  <strong>/{name}</strong>
+                  <small>{description}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {skills.isSuccess && skills.data.length === 0 && (
+            <p className="hint">Peça ao CEO para criar uma skill, ou crie uma aqui.</p>
+          )}
+          <button type="button" className="button" onClick={() => setSelection({ kind: "skill", key: null })}>
+            Nova skill
+          </button>
+        </section>
+      </aside>
+      {selection?.kind === "memory" && (
+        <MemoryForm
+          key={`memory:${selection.key}`}
+          projectId={projectId}
+          title={selection.key}
+          onClose={() => setSelection(null)}
+        />
+      )}
+      {selection?.kind === "skill" && (
+        <SkillForm
+          key={`skill:${selection.key}`}
+          projectId={projectId}
+          name={selection.key}
+          onClose={() => setSelection(null)}
+        />
+      )}
+    </main>
+  );
+}
+
+interface MemoryFormProps {
+  projectId: string;
+  title: string | null;
+  onClose: () => void;
+}
+
+function MemoryForm({ projectId, title: savedTitle, onClose }: MemoryFormProps) {
+  const saved = useMemories(projectId).data?.find(({ title }) => title === savedTitle);
+  const save = useSaveMemory(projectId);
+  const remove = useDeleteMemory(projectId);
+  const [title, setTitle] = useState(savedTitle ?? "");
+  const [text, setText] = useState(saved?.text ?? "");
+  const error = save.error ?? remove.error;
+
+  return (
+    <form
+      className="window form prompt-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate({ title, text });
+      }}
+    >
+      <h2 className="window-title">{savedTitle ?? "Nova nota"}</h2>
+      <p>Todo guaxinim do projeto consulta estas notas antes de investigar algo. Uma nota por assunto.</p>
+      <label>
+        Título
+        <input value={title} onChange={(event) => setTitle(event.target.value)} />
+      </label>
+      <textarea aria-label="Texto da nota" value={text} onChange={(event) => setText(event.target.value)} />
+      {error && (
+        <p className="error" role="alert">
+          {error.message}
+        </p>
+      )}
+      <div className="actions">
+        <button type="submit" className="button primary" disabled={save.isPending}>
+          Salvar
+        </button>
+        {savedTitle && (
+          <button
+            type="button"
+            className="button"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(savedTitle, { onSuccess: onClose })}
+          >
+            Apagar
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+interface SkillFormProps {
+  projectId: string;
+  name: string | null;
+  onClose: () => void;
+}
+
+function SkillForm({ projectId, name: savedName, onClose }: SkillFormProps) {
+  const saved = useProjectSkills(projectId).data?.find(({ name }) => name === savedName);
+  const save = useSaveProjectSkill(projectId);
+  const remove = useDeleteProjectSkill(projectId);
+  const [name, setName] = useState(savedName ?? "");
+  const [description, setDescription] = useState(saved?.description ?? "");
+  const [steps, setSteps] = useState(saved?.steps ?? "");
+  const error = save.error ?? remove.error;
+
+  return (
+    <form
+      className="window form prompt-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate({ name, description, steps });
+      }}
+    >
+      <h2 className="window-title">{savedName ? `/${savedName}` : "Nova skill"}</h2>
+      <p>Os guaxinins leem os passos quando a tarefa combina com a descrição, ou quando você digita /nome.</p>
+      <label>
+        Nome
+        <input
+          value={name}
+          placeholder="publicar-versao"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <small>Letras minúsculas, números e hífen.</small>
+      </label>
+      <label>
+        Quando usar
+        <input value={description} onChange={(event) => setDescription(event.target.value)} />
+      </label>
+      <textarea aria-label="Passos da skill" value={steps} onChange={(event) => setSteps(event.target.value)} />
+      {error && (
+        <p className="error" role="alert">
+          {error.message}
+        </p>
+      )}
+      <div className="actions">
+        <button type="submit" className="button primary" disabled={save.isPending}>
+          Salvar
+        </button>
+        {savedName && (
+          <button
+            type="button"
+            className="button"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(savedName, { onSuccess: onClose })}
+          >
+            Apagar
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

@@ -18,6 +18,7 @@ use agenthub_lib::{
     domain::team::TeamId,
     domain::{
         agent::{AgentId, Provider},
+        attachment::Attachment,
         chat::ContextUsage,
         conversation::Entry,
         project::{Project, ProjectId},
@@ -45,6 +46,7 @@ impl OfficeEvents for Silence {
     fn context_changed(&self, _: Seat, _: Option<ContextUsage>) {}
     fn project_changed(&self, _: &Project) {}
     fn proposal_changed(&self, _: ProjectId) {}
+    fn attachment_changed(&self, _: &Attachment) {}
     fn work_item_changed(&self, _: &WorkItem) {}
     fn team_changed(&self, _: TeamId) {}
 }
@@ -111,7 +113,7 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     }
 
     let log = fs::read_to_string(log).unwrap();
-    let answers = "hub 1 -32601\nhub 2 2025-11-25\nhub 3 8\nhub 4 \
+    let answers = "hub 1 -32601\nhub 2 2025-11-25\nhub 3 14\nhub 4 \
                    {\"content\":[{\"type\":\"text\",\"text\":\"index.ts\"}],\"isError\":false}";
     assert_eq!(log.matches(answers).count(), 2, "{log}");
 

@@ -16,13 +16,16 @@ use crate::{
     },
     domain::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
+        attachment::Attachment,
         chat::ContextUsage,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
         hiring::{Candidate, NewMember, Proposal},
+        memory::Memory,
         outfit::Outfit,
         project::Project,
+        project_skill::ProjectSkill,
         review_comment::{DiffSide, ReviewComment},
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -987,6 +990,29 @@ impl From<&WorkItem> for WorkItemDto {
     }
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentDto {
+    id: Uuid,
+    work_item_id: Uuid,
+    name: String,
+    content: String,
+    /// Absent when the user wrote it.
+    author_id: Option<Uuid>,
+}
+
+impl From<&Attachment> for AttachmentDto {
+    fn from(attachment: &Attachment) -> Self {
+        Self {
+            id: attachment.id().0,
+            work_item_id: attachment.work_item_id().0,
+            name: attachment.name().to_owned(),
+            content: attachment.content().to_owned(),
+            author_id: attachment.author_id().map(|id| id.0),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkItemKindDto {
@@ -1024,6 +1050,7 @@ impl From<WorkItemKindDto> for WorkItemKind {
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkItemStatusDto {
+    Backlog,
     Todo,
     InProgress,
     Testing,
@@ -1034,6 +1061,7 @@ pub enum WorkItemStatusDto {
 impl From<WorkItemStatus> for WorkItemStatusDto {
     fn from(status: WorkItemStatus) -> Self {
         match status {
+            WorkItemStatus::Backlog => Self::Backlog,
             WorkItemStatus::Todo => Self::Todo,
             WorkItemStatus::InProgress => Self::InProgress,
             WorkItemStatus::Testing => Self::Testing,
@@ -1046,6 +1074,7 @@ impl From<WorkItemStatus> for WorkItemStatusDto {
 impl From<WorkItemStatusDto> for WorkItemStatus {
     fn from(status: WorkItemStatusDto) -> Self {
         match status {
+            WorkItemStatusDto::Backlog => Self::Backlog,
             WorkItemStatusDto::Todo => Self::Todo,
             WorkItemStatusDto::InProgress => Self::InProgress,
             WorkItemStatusDto::Testing => Self::Testing,
@@ -1227,6 +1256,40 @@ impl From<CommentDraftInput> for CommentDraft {
             last_line: input.last_line,
             quoted: input.quoted,
             body: input.body,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryDto {
+    title: String,
+    text: String,
+}
+
+impl From<&Memory> for MemoryDto {
+    fn from(memory: &Memory) -> Self {
+        Self {
+            title: memory.title().to_owned(),
+            text: memory.body().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSkillDto {
+    name: String,
+    description: String,
+    steps: String,
+}
+
+impl From<&ProjectSkill> for ProjectSkillDto {
+    fn from(skill: &ProjectSkill) -> Self {
+        Self {
+            name: skill.name().to_owned(),
+            description: skill.description().to_owned(),
+            steps: skill.steps().to_owned(),
         }
     }
 }

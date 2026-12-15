@@ -2,10 +2,13 @@ use std::path::Path;
 
 use super::{
     agent::{Agent, AgentId},
+    attachment::Attachment,
     chat::Chat,
     conversation::Entry,
     hiring::Proposal,
+    memory::Memory,
     project::{Project, ProjectId},
+    project_skill::ProjectSkill,
     review_comment::{ReviewComment, ReviewCommentId},
     seat::Seat,
     task::{Task, TaskId},
@@ -92,6 +95,43 @@ pub trait PromptRepository {
     fn forget_prompt(&self, id: &str) -> Result<(), RepositoryError>;
 }
 
+/// What the agents keep about each project.
+pub trait MemoryRepository {
+    /// A memory with the same title in the project (ignoring case) is replaced.
+    fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError>;
+    fn find_memory(
+        &self,
+        project_id: ProjectId,
+        title: &str,
+    ) -> Result<Option<Memory>, RepositoryError>;
+    /// By title.
+    fn memories_of(&self, project_id: ProjectId) -> Result<Vec<Memory>, RepositoryError>;
+    /// Whether there was one to delete.
+    fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError>;
+}
+
+/// The skills that the owner taught to each project.
+pub trait ProjectSkillRepository {
+    /// A skill with the same name in the project (ignoring case) is replaced.
+    fn save_project_skill(&self, skill: &ProjectSkill) -> Result<(), RepositoryError>;
+    fn find_project_skill(
+        &self,
+        project_id: ProjectId,
+        name: &str,
+    ) -> Result<Option<ProjectSkill>, RepositoryError>;
+    /// By name.
+    fn project_skills_of(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Vec<ProjectSkill>, RepositoryError>;
+    /// Whether there was one to delete.
+    fn delete_project_skill(
+        &self,
+        project_id: ProjectId,
+        name: &str,
+    ) -> Result<bool, RepositoryError>;
+}
+
 /// The cards of each project's board.
 pub trait WorkItemRepository {
     fn save_work_item(&self, item: &WorkItem) -> Result<(), RepositoryError>;
@@ -105,6 +145,18 @@ pub trait WorkItemRepository {
     fn work_items_of(&self, project_id: ProjectId) -> Result<Vec<WorkItem>, RepositoryError>;
     /// The number that the project's next item takes.
     fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
+}
+
+/// The documents attached to cards.
+pub trait AttachmentRepository {
+    fn save_attachment(&self, attachment: &Attachment) -> Result<(), RepositoryError>;
+    fn find_attachment_by_name(
+        &self,
+        work_item_id: WorkItemId,
+        name: &str,
+    ) -> Result<Option<Attachment>, RepositoryError>;
+    /// Oldest first.
+    fn attachments_of(&self, work_item_id: WorkItemId) -> Result<Vec<Attachment>, RepositoryError>;
 }
 
 /// What the user said about the code that the agents changed.

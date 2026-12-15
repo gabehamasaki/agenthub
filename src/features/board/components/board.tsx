@@ -1,11 +1,20 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { useWorkItems } from "../api/work-items";
 import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
-import { epicOf } from "../utils/hierarchy";
+import { epicOf, epicProgress, subtaskProgress } from "../utils/hierarchy";
 import { Assignee } from "./assignee";
 import { HierarchyView } from "./hierarchy-view";
 import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
+
+type View = "columns" | "backlog" | "epics" | "hierarchy";
+
+const VIEWS: { view: View; label: string }[] = [
+  { view: "columns", label: "Quadro" },
+  { view: "backlog", label: "Backlog" },
+  { view: "epics", label: "Épicos" },
+  { view: "hierarchy", label: "Hierarquia" },
+];
 
 const COLUMNS: { status: WorkItemStatus; label: string }[] = [
   { status: "todo", label: "A fazer" },
@@ -34,11 +43,13 @@ export function Board({ projectId, people }: BoardProps) {
   const items = useWorkItems(projectId);
   const [kind, setKind] = useState<WorkItemKind | "">("");
   const [assignee, setAssignee] = useState("");
-  const [view, setView] = useState<"columns" | "hierarchy">("columns");
+  const [view, setView] = useState<View>("columns");
   const [opened, setOpened] = useState<Opened>(null);
   const all = items.data ?? [];
   const shown = all.filter(
     (item) =>
+      item.kind !== "subtask" &&
+      item.kind !== "epic" &&
       (!kind || item.kind === kind) &&
       (!assignee || (item.assigneeId ?? NOBODY) === assignee),
   );
@@ -47,7 +58,7 @@ export function Board({ projectId, people }: BoardProps) {
   return (
     <main className="board">
       <div className="board-bar">
-        {view === "columns" && (
+        {(view === "columns" || view === "backlog") && (
           <>
           <label className="field">
             Tipo
@@ -75,12 +86,11 @@ export function Board({ projectId, people }: BoardProps) {
           </>
         )}
         <div className="view-switch" role="group" aria-label="Visualização">
-          <button type="button" aria-pressed={view === "columns"} onClick={() => setView("columns")}>
-            Colunas
-          </button>
-          <button type="button" aria-pressed={view === "hierarchy"} onClick={() => setView("hierarchy")}>
-            Hierarquia
-          </button>
+          {VIEWS.map(({ view: value, label }) => (
+            <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>
+              {label}
+            </button>
+          ))}
         </div>
         <button type="button" className="button primary" onClick={() => setOpened("new")}>
           Novo card
@@ -93,6 +103,16 @@ export function Board({ projectId, people }: BoardProps) {
         </p>
       )}
       {view === "hierarchy" && <HierarchyView items={all} people={people} onOpen={setOpened} />}
+      {view === "backlog" && (
+        <CardList cards={shown.filter(({ status }) => status === "backlog")} empty="O backlog está vazio.">
+          {(item) => <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />}
+        </CardList>
+      )}
+      {view === "epics" && (
+        <CardList cards={all.filter(({ kind }) => kind === "epic")} empty="Nenhum épico ainda.">
+          {(item) => <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />}
+        </CardList>
+      )}
       {view === "columns" && (
         <div className="board-columns">
           {COLUMNS.map(({ status, label }) => {
@@ -129,6 +149,23 @@ export function Board({ projectId, people }: BoardProps) {
   );
 }
 
+interface CardListProps {
+  cards: WorkItem[];
+  empty: string;
+  children: (item: WorkItem) => ReactNode;
+}
+
+function CardList({ cards, empty, children }: CardListProps) {
+  if (cards.length === 0) return <p className="board-empty">{empty}</p>;
+  return (
+    <ul className="card-list">
+      {cards.map((item) => (
+        <li key={item.id}>{children(item)}</li>
+      ))}
+    </ul>
+  );
+}
+
 interface CardProps {
   item: WorkItem;
   items: WorkItem[];
@@ -148,6 +185,8 @@ function Card({ item, items, people, onOpen }: CardProps) {
   const epic = epicOf(item, items);
   const parent = items.find(({ id }) => id === item.parentId);
   const assignee = people.find(({ id }) => id === item.assigneeId);
+  const { subtasks, done, total } = subtaskProgress(item, items);
+  const progress = item.kind === "epic" ? epicProgress(item, items) : null;
   return (
     <button type="button" className="work-card" data-kind={item.kind} onClick={onOpen}>
       <span className="work-head">
@@ -168,6 +207,27 @@ function Card({ item, items, people, onOpen }: CardProps) {
         <small>
           em #{parent.number} {parent.title}
         </small>
+      )}
+      {total > 0 && (
+        <span className="subtask-list">
+          <span className="subtask-count">
+            Subtasks {done}/{total}
+          </span>
+          <progress value={done} max={total} aria-hidden="true" />
+          {subtasks.map((subtask) => (
+            <span key={subtask.id} className="subtask-line" data-done={subtask.status === "done"}>
+              {subtask.status === "done" ? "✓" : "○"} {subtask.title}
+            </span>
+          ))}
+        </span>
+      )}
+      {progress && progress.total > 0 && (
+        <span className="epic-progress">
+          <span>
+            Cards {progress.done}/{progress.total}
+          </span>
+          <progress value={progress.done} max={progress.total} aria-hidden="true" />
+        </span>
       )}
       <Assignee person={assignee} />
     </button>

@@ -1,10 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ZoomControls } from "../../../components/zoom-controls";
+import { useWhiteboard } from "../../../hooks/use-whiteboard";
 import { showContextMenu } from "../../../lib/context-menu";
 import { type Sprites, useSprites } from "../api/sprites";
 import type { RoomMember, TeamArea } from "../types/room-member";
 import { Balloon } from "./balloon";
-import { ZoomControls } from "./zoom-controls";
+
 import { type Actor, seatActor, stepActor } from "../utils/actor";
 import {
   type Area,
@@ -45,13 +47,11 @@ const MOST_STROLLING = 4;
 const LONGEST_STEP_SECONDS = 0.2;
 /** The art is drawn small. Below twice its size, names and gestures are hard to make out. */
 const SMALLEST_ZOOM = 2;
-/** Whoever zooms out on purpose may see the whole company, even if the art gets tiny. */
-const LOWEST_CHOSEN_ZOOM = 1;
-const HIGHEST_CHOSEN_ZOOM = 6;
-/** A pinch or a wheel with Ctrl sends many small turns: this much of them is one step. */
-const WHEEL_PER_STEP = 50;
-/** Less than this and a press is a click on a character, not the start of a drag. */
-const DRAG_THRESHOLD = 4;
+/** From here and below, the names would pile on top of each other: only the drawing remains. */
+const FAR_ZOOM = 1;
+/** Room kept free around the building for the zoom buttons, the team dock and the side panel. */
+const FREE_WIDTH = 48;
+const FREE_HEIGHT = 196;
 
 /** The whole company in one place: a team in each area, and the rooms that everyone shares. */
 export function Building(props: BuildingProps) {
@@ -93,131 +93,35 @@ function Floor({ ceo, areas, areaId, onAreaChange, selectedId, onSelect, sprites
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const shownId = useRef<string | null>(null);
   const fit = useFittingZoom(viewport, size);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const zoom = chosen ?? fit;
-  const highest = Math.max(HIGHEST_CHOSEN_ZOOM, fit);
-  /** The spot of the room that stays under the same place of the screen while the zoom changes. */
-  const anchor = useRef<{ x: number; y: number; atX: number; atY: number } | null>(null);
-  const drag = useRef<{ x: number; y: number; left: number; top: number; isActive: boolean } | null>(null);
-  const wheeled = useRef(0);
-
-  /** `next` is `null` for the zoom that fits the room. `at` is where on the viewport to zoom. */
-  function zoomTo(next: number | null, at?: { x: number; y: number }) {
-    const view = viewport.current;
-    const ground = floor.current;
-    const target = next === null ? null : Math.min(highest, Math.max(LOWEST_CHOSEN_ZOOM, next));
-    const nextZoom = target ?? fit;
-    setChosen(target);
-    if (!view || !ground || nextZoom === zoom) return;
-    const atX = at?.x ?? view.clientWidth / 2;
-    const atY = at?.y ?? view.clientHeight / 2;
-    anchor.current = {
-      x: (view.scrollLeft + atX - ground.offsetLeft) / zoom,
-      y: (view.scrollTop + atY - ground.offsetTop) / zoom,
-      atX,
-      atY,
-    };
-  }
-
-  const zoomByWheel = useEffectEvent((event: WheelEvent) => {
-    if (!event.ctrlKey || !viewport.current) return;
-    event.preventDefault();
-    wheeled.current += event.deltaY;
-    if (Math.abs(wheeled.current) < WHEEL_PER_STEP) return;
-    const box = viewport.current.getBoundingClientRect();
-    zoomTo(zoom + (wheeled.current < 0 ? 1 : -1), { x: event.clientX - box.left, y: event.clientY - box.top });
-    wheeled.current = 0;
+  const areaIndex = areas.findIndex(({ id }) => id === areaId);
+  const board = useWhiteboard({
+    viewport,
+    content: floor,
+    scalesContent: false,
+    fitZoom: fit,
+    focus: () => {
+      const area = plan.areas[areaIndex];
+      if (!area) return { x: size.width / 2, y: size.height / 2 };
+      return feetAt(plan, { x: area.x + (area.width - 1) / 2, y: area.y + (area.depth - 1) / 2 });
+    },
   });
-  const zoomByKey = useEffectEvent((event: KeyboardEvent) => {
-    if (!event.ctrlKey && !event.metaKey) return;
-    const { target } = event;
-    if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable]")) return;
-    const steps: Record<string, () => void> = {
-      "0": () => zoomTo(null),
-      "=": () => zoomTo(zoom + 1),
-      "+": () => zoomTo(zoom + 1),
-      "-": () => zoomTo(zoom - 1),
-    };
-    const step = steps[event.key];
-    if (!step) return;
-    event.preventDefault();
-    step();
-  });
-  useEffect(() => {
-    const view = viewport.current;
-    if (!view) return;
-    // React listens to the wheel without the right to cancel it, and the page would zoom too.
-    view.addEventListener("wheel", zoomByWheel, { passive: false });
-    window.addEventListener("keydown", zoomByKey);
-    return () => {
-      view.removeEventListener("wheel", zoomByWheel);
-      window.removeEventListener("keydown", zoomByKey);
-    };
-  }, []);
-
-  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
-    // Touch already scrolls by itself.
-    if (event.button !== 0 || event.pointerType === "touch") return;
-    const { scrollLeft, scrollTop } = event.currentTarget;
-    drag.current = { x: event.clientX, y: event.clientY, left: scrollLeft, top: scrollTop, isActive: false };
-  }
-
-  function moveDrag(event: React.PointerEvent<HTMLDivElement>) {
-    const started = drag.current;
-    if (!started) return;
-    const dx = event.clientX - started.x;
-    const dy = event.clientY - started.y;
-    if (!started.isActive && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    if (!started.isActive) {
-      started.isActive = true;
-      // From now on the gesture belongs to the room, so it does not end as a click on a character.
-      event.currentTarget.setPointerCapture(event.pointerId);
-      event.currentTarget.dataset.dragging = "true";
-    }
-    event.currentTarget.scrollTo(started.left - dx, started.top - dy);
-  }
-
-  function endDrag(event: React.PointerEvent<HTMLDivElement>) {
-    if (drag.current?.isActive) delete event.currentTarget.dataset.dragging;
-    drag.current = null;
-  }
+  const { zoom } = board;
+  const { centerOn, recenter } = board;
 
   /** Whoever is selected is brought into view, and followed while walking. */
   function follow(member: RoomMember, actor: Actor, feet: Tile) {
-    if (member.id !== selectedId || !viewport.current || drag.current?.isActive) return;
-    if (member.id === shownId.current && actor.motion !== "walk") return;
+    if (member.id !== selectedId || board.isDragging()) return;
+    if (member.id === shownId.current && (actor.motion !== "walk" || board.isHandled())) return;
     shownId.current = member.id;
-    if (!floor.current) return;
-    const { clientWidth, clientHeight } = viewport.current;
-    const { offsetLeft, offsetTop } = floor.current;
-    const x = offsetLeft + feet.x * zoom;
-    const y = offsetTop + (feet.y - CHARACTER.height / 2) * zoom;
-    viewport.current.scrollTo(x - clientWidth / 2, y - clientHeight / 2);
+    centerOn({ x: feet.x, y: feet.y - CHARACTER.height / 2 });
   }
 
-  const areaIndex = areas.findIndex(({ id }) => id === areaId);
   const isFollowing = selectedId !== null;
   useEffect(() => {
-    if (!viewport.current || !floor.current) return;
-    if (anchor.current) {
-      const { x, y, atX, atY } = anchor.current;
-      anchor.current = null;
-      viewport.current.scrollTo(
-        floor.current.offsetLeft + x * zoom - atX,
-        floor.current.offsetTop + y * zoom - atY,
-      );
-      return;
-    }
-    const area = plan.areas[areaIndex];
-    if (!area || isFollowing) return;
-    const middle = feetAt(plan, { x: area.x + (area.width - 1) / 2, y: area.y + (area.depth - 1) / 2 });
-    const { clientWidth, clientHeight } = viewport.current;
-    const { offsetLeft, offsetTop } = floor.current;
-    viewport.current.scrollTo(
-      offsetLeft + middle.x * zoom - clientWidth / 2,
-      offsetTop + middle.y * zoom - clientHeight / 2,
-    );
-  }, [plan, areaIndex, isFollowing, zoom]);
+    if (!isFollowing) recenter();
+    // `recenter` is new at each render, and what matters is only when the area or the plan change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, areaIndex, isFollowing]);
 
   useScene({ canvas, viewport, floor }, sprites, plan, zoom, members, (actors, isInSight) => {
     if (!selectedId) shownId.current = null;
@@ -237,22 +141,16 @@ function Floor({ ceo, areas, areaId, onAreaChange, selectedId, onSelect, sprites
     <div className="room-view">
       <canvas ref={canvas} className="room-canvas" />
       <ZoomControls
+        label="Zoom do escritório"
         zoom={zoom}
-        isFitted={chosen === null}
-        canZoomIn={zoom < highest}
-        canZoomOut={zoom > LOWEST_CHOSEN_ZOOM}
-        onZoomIn={() => zoomTo(zoom + 1)}
-        onZoomOut={() => zoomTo(zoom - 1)}
-        onFit={() => zoomTo(null)}
+        isFitted={board.isFitted}
+        canZoomIn={board.canZoomIn}
+        canZoomOut={board.canZoomOut}
+        onZoomIn={board.zoomIn}
+        onZoomOut={board.zoomOut}
+        onFit={board.showAll}
       />
-      <div
-        className="room"
-        ref={viewport}
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-      >
+      <div className="room" ref={viewport} data-far={zoom < FAR_ZOOM} {...board.bind}>
       <div className="room-floor" ref={floor} style={{ width: size.width * zoom, height: size.height * zoom }}>
         {areas.map(({ id, sign }, index) => {
           const { x, y, width, depth } = plan.areas[index];
@@ -315,7 +213,9 @@ function useFittingZoom(viewport: React.RefObject<HTMLDivElement | null>, size: 
   useEffect(() => {
     if (!viewport.current) return;
     const observer = new ResizeObserver(([{ contentRect }]) => {
-      const fitting = Math.floor(Math.min(contentRect.width / width, contentRect.height / height));
+      const fitting = Math.floor(
+        Math.min((contentRect.width - FREE_WIDTH) / width, (contentRect.height - FREE_HEIGHT) / height),
+      );
       setZoom(Math.max(SMALLEST_ZOOM, fitting));
     });
     observer.observe(viewport.current);
@@ -364,6 +264,13 @@ function useScene(
   });
 
   const [actors] = useState(() => plan.seats.map((seat) => seatActor(seat, Math.random)));
+  // The zoom changes with the wheel, many times a second: it is read at each frame instead of
+  // starting the scene again.
+  const latestZoom = useRef(zoom);
+  useEffect(() => {
+    latestZoom.current = zoom;
+    viewport.current?.dispatchEvent(new Event("viewchange"));
+  }, [viewport, zoom]);
 
   useEffect(() => {
     const picture = canvas.current;
@@ -385,6 +292,7 @@ function useScene(
      * enlarge and compose the whole building at each frame, too much for a processor alone.
      */
     function frame() {
+      const zoom = latestZoom.current;
       if (!picture || !view || !ground) return;
       const ratio = devicePixelRatio;
       const width = Math.round(view.clientWidth * ratio);
@@ -406,7 +314,7 @@ function useScene(
     const reframe = () => {
       isFramed = false;
     };
-    view.addEventListener("scroll", reframe, { passive: true });
+    view.addEventListener("viewchange", reframe);
     const observer = new ResizeObserver(reframe);
     observer.observe(view);
 
@@ -438,8 +346,8 @@ function useScene(
       cancelAnimationFrame(request);
       document.removeEventListener("visibilitychange", onVisibility);
       void listening.then((stopListening) => stopListening());
-      view.removeEventListener("scroll", reframe);
+      view.removeEventListener("viewchange", reframe);
       observer.disconnect();
     };
-  }, [canvas, viewport, floor, plan, sprites, zoom, actors]);
+  }, [canvas, viewport, floor, plan, sprites, actors]);
 }

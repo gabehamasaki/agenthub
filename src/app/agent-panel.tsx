@@ -12,6 +12,7 @@ import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { useAllowEverything } from "../features/projects/api/projects";
+import { useProjectSkills } from "../features/project-knowledge/api/project-knowledge";
 import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-extensions";
 import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
@@ -79,7 +80,8 @@ export function AgentPanel({
   const appSkills = (prompts.data ?? [])
     .filter(({ isSkill, onlyCeo }) => isSkill && (isCeo || !onlyCeo))
     .map(({ id, description }) => ({ name: id, description }));
-  const skills = [...appSkills, ...cliSkills(extensions.data?.extensions ?? [], agent.provider, appSkills)];
+  const projectSkills = (useProjectSkills(projectId).data ?? []).map(({ name, description }) => ({ name, description }));
+  const skills = [...appSkills, ...projectSkills, ...cliSkills(extensions.data?.extensions ?? [], agent.provider, appSkills)];
 
   return (
     <section className="window agent-panel" data-wide={isWide} data-full={isFull} aria-label={agent.name}>

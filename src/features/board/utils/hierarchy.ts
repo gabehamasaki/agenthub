@@ -74,3 +74,20 @@ export function epicOf(item: WorkItem, items: WorkItem[]): WorkItem | null {
   if (!parent) return null;
   return parent.kind === "epic" ? parent : epicOf(parent, items);
 }
+
+export interface Progress {
+  done: number;
+  total: number;
+}
+
+/** The subtasks of a card and how many are done. */
+export function subtaskProgress(item: WorkItem, items: WorkItem[]): { subtasks: WorkItem[] } & Progress {
+  const subtasks = items.filter((other) => other.kind === "subtask" && other.parentId === item.id);
+  return { subtasks, done: subtasks.filter(({ status }) => status === "done").length, total: subtasks.length };
+}
+
+/** The stories, tasks and bugs of an epic and how many are done. */
+export function epicProgress(epic: WorkItem, items: WorkItem[]): Progress {
+  const children = items.filter((item) => item.parentId === epic.id);
+  return { done: children.filter(({ status }) => status === "done").length, total: children.length };
+}

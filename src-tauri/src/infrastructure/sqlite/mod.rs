@@ -1,8 +1,11 @@
 mod agent_repository;
+mod attachment_repository;
 mod chat_repository;
 mod conversation_repository;
+mod memory_repository;
 mod model_cache;
 mod project_repository;
+mod project_skill_repository;
 mod prompt_repository;
 mod proposal_repository;
 mod review_repository;
@@ -43,7 +46,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0019_file_changes.sql"),
     include_str!("migrations/0020_plan_entries.sql"),
     include_str!("migrations/0021_review_comments.sql"),
-    include_str!("migrations/0022_chat_clears.sql"),
+    include_str!("migrations/0022_project_memories.sql"),
+    include_str!("migrations/0023_project_skills.sql"),
+    include_str!("migrations/0024_work_item_backlog.sql"),
+    include_str!("migrations/0025_work_item_attachments.sql"),
+    include_str!("migrations/0026_chat_clears.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

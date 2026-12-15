@@ -12,18 +12,25 @@ use super::{
     hire_team::{HireTeamError, build_agents},
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
     project_files::list_project_files,
+    project_skills::{SaveSkillError, save_project_skill},
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
-    work_items::{WorkItemDraft, WorkItemEdit, WorkItemsError, create_work_item, edit_work_item},
+    work_items::{
+        WorkItemDraft, WorkItemEdit, WorkItemsError, attach_document, create_work_item,
+        edit_work_item,
+    },
 };
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
+    memory::Memory,
     project::Project,
+    project_skill::ProjectSkill,
     repositories::{
-        AgentRepository, ProjectRepository, PromptRepository, ProposalRepository, RepositoryError,
-        WorkItemRepository,
+        AgentRepository, AttachmentRepository, MemoryRepository, ProjectRepository,
+        ProjectSkillRepository,
+        PromptRepository, ProposalRepository, RepositoryError, WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -33,6 +40,11 @@ use crate::domain::{
 const VIEW_PROJECT: &str = "view_project";
 const LIST_FILES: &str = "list_files";
 const USE_SKILL: &str = "use_skill";
+const CREATE_SKILL: &str = "create_skill";
+const DELETE_SKILL: &str = "delete_skill";
+const REMEMBER: &str = "remember";
+const RECALL: &str = "recall";
+const FORGET: &str = "forget";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const DELEGATE_TASK: &str = "delegate_task";
@@ -40,17 +52,24 @@ const UPDATE_TEAM_MEMBER: &str = "update_team_member";
 const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
 const UPDATE_WORK_ITEM: &str = "update_work_item";
+const ATTACH_DOCUMENT: &str = "attach_document";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
     VIEW_PROJECT,
     LIST_FILES,
     USE_SKILL,
+    REMEMBER,
+    RECALL,
+    FORGET,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
+    ATTACH_DOCUMENT,
     UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
+    CREATE_SKILL,
+    DELETE_SKILL,
     DELEGATE_TASK,
     UPDATE_TEAM_MEMBER,
 ];
@@ -76,7 +95,10 @@ pub trait HubStore:
     + AgentRepository
     + ProposalRepository
     + PromptRepository
+    + MemoryRepository
+    + ProjectSkillRepository
     + WorkItemRepository
+    + AttachmentRepository
     + Send
     + Sync
     + 'static
@@ -88,7 +110,10 @@ impl<T> HubStore for T where
         + AgentRepository
         + ProposalRepository
         + PromptRepository
+        + MemoryRepository
+        + ProjectSkillRepository
         + WorkItemRepository
+        + AttachmentRepository
         + Send
         + Sync
         + 'static
@@ -135,6 +160,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
 
     pub fn tools(&self, seat: Seat) -> Result<Vec<HubTool>, HubError> {
         let agent = self.agent(seat)?;
+        let project = self.project(seat)?;
+        let project_skills = self.store.project_skills_of(project.id())?;
         let is_ceo = agent.is_ceo();
         let mut tools = vec![
             HubTool {
@@ -156,24 +183,33 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 name: USE_SKILL,
                 description: format!(
                     "Returns the steps of one of the owner's skills. Follow them. Skills:\n{}",
-                    describe_skills(is_ceo)
+                    describe_skills(is_ceo, &project_skills)
                 ),
                 input: json!({
                     "type": "object",
                     "properties": {
                         "name": {
                             "type": "string",
-                            "enum": skills_for(is_ceo).map(|skill| skill.id).collect::<Vec<_>>(),
+                            "enum": skills_for(is_ceo)
+                                .map(|skill| skill.id)
+                                .chain(project_skills.iter().map(ProjectSkill::name))
+                                .collect::<Vec<_>>(),
                         },
                     },
                     "required": ["name"],
                 }),
             },
         ];
-        let reports = self.reports_of(&agent, &self.project(seat)?)?;
+        tools.extend(memory_tools());
+        let reports = self.reports_of(&agent, &project)?;
         tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
-            tools.extend([describe_project_tool(), request_hire_tool()]);
+            tools.extend([
+                describe_project_tool(),
+                request_hire_tool(),
+                create_skill_tool(),
+                delete_skill_tool(),
+            ]);
         }
         if !reports.is_empty() {
             tools.push(delegate_task_tool(&reports));
@@ -188,7 +224,16 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         match name {
             VIEW_PROJECT => self.view_project(&agent, &project).await,
             LIST_FILES => list_files(&project),
-            USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
+            USE_SKILL => self.use_skill(&agent, &project, read_arguments(arguments)?),
+            CREATE_SKILL if agent.is_ceo() => {
+                self.create_skill(&project, read_arguments(arguments)?)
+            }
+            DELETE_SKILL if agent.is_ceo() => {
+                self.delete_skill(&project, read_arguments(arguments)?)
+            }
+            REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
+            RECALL => self.recall(&project, read_arguments(arguments)?),
+            FORGET => self.forget(&project, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             UPDATE_TEAM_MEMBER => {
                 self.update_team_member(&agent, &project, read_arguments(arguments)?)
@@ -197,6 +242,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             LIST_WORK_ITEMS => self.list_work_items(&project, &read_arguments(arguments)?),
             CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
             UPDATE_WORK_ITEM => self.update_work_item(&agent, &project, read_arguments(arguments)?),
+            ATTACH_DOCUMENT => self.attach_document(&agent, &project, read_arguments(arguments)?),
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
             }
@@ -488,6 +534,11 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .filter(|child| child.parent_id() == Some(item.id()))
             .map(summary);
         view["children"] = children.collect();
+        let attachments = self.store.attachments_of(item.id())?;
+        view["documents"] = attachments
+            .iter()
+            .map(|document| json!({ "name": document.name(), "content": document.content() }))
+            .collect();
         Ok(format!("{view:#}"))
     }
 
@@ -531,17 +582,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     ) -> Result<String, HubError> {
         let item = self.work_item(project, input.number)?;
         let people = self.own_people(agent, project)?;
-        let is_theirs = agent.is_ceo()
-            || item.reporter_id() == Some(agent.id())
-            || people
-                .iter()
-                .any(|person| Some(person.id()) == item.assignee_id());
-        if !is_theirs {
-            return Err(HubError::Refused(format!(
-                "card #{} belongs to someone who does not report to you",
-                item.number()
-            )));
-        }
+        self.ensure_theirs(agent, &item, &people)?;
         let assignee_id = match &input.assignee {
             Some(name) => Some(self.find_person(&people, name)?.id()),
             None => item.assignee_id(),
@@ -562,6 +603,52 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         self.events.work_item_changed(&item);
         let item = self.start_if_assigned(agent, project, item)?;
         Ok(format!("Updated card #{}.", item.number()))
+    }
+
+    fn ensure_theirs(
+        &self,
+        agent: &Agent,
+        item: &WorkItem,
+        people: &[Agent],
+    ) -> Result<(), HubError> {
+        let is_theirs = agent.is_ceo()
+            || item.reporter_id() == Some(agent.id())
+            || people
+                .iter()
+                .any(|person| Some(person.id()) == item.assignee_id());
+        if is_theirs {
+            return Ok(());
+        }
+        Err(HubError::Refused(format!(
+            "card #{} belongs to someone who does not report to you",
+            item.number()
+        )))
+    }
+
+    /// Same reach as `update_work_item`. Writing a name that the card already has replaces it.
+    fn attach_document(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: AttachDocumentInput,
+    ) -> Result<String, HubError> {
+        let item = self.work_item(project, input.number)?;
+        let people = self.own_people(agent, project)?;
+        self.ensure_theirs(agent, &item, &people)?;
+        let document = attach_document(
+            &*self.store,
+            item.id(),
+            Some(agent.id()),
+            &input.name,
+            &input.content,
+        )
+        .map_err(refuse_work_item)?;
+        self.events.attachment_changed(&document);
+        Ok(format!(
+            "Attached \"{}\" to card #{}.",
+            document.name(),
+            item.number()
+        ))
     }
 
     /// A card to do that belongs to someone else is work for them: they take it without waiting
@@ -679,11 +766,90 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         Ok(format!("{view:#}"))
     }
 
-    fn use_skill(&self, agent: &Agent, input: SkillInput) -> Result<String, HubError> {
+    fn remember(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: RememberInput,
+    ) -> Result<String, HubError> {
+        let memory = Memory::new(project.id(), &input.title, &input.text, Some(agent.id()))
+            .map_err(|error| HubError::Refused(error.to_string()))?;
+        self.store.save_memory(&memory)?;
+        Ok(format!("Remembered \"{}\".", memory.title()))
+    }
+
+    fn recall(&self, project: &Project, input: RecallInput) -> Result<String, HubError> {
+        if let Some(title) = input.title {
+            let memory = self.store.find_memory(project.id(), title.trim())?;
+            return memory
+                .map(|memory| memory.body().to_owned())
+                .ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")));
+        }
+        let memories = self.store.memories_of(project.id())?;
+        if memories.is_empty() {
+            return Ok("Nothing was remembered about this project yet.".into());
+        }
+        let lines: Vec<_> = memories
+            .iter()
+            .map(|memory| format!("- {}", memory.title()))
+            .collect();
+        Ok(lines.join("\n"))
+    }
+
+    fn forget(&self, project: &Project, input: ForgetInput) -> Result<String, HubError> {
+        if !self.store.delete_memory(project.id(), input.title.trim())? {
+            return Err(HubError::Refused(format!(
+                "no memory titled \"{}\"",
+                input.title
+            )));
+        }
+        Ok(format!("Forgot \"{}\".", input.title))
+    }
+
+    fn use_skill(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: SkillInput,
+    ) -> Result<String, HubError> {
+        if let Some(skill) = self.store.find_project_skill(project.id(), &input.name)? {
+            return Ok(skill.steps().to_owned());
+        }
         let skill = skills_for(agent.is_ceo())
             .find(|skill| skill.id == input.name)
             .ok_or_else(|| HubError::Refused(format!("unknown skill: {}", input.name)))?;
         Ok(render(&*self.store, skill, &[])?)
+    }
+
+    fn create_skill(&self, project: &Project, input: CreateSkillInput) -> Result<String, HubError> {
+        let skill = save_project_skill(
+            &*self.store,
+            project.id(),
+            &input.name,
+            &input.description,
+            &input.steps,
+        )
+        .map_err(|error| match error {
+            SaveSkillError::Repository(error) => HubError::Repository(error),
+            other => HubError::Refused(other.to_string()),
+        })?;
+        Ok(format!(
+            "Skill \"{0}\" saved. Everyone on the project can use it, and the owner can type /{0}.",
+            skill.name()
+        ))
+    }
+
+    fn delete_skill(&self, project: &Project, input: DeleteSkillInput) -> Result<String, HubError> {
+        if !self
+            .store
+            .delete_project_skill(project.id(), input.name.trim())?
+        {
+            return Err(HubError::Refused(format!(
+                "no skill of this project is named \"{}\"",
+                input.name
+            )));
+        }
+        Ok(format!("Skill \"{}\" deleted.", input.name))
     }
 
     fn describe_project(
@@ -782,11 +948,96 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     }
 }
 
-pub(super) fn describe_skills(is_ceo: bool) -> String {
+pub(super) fn describe_skills(is_ceo: bool, project_skills: &[ProjectSkill]) -> String {
     let lines: Vec<_> = skills_for(is_ceo)
         .map(|skill| format!("  - {}: {}", skill.id, skill.description))
+        .chain(
+            project_skills
+                .iter()
+                .map(|skill| format!("  - {}: {}", skill.name(), skill.description())),
+        )
         .collect();
     lines.join("\n")
+}
+
+fn create_skill_tool() -> HubTool {
+    HubTool {
+        name: CREATE_SKILL,
+        description: "Teaches every agent of this project a procedure, when the owner asks for \
+                      a skill or a way of working that should be repeated. Write the steps as \
+                      instructions to an agent that knows nothing else about it. A skill with \
+                      the same name is replaced, so use it to edit one."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Lowercase letters, digits and hyphens: the owner types it as /name.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "When to use it, in one line.",
+                },
+                "steps": { "type": "string" },
+            },
+            "required": ["name", "description", "steps"],
+        }),
+    }
+}
+
+fn delete_skill_tool() -> HubTool {
+    HubTool {
+        name: DELETE_SKILL,
+        description: "Deletes a skill of this project that the owner no longer wants.".into(),
+        input: json!({
+            "type": "object",
+            "properties": { "name": { "type": "string" } },
+            "required": ["name"],
+        }),
+    }
+}
+
+fn memory_tools() -> [HubTool; 3] {
+    [
+        HubTool {
+            name: REMEMBER,
+            description: "Saves a note about this project for every future chat of every agent: a \
+                          decision, a convention, where something lives, a mistake not to repeat. \
+                          Short and self-contained. A note with the same title is replaced, so \
+                          use it to correct one. Do not save what the code or the board already \
+                          say."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "text": { "type": "string" },
+                },
+                "required": ["title", "text"],
+            }),
+        },
+        HubTool {
+            name: RECALL,
+            description: "Without a title, lists the titles of what was remembered about this \
+                          project. With a title, returns that note. Check it before looking into \
+                          something that may have been looked into already."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": { "title": { "type": "string" } },
+            }),
+        },
+        HubTool {
+            name: FORGET,
+            description: "Deletes a note that is wrong or out of date.".into(),
+            input: json!({
+                "type": "object",
+                "properties": { "title": { "type": "string" } },
+                "required": ["title"],
+            }),
+        },
+    ]
 }
 
 fn delegate_task_tool(reports: &[Agent]) -> HubTool {
@@ -877,10 +1128,10 @@ fn update_team_member_tool(is_ceo: bool) -> HubTool {
 }
 
 const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
-const STATUSES: [&str; 5] = ["todo", "in_progress", "testing", "ready_to_deploy", "done"];
+const STATUSES: [&str; 6] = ["backlog", "todo", "in_progress", "testing", "ready_to_deploy", "done"];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
-fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
+fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
     let mut people: Vec<_> = reports.iter().map(|agent| &agent.profile().name).collect();
     people.push(&agent.profile().name);
     [
@@ -921,9 +1172,27 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
             }),
         },
         HubTool {
+            name: ATTACH_DOCUMENT,
+            description: "Attaches a document to a card, such as the PRD of an epic or the TDD of \
+                          a story or subtask. Same reach as update_work_item. Using the name of \
+                          a document that the card already has replaces it. Write in Markdown and \
+                          in the owner's language. list_work_items with the card's number shows \
+                          its documents."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer", "description": "Number of the card" },
+                    "name": { "type": "string", "description": "For example PRD or TDD" },
+                    "content": { "type": "string" },
+                },
+                "required": ["number", "name", "content"],
+            }),
+        },
+        HubTool {
             name: UPDATE_WORK_ITEM,
             description: "Changes a card that you created or that belongs to you or to someone \
-                          who reports to you. Leave out what does not change. Move your card to \
+                          who reports to you. Leave out what does not change. Park a card that is not ready to be worked on in backlog. Move your card to \
                           testing while its work is checked, to ready_to_deploy once it waits \
                           in a pull request, and to done when it is finished."
                 .into(),
@@ -965,6 +1234,7 @@ fn kind_key(kind: WorkItemKind) -> &'static str {
 
 fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
     match status {
+        "backlog" => Ok(WorkItemStatus::Backlog),
         "todo" => Ok(WorkItemStatus::Todo),
         "in_progress" => Ok(WorkItemStatus::InProgress),
         "testing" => Ok(WorkItemStatus::Testing),
@@ -976,6 +1246,7 @@ fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
 
 fn status_key(status: WorkItemStatus) -> &'static str {
     match status {
+        WorkItemStatus::Backlog => "backlog",
         WorkItemStatus::Todo => "todo",
         WorkItemStatus::InProgress => "in_progress",
         WorkItemStatus::Testing => "testing",
@@ -1081,6 +1352,34 @@ fn request_hire_tool() -> HubTool {
 }
 
 #[derive(Deserialize)]
+struct CreateSkillInput {
+    name: String,
+    description: String,
+    steps: String,
+}
+
+#[derive(Deserialize)]
+struct DeleteSkillInput {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct RememberInput {
+    title: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct RecallInput {
+    title: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ForgetInput {
+    title: String,
+}
+
+#[derive(Deserialize)]
 struct SkillInput {
     name: String,
 }
@@ -1125,6 +1424,13 @@ struct UpdateItemInput {
     description: Option<String>,
     status: Option<String>,
     assignee: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct AttachDocumentInput {
+    number: u32,
+    name: String,
+    content: String,
 }
 
 #[derive(Deserialize)]
