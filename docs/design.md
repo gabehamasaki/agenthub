@@ -113,8 +113,10 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 
 ### Avisos e relatório do ciclo
 - **Ciclo** é o pedido do usuário: a tarefa que ele deu e tudo o que foi delegado a partir dela.
-- **Parou:** qualquer tarefa que falha (limite de uso, login, CLI ausente, erro) mostra um aviso no canto da tela e uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
-- **Concluído:** quando a tarefa do usuário termina, sempre há notificação do sistema e aviso no app.
+- **Parou:** qualquer tarefa que falha (limite de uso, login, CLI ausente, erro) mostra um aviso no canto da tela e, com a janela sem foco, uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
+- **Concluído:** quando a tarefa do usuário termina, sempre há aviso no app.
+- **Notificação do sistema só com a janela sem foco** (escondida na bandeja, minimizada ou com outro app na frente). Com o foco no AgentHub, só aparece o aviso na tela.
+- **Quem responde ao dono é o CEO.** Quando os líderes terminam os cards, o resultado volta a quem delegou (o CEO lê tudo em um novo turno) e só a tarefa do dono, depois da conferência dele, fecha o ciclo. O aviso mostra a última mensagem do CEO, e o bloco `opcoes` dela vira botões (aprovar o plano, seguir para a próxima etapa, pedir ajustes). Escolher uma opção abre uma nova tarefa para o CEO com aquele texto; **Responder com minhas palavras** abre a conversa. Sem `opcoes`, o aviso só oferece abrir a conversa e o relatório.
 - O aviso abre o **relatório do ciclo**: cada tarefa, quem fez, o estado, o resumo das ações e a última mensagem.
 - Notificações de desktop do Tauri não avisam o clique, então o relatório se abre pelo aviso dentro do app.
 - Nenhuma CLI tem código de erro para o limite do plano. O Antigravity repassa o HTTP 429 `RESOURCE_EXHAUSTED`; o app reconhece esse texto (e "quota", "rate limit", "usage limit") como limite de uso.
