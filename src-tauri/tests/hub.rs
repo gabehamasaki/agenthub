@@ -121,6 +121,7 @@ impl Office {
         let profile = AgentProfile {
             name: "Zeca".into(),
             role_title: "Dev".into(),
+            area: None,
             instructions: "Escreva testes.".into(),
             outfit: None,
             provider: Provider::Claude,
@@ -284,6 +285,7 @@ async fn a_proposal_hires_only_after_the_approval() {
     let office = Office::open(true);
     let mut qa = person("qa", Some("lead"));
     qa["cli"] = "antigravity".into();
+    qa["area"] = "Qualidade".into();
     // In any order, with people from the team and the CEO by name.
     let agents = [
         qa,
@@ -307,6 +309,7 @@ async fn a_proposal_hires_only_after_the_approval() {
     let proposed: Vec<_> = members.into_iter().map(|member| member.profile).collect();
     assert_eq!(profiles, proposed);
     assert_eq!(profiles[0].provider, Provider::Antigravity);
+    assert_eq!(profiles[0].area.as_deref(), Some("Qualidade"));
     let managers: Vec<_> = hired.iter().map(|agent| agent.reports_to()).collect();
     assert_eq!(
         managers,

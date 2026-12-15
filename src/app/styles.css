@@ -1154,6 +1154,17 @@ pre {
   font-size: 17px;
 }
 
+.nameplate .area-tag {
+  justify-self: start;
+  margin-bottom: 4px;
+  padding: 0 6px;
+  background: var(--soft);
+  color: var(--well);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .nameplate > :not(.context-ring) {
   grid-column: 1;
 }

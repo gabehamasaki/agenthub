@@ -428,6 +428,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 json!({
                     "name": profile.name,
                     "role": profile.role_title,
+                    "area": profile.area,
                     "cli": provider_key(profile.provider),
                     "model": profile.model.as_ref().map(|choice| &choice.model),
                     "effort": profile.model.as_ref().and_then(|choice| choice.effort.as_ref()),
@@ -461,6 +462,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                     json!({
                         "key": member.key,
                         "role": member.profile.role_title,
+                        "area": member.profile.area,
                         "reportsTo": member.manager,
                         "reason": reason,
                     })
@@ -786,6 +788,12 @@ fn request_hire_tool() -> HubTool {
                                 "type": "string",
                                 "description": "Job title with at most 4 words",
                             },
+                            "area": {
+                                "type": "string",
+                                "description": "Part of the team this person works in, such as \
+                                                Produto, Engenharia, Design or Qualidade. Use the \
+                                                same name for everyone in the area",
+                            },
                             "instructions": { "type": "string" },
                             "cli": { "type": "string", "enum": ["claude", "antigravity"] },
                             "model": {
@@ -879,6 +887,7 @@ struct HireInput {
 struct CandidateInput {
     key: String,
     role: String,
+    area: Option<String>,
     instructions: String,
     cli: String,
     model: Option<String>,
@@ -944,6 +953,7 @@ fn read_candidates(
                 profile: AgentProfile {
                     name,
                     role_title: person.role,
+                    area: person.area,
                     instructions: person.instructions,
                     outfit: None,
                     provider,
