@@ -7,6 +7,7 @@ import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
 import { splitChoices } from "../utils/choices";
 import { groupSteps, type ToolEntry } from "../utils/steps";
+import { ContinueOverLimit, LIMIT_NOTICE } from "./continue-over-limit";
 import { PlanSteps } from "./plan-steps";
 import { Steps } from "./steps";
 
@@ -83,6 +84,11 @@ export function TaskThread({
       entry.kind === "text" ? [splitChoices(entry.text).text] : [],
     )
     .join("\n\n");
+  const stoppedByLimit =
+    task.status === "cancelled" &&
+    entries.some(
+      (entry) => entry.kind === "text" && entry.text.startsWith(LIMIT_NOTICE),
+    );
   const lastBlock = blocks.at(-1);
   const answerable =
     isLatest && task.status === "done" && lastBlock?.kind !== "steps"
@@ -157,6 +163,7 @@ export function TaskThread({
                     <PixelIcon name="retry" />
                   </button>
                 )}
+                {stoppedByLimit && <ContinueOverLimit task={task} />}
               </footer>
             )}
           </div>
