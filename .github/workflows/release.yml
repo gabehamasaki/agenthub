@@ -41,6 +41,21 @@ jobs:
             echo "tag=v$version" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Read the changelog of the version
+        id: changelog
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          notes=$(awk -v v="$version" '/^## \[/ { found = index($0, "[" v "]") > 0; next } found' CHANGELOG.md)
+          if [ -z "$notes" ]; then
+            echo "::error::CHANGELOG.md has no entry for version $version"
+            exit 1
+          fi
+          {
+            echo "notes<<CHANGELOG_EOF"
+            echo "$notes"
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Install system libraries
         if: runner.os == 'Linux'
         run: |
@@ -79,6 +94,10 @@ jobs:
           releaseName: ${{ steps.version.outputs.tag && format('AgentHub {0}', steps.version.outputs.tag) || '' }}
           releaseCommitish: ${{ github.sha }}
           releaseBody: |
+            ${{ steps.changelog.outputs.notes }}
+
+            ---
+
             Linux: baixe o `.deb` e instale com `sudo apt install ./AgentHub_*_amd64.deb`.
             Windows: baixe e rode o `AgentHub_*_x64-setup.exe`.
             Quem já tem o AgentHub instalado recebe esta versão pelo botão Atualizar, no topo do app.

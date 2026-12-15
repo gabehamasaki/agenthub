@@ -1,0 +1,148 @@
+# Changelog
+
+Todas as mudanças notáveis do AgentHub ficam neste arquivo, da versão mais nova para a mais antiga.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa (Adicionado, Alterado, Corrigido, Desempenho). Ao lançar, renomeie essa seção para `## [X.Y.Z] - AAAA-MM-DD`: o texto dela vira o corpo da release no GitHub.
+
+## [Não lançado]
+
+## [1.9.0] - 2026-12-15
+
+### Adicionado
+
+- Quando o plano atinge o limite de uso, a tarefa espera o limite renovar e continua sozinha, sem você precisar reenviar.
+
+## [1.8.0] - 2026-12-15
+
+### Adicionado
+
+- Na Revisão, os comentários em aberto podem ser enviados a um agente como uma tarefa.
+
+## [1.7.0] - 2026-12-14
+
+### Adicionado
+
+- Revisão: arquivos Markdown ganham uma prévia renderizada.
+- Chat: as imagens de uma mensagem aparecem na conversa e abrem em um visualizador.
+- Conversa: fila de mensagens enviadas enquanto o agente está ocupado.
+- Menu de contexto (botão direito) próprio do app, no lugar do menu do navegador.
+- Ao abrir o app, as tarefas que ficaram abertas no fechamento são recuperadas.
+
+### Alterado
+
+- O app procura atualizações a cada 30 minutos e quando a janela volta ao foco.
+- O organograma agora é desenhado da esquerda para a direita.
+- Os cards do quadro ficaram compactos, com ícones de tipo e rótulo de épico.
+
+## [1.6.0] - 2026-12-14
+
+### Adicionado
+
+- O resultado do time volta para o CEO, que oferece ao dono botões com os próximos passos.
+- Persona-base compartilhada por todos os agentes.
+- Atribuir um card "a fazer" (a você ou a outra pessoa) inicia o trabalho.
+- Zoom e arraste no escritório, para telas pequenas.
+- Botão "Parar tudo", que cancela o trabalho de todos os agentes.
+
+## [1.5.0] - 2026-12-14
+
+### Adicionado
+
+- CLI, modelo e esforço de cada agente aparecem no organograma, e o CEO e os gerentes podem alterá-los.
+- O fluxo de trabalho entre os guaxinins aparece ao lado do organograma.
+- Quadro: hierarquia recolhível de épico > história > subtarefa, e responsável com avatar e nome maior nos cards.
+- Revisão: comentários nas linhas de um arquivo alterado.
+- Ícones das CLIs no lugar dos nomes.
+
+### Desempenho
+
+- O escritório deixa de ser desenhado enquanto a janela está oculta.
+- O ditado ao vivo usa metade dos núcleos da CPU.
+
+### Corrigido
+
+- Selo "recomendado" legível na opção destacada e proposta de contratação com a largura do painel.
+
+## [1.4.0] - 2026-12-14
+
+### Adicionado
+
+- Painel de uso com tokens gastos por turno e modelo, custo estimado e gastos diários.
+- Revisão: lista do que mudou no projeto e diff de cada arquivo; o chat também mostra o diff de cada edição.
+- Criar um projeto clonando um repositório git; o projeto mostra a branch e os arquivos alterados.
+- Chat: anexar arquivos e imagens, ocupar a janela inteira e mostrar a lista de passos do agente na conversa.
+- Ditado mostra as palavras na mensagem enquanto você fala.
+- Skills, plugins e servidores MCP de cada CLI são listados, e as skills da CLI do agente aparecem na lista do `/`.
+- Barra de título em pixel art no lugar da moldura do sistema; o app continua na bandeja do sistema ao fechar a janela.
+- O CEO e os gerentes podem reorganizar o organograma, que se atualiza ao vivo; cada guaxinim tem uma área.
+- Colunas "Em teste" e "Pronto para publicar" no quadro; delegar trabalho exige um card.
+- Balões mais vivos mostram o que cada guaxinim está fazendo.
+- Onboarding do CEO em todo projeto novo, com triagem por respostas clicáveis.
+- O time é dimensionado por projeto e organizado em áreas com líderes.
+
+### Alterado
+
+- A publicação da release só acontece depois que todos os builds terminam.
+
+### Corrigido
+
+- O ditado entende melhor o português.
+- O Whisper é compilado para CPUs x86-64 genéricas.
+
+## [1.3.0] - 2026-12-15
+
+### Adicionado
+
+- O app se atualiza sozinho a partir das releases do GitHub.
+- Quadro de cada projeto, onde o usuário e os agentes planejam e repassam cards.
+- Notificações quando uma tarefa para e quando um ciclo termina, com relatório do ciclo.
+- Ícones em pixel nos botões do chat, botões de conversa mais discretos e painel do agente mais largo.
+- Só são oferecidas as CLIs em que o usuário está logado.
+- Playbook padrão do CEO para trabalhar e contratar.
+
+### Alterado
+
+- Novos projetos já nascem permitindo tudo.
+- O Antigravity só contrata com modelos Gemini, e os modelos Claude dele saíram das listas.
+
+### Corrigido
+
+- Relatório do ciclo centralizado, com o escritório escurecido ao fundo.
+
+## [1.2.0] - 2026-12-14
+
+### Adicionado
+
+- Um único escritório para todos os projetos, com fantasias, assentos e salas de reunião.
+- Agentes podem delegar trabalho aos seus subordinados, e há uma chave para permitir tudo em um projeto; pedidos de permissão longos passam a caber na tela.
+
+### Corrigido
+
+- Rostos e guaxinim da saudação ajustados aos novos sprites de 32 quadros.
+
+## [1.1.0] - 2026-12-14
+
+### Adicionado
+
+- Na primeira abertura, o app prepara o escritório: instala as CLIs, guarda as listas de modelos, baixa todas as vozes e conecta o plano.
+
+## [1.0.0] - 2026-12-14
+
+Primeira versão publicada.
+
+### Adicionado
+
+- Escritório em pixel art com um time de guaxinins que andam, sentam e trabalham, com tema claro e escuro.
+- Um CEO da empresa, criado como personagem, que monta o time de cada projeto e entrevista o dono; o onboarding pode partir de análise, entrevista ou de um briefing seu.
+- Escolha de CLI, modelo e esforço de cada agente; limite de contexto derivado do modelo e limites do plano atualizados sozinhos.
+- Chat com formatação, leitor de Markdown, sugestões de skills após `/` e de arquivos do projeto após `@`.
+- Ferramentas e skills do próprio app para os agentes, com prompts editáveis.
+- Voz: ditado com Whisper e respostas lidas em voz alta com Piper, cada agente com a sua voz.
+- Cada agente fica em um projeto por vez, e o CEO pode propor um time para um projeto.
+- Versão para Windows, com instalador, e pacote `.deb` para Linux.
+
+### Desempenho
+
+- O escritório só é redesenhado quando a imagem muda e roda a 30 quadros por segundo.
