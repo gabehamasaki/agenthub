@@ -67,3 +67,10 @@ export function buildDelegations(items: WorkItem[]): Delegation[] {
   }
   return [...lines.values()].filter(({ open }) => open.length > 0);
 }
+
+/** The epic a card belongs to, directly or through the card that a subtask splits. */
+export function epicOf(item: WorkItem, items: WorkItem[]): WorkItem | null {
+  const parent = items.find(({ id }) => id === item.parentId);
+  if (!parent) return null;
+  return parent.kind === "epic" ? parent : epicOf(parent, items);
+}
