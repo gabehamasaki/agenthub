@@ -1,8 +1,11 @@
+import { ProviderIcon } from "../../../components/provider-icon";
+import { useModels } from "../api/models";
 import { type Agent, PROVIDER_LABELS } from "../types/agent";
 import type { ContextUsage } from "../types/context-usage";
 import type { LiveAgent } from "../types/live-agent";
 import { describeActivity } from "../utils/describe-activity";
 import { ContextRing } from "./context-ring";
+import { EFFORT_LABELS } from "./runner-picker";
 
 interface OrgChartProps {
   agents: Agent[];
@@ -42,6 +45,7 @@ export function OrgChart({ managerId = null, managerArea = null, ...props }: Org
               {agent.area && agent.area !== managerArea && <span className="area-tag">{agent.area}</span>}
               <strong>{agent.name}</strong>
               <span>{agent.roleTitle}</span>
+              <Engine agent={agent} />
               <span className="activity">{describeActivity(live, awayIn.get(agent.id))}</span>
             </button>
             <OrgChart {...props} managerId={agent.id} managerArea={agent.area} />
@@ -49,5 +53,19 @@ export function OrgChart({ managerId = null, managerArea = null, ...props }: Org
         );
       })}
     </ul>
+  );
+}
+
+/** The CLI, model and effort that run the agent. */
+function Engine({ agent }: { agent: Agent }) {
+  const models = useModels(agent.provider);
+  const { model, provider } = agent;
+  const name = model ? (models.data?.find(({ id }) => id === model.id)?.name ?? model.id) : "Modelo padrão";
+  const effort = model?.effort ? (EFFORT_LABELS[model.effort] ?? model.effort).toLowerCase() : null;
+  return (
+    <span className="engine">
+      <ProviderIcon provider={provider} label={PROVIDER_LABELS[provider]} />
+      {effort ? `${name} · ${effort}` : name}
+    </span>
   );
 }
