@@ -226,16 +226,22 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .iter()
             .find(|member| member.profile().name == input.to)
             .ok_or_else(|| HubError::Refused(format!("{} does not report to you", input.to)))?;
-        let mut description = input.task.clone();
-        if let Some(number) = input.item {
-            let item = self.take_work_item(project, number, assignee)?;
-            description = format!(
-                "{description}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com \
-                 update_work_item quando terminar.",
-                item.number(),
-                item.title()
-            );
-        }
+        // Planning comes first: no work is passed on without a card that plans it.
+        let number = input.item.ok_or_else(|| {
+            HubError::Refused(
+                "plan it on the board first: create the card with create_work_item and pass its \
+                 number in item"
+                    .into(),
+            )
+        })?;
+        let item = self.take_work_item(project, number, assignee)?;
+        let description = format!(
+            "{}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com update_work_item quando \
+             terminar.",
+            input.task,
+            item.number(),
+            item.title()
+        );
         self.delegation
             .delegate_task(Seat::of(agent, project), assignee.id(), &description)
             .map_err(|error| match error {
@@ -428,6 +434,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 json!({
                     "name": profile.name,
                     "role": profile.role_title,
+                    "area": profile.area,
                     "cli": provider_key(profile.provider),
                     "model": profile.model.as_ref().map(|choice| &choice.model),
                     "effort": profile.model.as_ref().and_then(|choice| choice.effort.as_ref()),
@@ -461,6 +468,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                     json!({
                         "key": member.key,
                         "role": member.profile.role_title,
+                        "area": member.profile.area,
                         "reportsTo": member.manager,
                         "reason": reason,
                     })
@@ -627,16 +635,16 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
                 "item": {
                     "type": "integer",
                     "description": "Number of the board's card that this task carries out. The \
-                                    card goes to them, in progress",
+                                    card goes to them, in progress. Create the card first",
                 },
             },
-            "required": ["to", "task"],
+            "required": ["to", "task", "item"],
         }),
     }
 }
 
 const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
-const STATUSES: [&str; 3] = ["todo", "in_progress", "done"];
+const STATUSES: [&str; 5] = ["todo", "in_progress", "testing", "ready_to_deploy", "done"];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
 fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
@@ -680,7 +688,8 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
             name: UPDATE_WORK_ITEM,
             description: "Changes a card that you created or that belongs to you or to someone \
                           who reports to you. Leave out what does not change. Move your card to \
-                          done when its work is finished."
+                          testing while its work is checked, to ready_to_deploy once it waits \
+                          in a pull request, and to done when it is finished."
                 .into(),
             input: json!({
                 "type": "object",
@@ -722,6 +731,8 @@ fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
     match status {
         "todo" => Ok(WorkItemStatus::Todo),
         "in_progress" => Ok(WorkItemStatus::InProgress),
+        "testing" => Ok(WorkItemStatus::Testing),
+        "ready_to_deploy" => Ok(WorkItemStatus::ReadyToDeploy),
         "done" => Ok(WorkItemStatus::Done),
         _ => Err(HubError::Refused(format!("unknown status: {status}"))),
     }
@@ -731,6 +742,8 @@ fn status_key(status: WorkItemStatus) -> &'static str {
     match status {
         WorkItemStatus::Todo => "todo",
         WorkItemStatus::InProgress => "in_progress",
+        WorkItemStatus::Testing => "testing",
+        WorkItemStatus::ReadyToDeploy => "ready_to_deploy",
         WorkItemStatus::Done => "done",
     }
 }
@@ -785,6 +798,12 @@ fn request_hire_tool() -> HubTool {
                             "role": {
                                 "type": "string",
                                 "description": "Job title with at most 4 words",
+                            },
+                            "area": {
+                                "type": "string",
+                                "description": "Part of the team this person works in, such as \
+                                                Produto, Engenharia, Design or Qualidade. Use the \
+                                                same name for everyone in the area",
                             },
                             "instructions": { "type": "string" },
                             "cli": { "type": "string", "enum": ["claude", "antigravity"] },
@@ -879,6 +898,7 @@ struct HireInput {
 struct CandidateInput {
     key: String,
     role: String,
+    area: Option<String>,
     instructions: String,
     cli: String,
     model: Option<String>,
@@ -944,6 +964,7 @@ fn read_candidates(
                 profile: AgentProfile {
                     name,
                     role_title: person.role,
+                    area: person.area,
                     instructions: person.instructions,
                     outfit: None,
                     provider,

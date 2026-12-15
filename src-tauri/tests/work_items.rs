@@ -21,6 +21,7 @@ fn profile(name: &str) -> AgentProfile {
     AgentProfile {
         name: name.into(),
         role_title: "Dev".into(),
+        area: None,
         instructions: String::new(),
         outfit: None,
         provider: Provider::Claude,
@@ -102,7 +103,7 @@ fn edits_and_moves_a_card() {
         WorkItemEdit {
             title: "README".into(),
             description: "Install steps".into(),
-            status: WorkItemStatus::InProgress,
+            status: WorkItemStatus::ReadyToDeploy,
             assignee_id: Some(agent.id()),
         },
     )
@@ -111,7 +112,7 @@ fn edits_and_moves_a_card() {
     assert_eq!(db.find_work_item(task.id()).unwrap(), Some(edited.clone()));
     assert_eq!(
         (edited.title(), edited.status(), edited.assignee_id()),
-        ("README", WorkItemStatus::InProgress, Some(agent.id()))
+        ("README", WorkItemStatus::ReadyToDeploy, Some(agent.id()))
     );
 }
 

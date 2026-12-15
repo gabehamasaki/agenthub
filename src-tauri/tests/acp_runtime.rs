@@ -15,7 +15,7 @@ use agenthub_lib::{
     domain::{
         agent::{AgentId, ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{ToolKind, ToolStatus},
+        conversation::{FileChange, PlanStep, StepStatus, ToolKind, ToolStatus},
         project::ProjectId,
         seat::Seat,
     },
@@ -118,6 +118,7 @@ async fn reports_the_turn_in_manual_mode_and_ends_the_process() {
         kind: title.map(|_| ToolKind::Search),
         title: title.map(Into::into),
         status: Some(status),
+        changes: None,
     };
     assert_eq!(
         *recorder.updates.lock().unwrap(),
@@ -263,6 +264,75 @@ async fn forwards_permission_questions_and_answers() {
     assert_eq!(ids, ["yes", "no"]);
     let answer = TurnUpdate::Text(r#"{"outcome":"selected","optionId":"no"}"#.into());
     assert!(recorder.updates.lock().unwrap().contains(&answer));
+}
+
+#[tokio::test]
+async fn passes_on_the_files_an_agent_changes_or_asks_to_change() {
+    let setup = Setup::new();
+    let (outcome, recorder) = setup.run(setup.request("edit"), Recorder::default()).await;
+    assert_eq!(outcome.unwrap(), TurnOutcome::Completed);
+    let changes: Vec<_> = recorder
+        .updates
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|update| match update {
+            TurnUpdate::Tool { changes, .. } => Some(changes.clone()),
+            _ => None,
+        })
+        .collect();
+    let edited = FileChange {
+        path: "/project/a.txt".into(),
+        old_text: Some("old\n".into()),
+        new_text: "new\n".into(),
+    };
+    // An update without a diff must not erase the one that came before.
+    assert_eq!(changes, [Some(vec![edited]), None]);
+
+    let (_, recorder) = setup
+        .run(setup.request("permission edit"), Recorder::default())
+        .await;
+    let questions = recorder.questions.lock().unwrap();
+    let created = FileChange {
+        path: "/project/b.txt".into(),
+        old_text: None,
+        new_text: "hi\n".into(),
+    };
+    assert_eq!(questions[0].changes, [created]);
+}
+
+#[tokio::test]
+async fn passes_on_the_steps_of_the_agent() {
+    let setup = Setup::new();
+    let (outcome, recorder) = setup.run(setup.request("plan"), Recorder::default()).await;
+    assert_eq!(outcome.unwrap(), TurnOutcome::Completed);
+    let step = |text: &str, status| PlanStep {
+        text: text.into(),
+        status,
+    };
+    let plans: Vec<_> = recorder
+        .updates
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|update| match update {
+            TurnUpdate::Plan(steps) => Some(steps.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        plans,
+        [
+            vec![
+                step("Ler o código", StepStatus::InProgress),
+                step("Escrever o teste", StepStatus::Pending)
+            ],
+            vec![
+                step("Ler o código", StepStatus::Completed),
+                step("Escrever o teste", StepStatus::InProgress)
+            ],
+        ]
+    );
 }
 
 #[tokio::test]

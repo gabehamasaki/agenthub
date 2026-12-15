@@ -1,6 +1,17 @@
-import { type ComponentType, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import {
+  type ClipboardEvent,
+  type ComponentType,
+  type KeyboardEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { PixelIcon } from "../../../components/pixel-icon";
-import { useAssignTask, useProjectFiles } from "../api/conversation";
+import { useAssignTask, useProjectFiles, useSavePastedImage } from "../api/conversation";
+import { addAttachments, baseName, withAttachments } from "../utils/attachments";
+import { useDroppedFiles } from "../utils/use-dropped-files";
 import { completeMention, findMention, type Mention } from "../utils/mention";
 
 export interface Skill {
@@ -18,8 +29,8 @@ interface TaskComposerProps {
   agentId: string;
   agentName: string;
   skills: Skill[];
-  /** A control that puts spoken words at the caret. */
-  Dictation?: ComponentType<{ onText: (text: string) => void }>;
+  /** A control that puts spoken words at the caret, showing them as they are heard. */
+  Dictation?: ComponentType<{ onText: (text: string) => void; onDraft: (text: string | null) => void }>;
   onAssigned: () => void;
 }
 
@@ -32,12 +43,18 @@ export function TaskComposer({
   onAssigned,
 }: TaskComposerProps) {
   const assignTask = useAssignTask(projectId, agentId);
+  const savePastedImage = useSavePastedImage();
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const form = useRef<HTMLFormElement>(null);
   const [description, setDescription] = useState("");
   const [caret, setCaret] = useState(0);
   const [highlighted, setHighlighted] = useState(0);
   /** Where the user closed the list, so that it stays closed for that word. */
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
+  /** What dictation heard so far; while it is set, the message waits for the final text. */
+  const [spokenDraft, setSpokenDraft] = useState<string | null>(null);
+  const isDictating = spokenDraft !== null;
   const textarea = useRef<HTMLTextAreaElement>(null);
   const nextCaret = useRef<number | null>(null);
   const menuId = useId();
@@ -69,21 +86,33 @@ export function TaskComposer({
   }
 
   function insert(spoken: string) {
-    const before = description.slice(0, caret);
-    const after = description.slice(caret);
-    const gap = before === "" || /\s$/.test(before) ? "" : " ";
-    const text = `${before}${gap}${spoken}${after === "" || /^\s/.test(after) ? "" : " "}`;
-    const at = before.length + gap.length + spoken.length;
-    nextCaret.current = at;
-    write(`${text}${after}`, at);
+    const spliced = insertSpoken(description, caret, spoken);
+    nextCaret.current = spliced.caret;
+    write(spliced.text, spliced.caret);
     textarea.current?.focus();
   }
 
+  const attach = (paths: string[]) => setAttachments((current) => addAttachments(current, paths));
+  useDroppedFiles(form, attach);
+
+  async function chooseFiles() {
+    const chosen = await open({ multiple: true, title: "Anexar arquivos" });
+    if (chosen) attach(chosen);
+  }
+
+  function pasteImages(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const images = [...event.clipboardData.files].filter(({ type }) => type.startsWith("image/"));
+    if (images.length === 0) return;
+    event.preventDefault();
+    for (const image of images) savePastedImage.mutate(image, { onSuccess: (path) => attach([path]) });
+  }
+
   function submit() {
-    if (assignTask.isPending) return;
-    assignTask.mutate(description, {
+    if (assignTask.isPending || isDictating) return;
+    assignTask.mutate(withAttachments(description, attachments), {
       onSuccess: () => {
         write("", 0);
+        setAttachments([]);
         onAssigned();
       },
     });
@@ -122,6 +151,7 @@ export function TaskComposer({
   return (
     <form
       className="composer"
+      ref={form}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -154,10 +184,26 @@ export function TaskComposer({
           )}
         </ul>
       )}
-      {assignTask.error && (
+      {(assignTask.error ?? savePastedImage.error) && (
         <p className="error" role="alert">
-          {assignTask.error.message}
+          {(assignTask.error ?? savePastedImage.error)?.message}
         </p>
+      )}
+      {attachments.length > 0 && (
+        <ul className="attachments" aria-label="Anexos">
+          {attachments.map((path) => (
+            <li key={path} title={path}>
+              <span>{baseName(path)}</span>
+              <button
+                type="button"
+                aria-label={`Remover ${baseName(path)}`}
+                onClick={() => setAttachments((current) => current.filter((other) => other !== path))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {files.error && isOpen && <p className="error">{files.error.message}</p>}
       <textarea
@@ -169,25 +215,52 @@ export function TaskComposer({
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
         aria-activedescendant={isOpen && suggestions.length > 0 ? `${menuId}-${active}` : undefined}
-        value={description}
+        className={isDictating ? "is-dictating" : undefined}
+        readOnly={isDictating}
+        value={isDictating ? insertSpoken(description, caret, spokenDraft).text : description}
         onChange={(event) => write(event.target.value, event.target.selectionStart)}
-        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        onSelect={(event) => {
+          if (!isDictating) setCaret(event.currentTarget.selectionStart);
+        }}
         onFocus={() => setHasFocus(true)}
         onBlur={() => setHasFocus(false)}
         onKeyDown={onKeyDown}
+        onPaste={pasteImages}
       />
-      {Dictation && <Dictation onText={insert} />}
+      <button
+        type="button"
+        className="button"
+        aria-label="Anexar arquivos"
+        title="Anexar arquivos, ou arraste para cá"
+        onClick={() => void chooseFiles()}
+      >
+        <PixelIcon name="attach" />
+      </button>
+      {Dictation && <Dictation onText={insert} onDraft={setSpokenDraft} />}
       <button
         type="submit"
         className="button primary"
         aria-label="Enviar"
-        title="Enviar (Enter)"
-        disabled={assignTask.isPending}
+        title={isDictating ? "Espere o ditado terminar para enviar" : "Enviar (Enter)"}
+        disabled={assignTask.isPending || isDictating}
       >
         <PixelIcon name="send" />
       </button>
     </form>
   );
+}
+
+/** Puts spoken words at the caret, with a space on each side where needed. */
+function insertSpoken(text: string, caret: number, spoken: string) {
+  if (spoken === "") return { text, caret };
+  const before = text.slice(0, caret);
+  const after = text.slice(caret);
+  const gap = before === "" || /\s$/.test(before) ? "" : " ";
+  const trailing = after === "" || /^\s/.test(after) ? "" : " ";
+  return {
+    text: `${before}${gap}${spoken}${trailing}${after}`,
+    caret: before.length + gap.length + spoken.length,
+  };
 }
 
 const LIST_LABELS = { "/": "Skills", "@": "Arquivos do projeto" };
