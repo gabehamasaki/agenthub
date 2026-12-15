@@ -574,19 +574,31 @@ pub async fn transcribe(
     voice: State<'_, Arc<VoiceKit>>,
     request: Request<'_>,
 ) -> Result<String, CommandError> {
+    Ok(voice.transcribe(recording(&request)?).await?)
+}
+
+/// What the user said so far, while still recording. Same body as `transcribe`.
+#[tauri::command]
+pub async fn transcribe_draft(
+    voice: State<'_, Arc<VoiceKit>>,
+    request: Request<'_>,
+) -> Result<String, CommandError> {
+    Ok(voice.transcribe_draft(recording(&request)?).await?)
+}
+
+fn recording(request: &Request<'_>) -> Result<Vec<f32>, CommandError> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(CommandError::invalid_audio());
     };
     if bytes.len() % 4 != 0 {
         return Err(CommandError::invalid_audio());
     }
-    let audio = bytes
+    Ok(bytes
         .as_chunks::<4>()
         .0
         .iter()
         .map(|sample| f32::from_le_bytes(*sample))
-        .collect();
-    Ok(voice.transcribe(audio).await?)
+        .collect())
 }
 
 /// The body is the image. The `x-file-extension` header says which kind it is. Returns the path

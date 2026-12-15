@@ -398,6 +398,7 @@ async fn records_the_conversation_in_order() {
         events.iter().map(|live| live.activity.clone()).collect()
     };
     let using_tool = AgentActivity::UsingTool {
+        kind: ToolKind::Execute,
         title: "cargo test".into(),
     };
     assert_eq!(

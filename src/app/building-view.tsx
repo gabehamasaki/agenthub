@@ -4,9 +4,10 @@ import { ContextRing } from "../features/agents/components/context-ring";
 import type { Agent } from "../features/agents/types/agent";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { describeActivity } from "../features/agents/utils/describe-activity";
+import type { ToolKind } from "../types/tool-kind";
 import type { Project } from "../features/projects/api/projects";
 import { Building } from "../features/room/components/building";
-import type { RoomMember } from "../features/room/types/room-member";
+import type { Mood, RoomMember } from "../features/room/types/room-member";
 
 interface BuildingViewProps {
   project: Project;
@@ -56,6 +57,7 @@ export function BuildingView({
       isWorking: current !== undefined,
       isAsking: current !== undefined && current.permissions.length > 0,
       status: workplace && workplace.id !== project.id ? `${workplace.name}: ${activity}` : activity,
+      mood: moodOf(current),
       badge: (
         <ContextRing
           usage={contextUsage.data?.find(
@@ -98,4 +100,28 @@ export function BuildingView({
       onSelect={select}
     />
   );
+}
+
+const TOOL_MOODS: Record<ToolKind, Mood> = {
+  read: "reading",
+  edit: "editing",
+  delete: "tidying",
+  move: "tidying",
+  search: "searching",
+  execute: "running",
+  fetch: "browsing",
+  other: "working",
+};
+
+/** The command line has no kind for tests, so their usual words give them away. */
+const TEST_COMMAND = /\b(test|tests|vitest|jest|pytest|spec)\b/i;
+
+function moodOf(live: LiveAgent | undefined): Mood {
+  if (!live) return "thinking";
+  if (live.permissions.length > 0) return "asking";
+  const { activity } = live;
+  if (activity.type === "writingHandoff") return "handingOff";
+  if (activity.type !== "usingTool") return "thinking";
+  if (activity.toolKind === "execute" && TEST_COMMAND.test(activity.title)) return "testing";
+  return TOOL_MOODS[activity.toolKind];
 }

@@ -131,6 +131,7 @@ pub fn run() {
             commands::install_dictation,
             commands::install_speech,
             commands::transcribe,
+            commands::transcribe_draft,
             commands::save_pasted_image,
             commands::read_aloud,
             commands::list_tasks,

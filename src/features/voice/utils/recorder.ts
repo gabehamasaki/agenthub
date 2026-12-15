@@ -1,4 +1,6 @@
 export interface Recording {
+  /** What was recorded so far, mono at 16 kHz, without stopping. */
+  snapshot: () => Promise<Float32Array>;
   /** Ends the recording and returns it, mono at 16 kHz. */
   stop: () => Promise<Float32Array>;
   cancel: () => void;
@@ -26,17 +28,22 @@ export async function startRecording(): Promise<Recording> {
     void context.close();
   }
 
+  function recorded() {
+    const audio = new Float32Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+      audio.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return toWhisperRate(audio, context.sampleRate);
+  }
+
   return {
+    snapshot: recorded,
     stop: async () => {
-      const sampleRate = context.sampleRate;
+      const audio = recorded();
       release();
-      const audio = new Float32Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
-      let offset = 0;
-      for (const chunk of chunks) {
-        audio.set(chunk, offset);
-        offset += chunk.length;
-      }
-      return toWhisperRate(audio, sampleRate);
+      return audio;
     },
     cancel: release,
   };
