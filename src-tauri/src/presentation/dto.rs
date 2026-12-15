@@ -19,11 +19,13 @@ use crate::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
         gender::Gender,
         hiring::{Candidate, NewMember, Proposal},
+        meeting::{Meeting, MeetingMessage, MeetingStatus, Speaker},
         memory::Memory,
         outfit::Outfit,
         project::{Permissions, Project},
@@ -1116,6 +1118,29 @@ impl From<&ApprovalRequest> for ApprovalRequestDto {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CommentDto {
+    id: Uuid,
+    work_item_id: Uuid,
+    /// Absent when the user wrote it.
+    author_id: Option<Uuid>,
+    body: String,
+    created_at: String,
+}
+
+impl From<&Comment> for CommentDto {
+    fn from(comment: &Comment) -> Self {
+        Self {
+            id: comment.id().0,
+            work_item_id: comment.work_item_id().0,
+            author_id: comment.author_id().map(|id| id.0),
+            body: comment.body().to_owned(),
+            created_at: comment.created_at().to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AttachmentDto {
     id: Uuid,
     work_item_id: Uuid,
@@ -1432,6 +1457,55 @@ impl From<&ProjectSkill> for ProjectSkillDto {
             name: skill.name().to_owned(),
             description: skill.description().to_owned(),
             steps: skill.steps().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingDto {
+    id: Uuid,
+    project_id: Uuid,
+    topic: String,
+    is_open: bool,
+    round: u32,
+    /// A draft while the meeting is open, the approved ones once it is closed.
+    minutes: Option<String>,
+    participant_ids: Vec<Uuid>,
+}
+
+impl From<&Meeting> for MeetingDto {
+    fn from(meeting: &Meeting) -> Self {
+        Self {
+            id: meeting.id().0,
+            project_id: meeting.project_id().0,
+            topic: meeting.topic().to_owned(),
+            is_open: meeting.status() == MeetingStatus::Open,
+            round: meeting.round(),
+            minutes: meeting.minutes().map(str::to_owned),
+            participant_ids: meeting.participants().iter().map(|id| id.0).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingMessageDto {
+    /// Empty when the owner spoke.
+    agent_id: Option<Uuid>,
+    round: u32,
+    body: String,
+}
+
+impl From<&MeetingMessage> for MeetingMessageDto {
+    fn from(message: &MeetingMessage) -> Self {
+        Self {
+            agent_id: match message.speaker {
+                Speaker::Owner => None,
+                Speaker::Agent(id) => Some(id.0),
+            },
+            round: message.round,
+            body: message.body.clone(),
         }
     }
 }

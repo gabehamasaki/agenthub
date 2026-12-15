@@ -11,6 +11,7 @@ use crate::{
         describe_project::DescribeProjectError,
         documents::DocumentError,
         hire_team::HireTeamError,
+        meetings::MeetingsError,
         ports::{LoginError, RuntimeError, SpeechError},
         project_skills::SaveSkillError,
         prompts::PromptError,
@@ -23,6 +24,7 @@ use crate::{
     },
     domain::{
         agent::AgentError,
+        meeting::MeetingError,
         memory::MemoryError,
         project::{BriefError, ProjectError},
         project_skill::ProjectSkillError,
@@ -383,6 +385,26 @@ impl From<ReviewError> for CommandError {
     }
 }
 
+impl From<MeetingsError> for CommandError {
+    fn from(error: MeetingsError) -> Self {
+        let code = match error {
+            MeetingsError::MeetingNotFound => "meetingNotFound",
+            MeetingsError::ProjectNotFound => "projectNotFound",
+            MeetingsError::NoCeo => "noCeo",
+            MeetingsError::BlankMessage => "blankMessage",
+            MeetingsError::Invalid(MeetingError::BlankTopic) => "blankMeetingTopic",
+            MeetingsError::Invalid(MeetingError::NoParticipants) => "noMeetingParticipants",
+            MeetingsError::Invalid(MeetingError::BlankMinutes | MeetingError::NoMinutes) => {
+                "noMinutesToApprove"
+            }
+            MeetingsError::Invalid(MeetingError::Closed) => "meetingClosed",
+            MeetingsError::Task(error) => return error.into(),
+            MeetingsError::Repository(error) => return error.into(),
+        };
+        Self::new(code, &error)
+    }
+}
+
 impl From<WorkItemsError> for CommandError {
     fn from(error: WorkItemsError) -> Self {
         let code = match error {
@@ -393,6 +415,7 @@ impl From<WorkItemsError> for CommandError {
             WorkItemsError::Invalid(WorkItemError::BlankTitle) => "blankTitle",
             WorkItemsError::Invalid(WorkItemError::WrongParent) => "wrongParent",
             WorkItemsError::InvalidAttachment(_) => "blankAttachmentName",
+            WorkItemsError::InvalidComment(_) => "blankComment",
             WorkItemsError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)

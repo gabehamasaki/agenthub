@@ -2,8 +2,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use super::dto::{
-    ApprovalRequestDto, AttachmentDto, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto,
-    ProviderDto, SessionCostDto, TaskDto, WorkItemDto,
+    ApprovalRequestDto, AttachmentDto, CommentDto, ContextUsageDto, EntryDto, LiveAgentDto,
+    ProjectDto, ProviderDto, SessionCostDto, TaskDto, WorkItemDto,
 };
 use crate::{
     application::{
@@ -14,6 +14,7 @@ use crate::{
         agent::Provider,
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::Entry,
         project::{Project, ProjectId},
         seat::Seat,
@@ -70,6 +71,10 @@ impl OfficeEvents for TauriEvents {
 
     fn work_item_changed(&self, item: &WorkItem) {
         self.emit("work-item-changed", WorkItemDto::from(item));
+    }
+
+    fn comment_added(&self, comment: &Comment) {
+        self.emit("comment-added", CommentDto::from(comment));
     }
 
     fn attachment_changed(&self, attachment: &Attachment) {

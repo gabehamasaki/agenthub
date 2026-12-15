@@ -8,8 +8,13 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.24.0] - 2026-12-15
+
 ### Adicionado
 
+- Comentários nos cards do quadro: o agente que resolveu um bug (ou testou um card) conta o que foi feito com a ferramenta `comment_work_item`, e você também comenta. A seção Comentários do card mostra quem escreveu e quando.
+- Um chat novo já nasce com a nota individual "Estado atual" do agente e a lista de títulos da memória, para reexplicar menos.
+- O Cérebro desenha o grafo da memória: linhas ligam as notas que se citam com `[[Título]]` e elas ficam mais próximas no mapa. Ao abrir uma nota, as ligadas a ela ganham destaque e o resto esmaece. Dá para filtrar por "Só do projeto" ou "Projeto + <agente>".
 - Links entre notas da memória, no estilo Obsidian: escrever `[[Título]]` no texto liga a uma nota. `recall` mostra para onde a nota leva e quem a cita, e a aba Memória e skills lista "Liga a" e "Citada por" como atalhos clicáveis (tracejado quando a nota ainda não existe). Uma nota individual alcança as do próprio agente e as do projeto, nunca as de outro agente.
 - Memória individual: cada guaxinim pode guardar notas só dele (`remember` com `scope` "me"), ao lado das do projeto. `recall` mostra as dele primeiro e a aba Memória e skills lista as notas de cada agente, que o dono também pode editar e apagar. No Cérebro, as individuais aparecem redondas.
 - Ferramenta `ask_approval` do hub, para qualquer agente pedir a aprovação do dono (um design, um briefing, um plano): abre um pop-up no centro da tela, no mesmo estilo do fim de ciclo, com a descrição, as imagens e arquivos anexados, os botões Aprovar / Não aprovar e um campo de comentário. O agente fica esperando e recebe a resposta com o que foi digitado. Pedidos pendentes voltam se o app recarregar.
