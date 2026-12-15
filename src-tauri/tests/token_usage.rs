@@ -20,6 +20,7 @@ fn profile(name: &str) -> AgentProfile {
         provider: Provider::Claude,
         model: None,
         voice: None,
+        area: None,
     }
 }
 
