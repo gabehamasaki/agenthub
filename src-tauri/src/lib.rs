@@ -133,6 +133,7 @@ pub fn run() {
             commands::list_project_changes,
             commands::read_project_diff,
             commands::commit_project_changes,
+            commands::suggest_commit_message,
             commands::push_project,
             commands::pull_project,
             commands::list_memories,

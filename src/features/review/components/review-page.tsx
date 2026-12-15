@@ -97,7 +97,7 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
             <FileItem key={file.path} file={file} count={countOpen(comments.data, file.path)} isOpen={file === open} onOpen={() => setChosen(file.path)} />
           ))}
         </ul>
-        <GitActions projectId={projectId} hasChanges />
+        <GitActions projectId={projectId} hasChanges writerId={reviewer?.id} />
       </aside>
       {open && <FileDiffView
           key={open.path}

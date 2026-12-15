@@ -85,6 +85,10 @@ pub enum TaskRunnerError {
     Busy,
     #[error("permission request was already answered or cancelled")]
     PermissionNotFound,
+    #[error("the agent did not write a commit message")]
+    NoCommitMessage,
+    #[error(transparent)]
+    Runtime(#[from] RuntimeError),
     #[error(transparent)]
     Repository(#[from] RepositoryError),
 }
@@ -231,6 +235,41 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.save_task(&task)?;
         self.wake(seat.agent_id)?;
         Ok(task)
+    }
+
+    /// Asks the agent for the message of a commit with `changes`, without opening a chat or a task:
+    /// it answers once, with no tools, and nothing of it is kept.
+    pub async fn write_commit_message(
+        &self,
+        seat: Seat,
+        changes: &str,
+    ) -> Result<String, TaskRunnerError> {
+        let agent = AgentRepository::find(&*self.store, seat.agent_id)?
+            .ok_or(TaskRunnerError::AgentNotFound)?;
+        let project = ProjectRepository::find(&*self.store, seat.project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        if !agent.works_on(&project) {
+            return Err(TaskRunnerError::AgentOutsideProject);
+        }
+        let request = TurnRequest {
+            seat,
+            provider: agent.profile().provider,
+            model: agent.profile().model.clone(),
+            directory: project.path().to_owned(),
+            role_instructions: COMMIT_MESSAGE_INSTRUCTIONS.to_owned(),
+            session_id: None,
+            prompt: format!("Changes to commit:\n\n{changes}"),
+        };
+        let listener = Arc::new(TextListener::default());
+        let outcome = self
+            .runtime
+            .run_turn(request, CancellationToken::new(), Arc::clone(&listener))
+            .await?;
+        let message = clean_commit_message(&listener.text());
+        if outcome != TurnOutcome::Completed || message.is_empty() {
+            return Err(TaskRunnerError::NoCommitMessage);
+        }
+        Ok(message)
     }
 
     /// Cancels also what was delegated from the task.
@@ -1213,6 +1252,56 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
 }
 
 /// Collects the handoff note without showing the exchange to the user.
+const COMMIT_MESSAGE_INSTRUCTIONS: &str = "You write git commit messages. Answer with the message \
+only, with no tools, no code fence and no explanation. First line: a Conventional Commits title \
+(feat, fix, chore, docs, refactor, style, test, ci or perf, optionally with a scope) of at most 72 \
+characters, in English, in the imperative mood. Then a blank line and a short body, in English, \
+saying what changed and why, in a few lines or bullets. Skip the body when the title says it all.";
+
+/// Models like to wrap the answer in a code fence, which git would keep.
+fn clean_commit_message(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .trim()
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("```"))
+        .collect();
+    lines.join("\n").trim().to_owned()
+}
+
+/// Gathers what an agent says in one turn, and refuses whatever it asks to do.
+#[derive(Default)]
+struct TextListener {
+    text: Mutex<String>,
+}
+
+impl TextListener {
+    fn text(&self) -> String {
+        self.text.lock().expect("a text update panicked").clone()
+    }
+}
+
+impl TurnObserver for TextListener {
+    fn on_update(&self, update: TurnUpdate) {
+        match update {
+            TurnUpdate::Text(chunk) => self
+                .text
+                .lock()
+                .expect("a text update panicked")
+                .push_str(&chunk),
+            // Whatever came before a tool call was not the answer.
+            TurnUpdate::Tool { .. } => self.text.lock().expect("a text update panicked").clear(),
+            TurnUpdate::ChatOpened { .. }
+            | TurnUpdate::ContextMeasured(_)
+            | TurnUpdate::TokensSpent(_)
+            | TurnUpdate::Plan(_) => {}
+        }
+    }
+
+    async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
+        question.reject_option()
+    }
+}
+
 struct HandoffListener {
     session_id: String,
     cancel: CancellationToken,
@@ -1247,5 +1336,16 @@ impl TurnObserver for HandoffListener {
 
     async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
         question.reject_option()
+    }
+}
+
+#[cfg(test)]
+mod commit_message_tests {
+    use super::clean_commit_message;
+
+    #[test]
+    fn drops_code_fences_and_blank_edges() {
+        let text = "\n```\nfeat(review): add push\n\n- why\n```\n";
+        assert_eq!(clean_commit_message(text), "feat(review): add push\n\n- why");
     }
 }
