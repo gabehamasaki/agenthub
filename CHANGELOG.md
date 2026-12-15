@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- O pop-up de fim de ciclo e de resposta do agente ganhou um campo para digitar a resposta ali mesmo (Enviar, ou Ctrl+Enter), sem precisar abrir o chat. Os botões de opção continuam, e "Abrir conversa" segue disponível.
 - Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
 
 ### Alterado
