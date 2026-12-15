@@ -19,6 +19,7 @@ use agenthub_lib::{
         task_runner::{TaskRunner, TaskRunnerError},
         team_choice::TeamChoice,
         update_agent::update_agent,
+        work_items::{WorkItemDraft, create_work_item},
     },
     domain::team::TeamId,
     domain::{
@@ -29,10 +30,12 @@ use agenthub_lib::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
         project::{Permissions, Project, ProjectId},
-        repositories::{ChatRepository, ConversationRepository, TaskRepository},
+        repositories::{
+            ChatRepository, ConversationRepository, TaskRepository, WorkItemRepository,
+        },
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
-        work_item::WorkItem,
+        work_item::{WorkItem, WorkItemKind, WorkItemStatus},
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -1030,17 +1033,18 @@ async fn the_ceo_passes_a_task_on_and_reads_the_result() {
     office
         .until("the CEO starts", || !office.prompts().is_empty())
         .await;
-    let stranger = office
-        .runner
-        .delegate_task(office.seat(&office.zeca), office.duda.id(), "x");
+    let stranger =
+        office
+            .runner
+            .delegate_task(office.seat(&office.zeca), office.duda.id(), "x", None);
     assert!(matches!(stranger, Err(TaskRunnerError::NotWorking)));
     office
         .runner
-        .delegate_task(seat, office.zeca.id(), "test it")
+        .delegate_task(seat, office.zeca.id(), "test it", None)
         .unwrap();
     office
         .runner
-        .delegate_task(seat, office.duda.id(), "crash")
+        .delegate_task(seat, office.duda.id(), "crash", None)
         .unwrap();
     office.runtime.gate.add_permits(1);
     office
@@ -1057,6 +1061,56 @@ async fn the_ceo_passes_a_task_on_and_reads_the_result() {
 }
 
 #[tokio::test]
+async fn the_card_follows_the_task_that_carries_it_out() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
+    let request = office.assign(&ceo, "wait");
+    let seat = office.seat(&ceo);
+    office
+        .until("the CEO starts", || !office.prompts().is_empty())
+        .await;
+    let card = |title: &str| {
+        let draft = WorkItemDraft {
+            kind: WorkItemKind::Task,
+            title: title.into(),
+            description: String::new(),
+            parent_id: None,
+            assignee_id: None,
+        };
+        let mut item = create_work_item(&*office.db, office.project.id(), None, draft).unwrap();
+        item.move_to(WorkItemStatus::InProgress);
+        office.db.save_work_item(&item).unwrap();
+        item
+    };
+    let (passes, crashes) = (card("Passes"), card("Crashes"));
+    office
+        .runner
+        .delegate_task(seat, office.zeca.id(), "test it", Some(passes.id()))
+        .unwrap();
+    office
+        .runner
+        .delegate_task(seat, office.duda.id(), "crash", Some(crashes.id()))
+        .unwrap();
+    office.runtime.gate.add_permits(1);
+    office
+        .until("the request is done", || {
+            office.status(request) == TaskStatus::Done
+        })
+        .await;
+
+    let status = |item: &WorkItem| {
+        office
+            .db
+            .find_work_item(item.id())
+            .unwrap()
+            .unwrap()
+            .status()
+    };
+    assert_eq!(status(&passes), WorkItemStatus::Testing);
+    assert_eq!(status(&crashes), WorkItemStatus::Todo);
+}
+
+#[tokio::test]
 async fn cancelling_a_task_cancels_what_was_passed_on() {
     let office = Office::open();
     let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
@@ -1066,7 +1120,7 @@ async fn cancelling_a_task_cancels_what_was_passed_on() {
         .await;
     office
         .runner
-        .delegate_task(office.seat(&ceo), office.zeca.id(), "ask")
+        .delegate_task(office.seat(&ceo), office.zeca.id(), "ask", None)
         .unwrap();
     office.runtime.gate.add_permits(1);
     office

@@ -12,6 +12,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - O percentual do plano do Claude deixa de demorar até 1 minuto para refletir o gasto: quando uma tarefa termina, o app lê o plano de novo numa conexão nova. O cartão de planos mostra a hora da leitura e o botão "Ler de novo" passou a aparecer sempre.
 - Cards entregues a alguém pelo campo de responsável agora devolvem o resultado a quem os entregou, como `delegate_task`, em vez de cada card terminar sozinho e avisar "Ciclo concluído" a você. O aviso só diz "Ciclo concluído" quando houve trabalho do time; quando o CEO só respondeu (por exemplo, com um plano para aprovar), diz que ele respondeu.
+- O card agora acompanha a tarefa que o executa: quando quem recebeu o card termina, o card vai para "Em teste" sozinho, para quem o entregou conferir; se a tarefa falha ou é cancelada, volta para "A fazer", porque ninguém está nele. Antes o card ficava em andamento até alguém lembrar de mexer.
 
 ### Adicionado
 
