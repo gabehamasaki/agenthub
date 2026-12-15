@@ -173,7 +173,7 @@ pub fn run() {
             commands::list_context_usage,
             commands::list_daily_spends,
             commands::answer_permission,
-            commands::allow_everything,
+            commands::set_permissions,
             commands::list_models,
             commands::list_plan_limits,
             commands::install_cli,

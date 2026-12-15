@@ -18,7 +18,7 @@ export function GitActions({ projectId, hasChanges }: GitActionsProps) {
 
   return (
     <form
-      className="review-send"
+      className="git-panel"
       onSubmit={(event) => {
         event.preventDefault();
         commit.mutate(message, { onSuccess: () => setMessage("") });
@@ -26,8 +26,13 @@ export function GitActions({ projectId, hasChanges }: GitActionsProps) {
     >
       {hasChanges && (
         <label>
-          <span>Mensagem do commit</span>
-          <input value={message} placeholder="feat: o que mudou" onChange={(event) => setMessage(event.target.value)} />
+          <span>Commit</span>
+          <textarea
+            rows={2}
+            value={message}
+            placeholder="feat: o que mudou"
+            onChange={(event) => setMessage(event.target.value)}
+          />
         </label>
       )}
       {hasChanges && (
@@ -35,12 +40,14 @@ export function GitActions({ projectId, hasChanges }: GitActionsProps) {
           Commitar tudo
         </button>
       )}
-      <button type="button" className="button" disabled={isBusy} onClick={() => push.mutate()}>
-        {push.isPending ? "Enviando…" : "Push"}
-      </button>
-      <button type="button" className="button" disabled={isBusy} onClick={() => pull.mutate()}>
-        {pull.isPending ? "Baixando…" : "Pull"}
-      </button>
+      <div className="git-sync">
+        <button type="button" className="button" disabled={isBusy} onClick={() => pull.mutate()}>
+          {pull.isPending ? "Baixando…" : "Pull"}
+        </button>
+        <button type="button" className="button" disabled={isBusy} onClick={() => push.mutate()}>
+          {push.isPending ? "Enviando…" : "Push"}
+        </button>
+      </div>
       {error && <p className="error">{error.message}</p>}
       {push.isSuccess && !error && <p className="review-note">Push feito.</p>}
       {pull.isSuccess && !error && <p className="review-note">Pull feito.</p>}

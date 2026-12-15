@@ -7,6 +7,7 @@ import { GitActions } from "./git-actions";
 import { HunkDiff } from "./hunk-diff";
 
 const KIND_LABELS = { added: "novo", modified: "alterado", deleted: "apagado" };
+const KIND_LETTERS = { added: "N", modified: "M", deleted: "D" };
 
 function splitPath(path: string) {
   const end = path.lastIndexOf("/");
@@ -88,7 +89,6 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
             {sendError && <p className="error">{sendError}</p>}
           </form>
         )}
-        <GitActions projectId={projectId} hasChanges />
         <h2 className="window-title">
           {files.length === 1 ? "1 arquivo alterado" : `${files.length} arquivos alterados`}
         </h2>
@@ -97,6 +97,7 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
             <FileItem key={file.path} file={file} count={countOpen(comments.data, file.path)} isOpen={file === open} onOpen={() => setChosen(file.path)} />
           ))}
         </ul>
+        <GitActions projectId={projectId} hasChanges />
       </aside>
       {open && <FileDiffView
           key={open.path}
@@ -124,12 +125,32 @@ function FileItem({ file, count, isOpen, onOpen }: FileItemProps) {
   return (
     <li>
       <button type="button" aria-current={isOpen ? "true" : undefined} title={file.path} onClick={onOpen}>
-        <strong>{name}</strong>
+        <span className="file-name">
+          <b className="file-kind" data-kind={file.kind} title={KIND_LABELS[file.kind]} aria-label={KIND_LABELS[file.kind]}>
+            {KIND_LETTERS[file.kind]}
+          </b>
+          <strong>{name}</strong>
+        </span>
         <small>{folder || "Raiz do projeto"}</small>
         <LineCount file={file} />
+        <ChangeBar file={file} />
         {count > 0 && <span className="line-count">{count === 1 ? "1 comentário" : `${count} comentários`}</span>}
       </button>
     </li>
+  );
+}
+
+/** Five blocks, as many green as the share of added lines, like the bar of a pull request. */
+function ChangeBar({ file }: { file: ChangedFile }) {
+  const total = (file.added ?? 0) + (file.removed ?? 0);
+  if (file.added === null || total === 0) return null;
+  const green = Math.round((file.added / total) * 5);
+  return (
+    <span className="change-bar" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((index) => (
+        <i key={index} data-kind={index < green ? "added" : "removed"} />
+      ))}
+    </span>
   );
 }
 

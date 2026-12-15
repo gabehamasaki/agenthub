@@ -11,7 +11,7 @@ import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/t
 import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConnectedProviders } from "../features/plans/api/plans";
-import { useAllowEverything } from "../features/projects/api/projects";
+import { useSetPermissions } from "../features/projects/api/projects";
 import { useProjectSkills } from "../features/project-knowledge/api/project-knowledge";
 import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-extensions";
 import { usePrompts } from "../features/prompts/api/prompts";
@@ -71,7 +71,7 @@ export function AgentPanel({
     return () => window.removeEventListener("keydown", leave);
   }, [isFull]);
   const ceo = useCeo();
-  const allowEverything = useAllowEverything(projectId);
+  const setPermissions = useSetPermissions(projectId);
   const providers = useConnectedProviders();
   const isCeo = agent.teamId === null;
   const permission = live?.permissions[0];
@@ -186,15 +186,15 @@ export function AgentPanel({
               <button
                 type="button"
                 className="button"
-                title="Comandos e mudanças em arquivos passam a ser feitos sem perguntar. Desligue clicando no nome do projeto."
-                disabled={allowEverything.isPending}
-                onClick={() => allowEverything.mutate(true)}
+                title="Comandos e mudanças em arquivos, dentro ou fora da pasta, passam a ser feitos sem perguntar. Mude clicando no nome do projeto."
+                disabled={setPermissions.isPending}
+                onClick={() => setPermissions.mutate("everything")}
               >
                 Permitir tudo neste projeto
               </button>
-              {allowEverything.error && (
+              {setPermissions.error && (
                 <p className="error" role="alert">
-                  {allowEverything.error.message}
+                  {setPermissions.error.message}
                 </p>
               )}
             </PermissionRequest>

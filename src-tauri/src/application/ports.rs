@@ -95,6 +95,8 @@ pub struct PermissionQuestion {
     pub detail: Option<String>,
     /// What the files would look like, when the agent wants to change them.
     pub changes: Vec<FileChange>,
+    /// The files the tool touches, as the CLI reports them.
+    pub paths: Vec<String>,
     pub options: Vec<PermissionOption>,
 }
 
