@@ -5,8 +5,9 @@ import { useModelEvents } from "../features/agents/api/models";
 import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
-import { useConversationEvents } from "../features/conversation/api/conversation";
+import { useConversationEvents, useStartTask } from "../features/conversation/api/conversation";
 import { useWorkItemEvents } from "../features/board/api/work-items";
+import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
@@ -16,6 +17,7 @@ import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
 import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
+import { UsageDashboard } from "../features/usage/components/usage-dashboard";
 import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
@@ -26,17 +28,21 @@ import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "board" | "documents";
-type Page = ProjectPage | "prompts";
+type ProjectPage = TeamPage | "board" | "documents" | "extensions";
+type Page = ProjectPage | "prompts" | "usage";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
 const PREPARED_KEY = "agenthub-prepared";
+
+/** Every new project starts with the CEO reading it and asking the user what it cannot tell. */
+const ONBOARDING_REQUEST = "Este projeto acabou de chegar. Faça o onboarding dele com a skill onboarding.";
 
 const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
   { id: "board", label: "Quadro" },
   { id: "documents", label: "Documentos" },
+  { id: "extensions", label: "Skills e plugins" },
 ];
 
 function projectActivity(liveAgents: LiveAgent[]): Map<string, ProjectActivity> {
@@ -65,9 +71,10 @@ export function App() {
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [promptDrafts, setPromptDrafts] = useState<PromptDrafts>({});
   const [isAdding, setIsAdding] = useState(false);
+  const startTask = useStartTask();
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
   const founder = ceo.data;
-  const error = projects.error ?? ceo.error ?? liveAgents.error;
+  const error = projects.error ?? ceo.error ?? liveAgents.error ?? startTask.error;
 
   const projectPath = project?.path ?? "";
   const openDocument = useCallback(
@@ -79,7 +86,7 @@ export function App() {
   );
 
   function choose(projectId: string) {
-    if (page === "prompts") setPage("room");
+    if (page === "prompts" || page === "usage") setPage("room");
     if (projectId === project?.id) return;
     setChosenId(projectId);
     setPanel(null);
@@ -94,6 +101,9 @@ export function App() {
   function open(created: Project) {
     setIsAdding(false);
     choose(created.id);
+    if (!founder) return;
+    startTask.mutate({ projectId: created.id, agentId: founder.id, description: ONBOARDING_REQUEST });
+    talkTo(founder.id);
   }
 
   if (ceo.isPending) return null;
@@ -153,6 +163,14 @@ export function App() {
         <button
           type="button"
           className="button prompts-toggle"
+          aria-pressed={page === "usage"}
+          onClick={() => setPage(page === "usage" ? "room" : "usage")}
+        >
+          Uso
+        </button>
+        <button
+          type="button"
+          className="button prompts-toggle"
           aria-pressed={page === "prompts"}
           onClick={() => setPage(page === "prompts" ? "room" : "prompts")}
         >
@@ -165,6 +183,7 @@ export function App() {
         {page === "prompts" && (
           <PromptEditor drafts={promptDrafts} onDraftsChange={setPromptDrafts} />
         )}
+        {page === "usage" && <UsageDashboard />}
         {project && page === "documents" && (
           <DocumentReader
             key={project.id}
@@ -184,7 +203,13 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
-        {project && page !== "documents" && page !== "board" && page !== "prompts" && (
+        {project && page === "extensions" && <CliExtensionsPage key={project.id} projectId={project.id} />}
+        {project &&
+          page !== "documents" &&
+          page !== "board" &&
+          page !== "extensions" &&
+          page !== "prompts" &&
+          page !== "usage" && (
           <TeamView
             project={project}
             page={page}
@@ -199,7 +224,7 @@ export function App() {
             onOpenDocument={openDocument}
           />
         )}
-        {projects.data?.length === 0 && page !== "prompts" && (
+        {projects.data?.length === 0 && page !== "prompts" && page !== "usage" && (
           <main className="stage-scroll">
             <section className="window welcome">
               <h1 className="window-title">Abra sua primeira sala</h1>

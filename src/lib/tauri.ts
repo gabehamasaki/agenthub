@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   directoryNotFound: "Essa pasta não existe. Confira o caminho.",
   directoryInUse: "Já existe um projeto nessa pasta.",
   projectNotFound: "Esse projeto não existe mais.",
+  homeNotFound: "Não encontrei a sua pasta de usuário, onde as CLIs guardam o que foi instalado.",
   blankAgentName: "Dê um nome ao guaxinim.",
   ceoAlreadyExists: "A empresa já tem um CEO. Abra o AgentHub de novo para vê-lo.",
   blankRoleTitle: "Informe o cargo.",
@@ -28,6 +29,9 @@ const MESSAGES: Record<string, string> = {
   modelUnavailable: "A CLI não oferece mais o modelo escolhido.",
   usageLimit: "A CLI atingiu o limite de uso do plano. Confira o painel Planos.",
   unreadableDirectory: "Não consegui ler a pasta do projeto. Confira se ela ainda existe.",
+  gitFailure: "Não consegui usar o Git. Confira se ele está instalado.",
+  invalidRepositoryUrl: "Esse endereço não parece de um repositório Git.",
+  cloneFailed: "Não consegui clonar o repositório. Confira o endereço, o acesso e se a pasta de destino já não existe.",
   documentNotFound: "Esse documento não existe mais neste projeto.",
   documentNotAllowed: "O leitor só abre arquivos .md de dentro da pasta do projeto.",
   documentTooLarge: "Esse documento passa de 1 MB, grande demais para o leitor.",
@@ -48,6 +52,9 @@ const MESSAGES: Record<string, string> = {
   updateFailed: "A atualização não terminou. Confira a internet e tente de novo.",
   noUpdate: "Você já está na versão mais nova.",
   notMainWindow: "Só a janela principal do AgentHub instala atualizações.",
+  unsupportedImage: "Só dá para colar imagens png, jpg, gif ou webp.",
+  emptyImage: "A imagem colada está vazia.",
+  attachmentNotSaved: "Não consegui guardar a imagem colada. Confira o espaço em disco.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
 
@@ -68,9 +75,10 @@ export function hasErrorCode(error: Error | null, code: string): boolean {
 export async function callCommand<T>(
   command: string,
   args?: Record<string, unknown> | ArrayBuffer,
+  options?: { headers: Record<string, string> },
 ): Promise<T> {
   try {
-    return await invoke<T>(command, args);
+    return await invoke<T>(command, args, options);
   } catch (cause) {
     throw toError(cause);
   }

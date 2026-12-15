@@ -384,6 +384,31 @@ textarea {
   padding-top: 6px;
 }
 
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.choices .button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  max-width: 100%;
+  text-align: left;
+}
+
+.choices .button small {
+  font-size: 12px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.choices > small {
+  color: var(--soft);
+}
+
 .steps {
   display: grid;
   gap: 6px;
@@ -415,6 +440,147 @@ textarea {
 
 .steps li code {
   overflow-wrap: anywhere;
+}
+
+.steps li details {
+  flex: 1;
+  min-width: 0;
+}
+
+.steps li details[open] summary {
+  margin-bottom: 6px;
+}
+
+.plan {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 14px;
+}
+
+.plan header {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.plan header small {
+  color: var(--soft);
+}
+
+.plan ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.plan-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--soft);
+  background: transparent;
+}
+
+.plan li[data-status="inProgress"] {
+  font-weight: 600;
+}
+
+.plan [data-status="inProgress"] .plan-mark {
+  border-color: var(--lamp-shade);
+  background: var(--lamp);
+}
+
+.plan [data-status="completed"] {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.plan [data-status="completed"] .plan-mark {
+  border-color: var(--code-value);
+  background: var(--code-value);
+}
+
+.file-diff {
+  display: grid;
+  margin: 0 0 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 13px;
+}
+
+.file-diff figcaption {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--bar);
+  color: var(--text);
+}
+
+.file-diff figcaption code {
+  overflow: hidden;
+  /* Long paths keep their end, which names the file. */
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-diff figcaption span {
+  flex: none;
+}
+
+.file-diff ins {
+  color: var(--code-value);
+  text-decoration: none;
+}
+
+.file-diff del {
+  color: var(--danger-text);
+  text-decoration: none;
+}
+
+.file-diff pre {
+  display: grid;
+  /* Changed lines stay colored when a long line scrolls sideways. */
+  grid-auto-columns: minmax(100%, max-content);
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  background: none;
+}
+
+.file-diff pre span {
+  padding: 0 8px;
+  white-space: pre;
+}
+
+.file-diff [data-line="added"] {
+  background: color-mix(in srgb, var(--code-value) 18%, transparent);
+  color: var(--text);
+}
+
+.file-diff [data-line="removed"] {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--text);
+}
+
+.file-diff .skipped {
+  color: var(--soft);
+  font-style: italic;
 }
 
 .steps [data-failed="true"],
@@ -510,7 +676,8 @@ textarea {
   background: var(--well);
 }
 
-.permission pre {
+.permission > pre,
+.permission .file-diff {
   flex: 0 1 auto;
   min-height: 48px;
   max-height: 220px;
@@ -612,6 +779,47 @@ pre {
 .mention-menu .empty {
   color: var(--soft);
   cursor: default;
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachments li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 13px;
+}
+
+.attachments li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachments button {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.attachments button:hover {
+  color: var(--text);
 }
 
 .composer .error {
@@ -1153,6 +1361,17 @@ pre {
 
 .nameplate strong {
   font-size: 17px;
+}
+
+.nameplate .area-tag {
+  justify-self: start;
+  margin-bottom: 4px;
+  padding: 0 6px;
+  background: var(--soft);
+  color: var(--well);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .nameplate > :not(.context-ring) {
@@ -1849,6 +2068,53 @@ dialog.window:not([open]) {
   max-width: 96ch;
 }
 
+/* The chat over the whole workspace, which the user asks for. Small windows do it by themselves. */
+.agent-panel[data-full="true"] {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: auto;
+  margin: 0;
+}
+
+/* Lines stay at a readable width, with the thread in the middle of a wide screen. */
+.agent-panel[data-full="true"] .thread-list {
+  align-items: center;
+}
+
+.agent-panel[data-full="true"] .thread-list > * {
+  width: 100%;
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .markdown {
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .composer {
+  padding-inline: max(14px, calc((100% - 110ch) / 2));
+}
+
+.agent-panel[data-full="true"] .permission {
+  align-self: center;
+  width: min(100% - 34px, 110ch);
+}
+
+@media (max-width: 900px) {
+  .agent-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: auto;
+    margin: 0;
+  }
+
+  /* Nothing to widen: the panel already has the whole window. */
+  .panel-actions [data-resize] {
+    display: none;
+  }
+}
+
 .agent-panel > .window-title {
   position: static;
   flex: none;
@@ -2119,7 +2385,7 @@ dialog.window:not([open]) {
 .board-columns {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
   gap: 22px;
   min-height: 0;
 }
@@ -2304,4 +2570,226 @@ dialog.window:not([open]) {
 
 .steps-summary {
   margin: 0;
+}
+
+.cli-extensions {
+  align-items: stretch;
+}
+
+.cli-extensions-intro {
+  max-width: 72ch;
+}
+
+.cli-extensions-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.cli-extensions-cli.claude .window-title {
+  box-shadow: inset 0 -4px var(--claude);
+}
+
+.cli-extensions-cli.antigravity .window-title {
+  box-shadow: inset 0 -4px var(--antigravity);
+}
+
+.cli-extensions-group h3 {
+  margin-bottom: 6px;
+  font: 600 17px/1.2 var(--display);
+}
+
+.cli-extensions-group h3 small {
+  color: var(--soft);
+}
+
+.cli-extensions-group ul {
+  display: grid;
+  gap: 6px;
+}
+
+.cli-extensions-group li {
+  padding: 7px 10px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+
+.cli-extensions-group li p {
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.cli-extension-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.cli-extension-origin {
+  padding: 1px 6px;
+  background: var(--bar);
+  font-size: 13px;
+  white-space: nowrap;
+
+.usage {
+  align-items: stretch;
+}
+
+.usage-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.usage-bar-top h1 {
+  margin: 0;
+  font: 600 24px/1.2 var(--display);
+}
+
+.usage-periods {
+  display: flex;
+  gap: 6px;
+}
+
+.usage-periods [aria-pressed="true"] {
+  background: var(--lamp);
+  color: var(--on-lamp);
+  border-bottom-color: var(--lamp-shade);
+}
+
+.usage-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.usage-tiles p {
+  margin: 0;
+}
+
+.usage-tiles strong {
+  display: block;
+  color: var(--text);
+  font: 600 34px/1.1 var(--display);
+}
+
+.usage-note,
+.usage-empty {
+  margin: 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.usage-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 140px;
+  padding-top: 8px;
+}
+
+.usage-day {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 3px;
+}
+
+.usage-day i {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--lamp-shade);
+}
+
+.usage-day i[data-empty="true"] {
+  background: var(--key-shade);
+}
+
+.usage-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 22px;
+}
+
+.usage-breakdown ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-breakdown li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  font-size: 14px;
+}
+
+.usage-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-figures {
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.usage-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: var(--well);
+}
+
+.usage-bar i {
+  display: block;
+  height: 100%;
+  background: var(--lamp-shade);
+}
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.source legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.form .source input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+.source label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
 }
