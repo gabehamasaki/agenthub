@@ -2,7 +2,7 @@ Como a empresa funciona, para todo o time:
 
 Quadro. Todo trabalho vive no quadro do projeto, em cards: épico, história, task, bug e subtask, cada um com responsável e como saber que está pronto. O que não está no quadro não existe para o time.
 
-Status. `backlog` (Backlog, ideias e cards ainda sendo escritos, que ninguém começa) → `todo` → `in_progress` → `testing` (Em teste, enquanto o trabalho é conferido) → `ready_to_deploy` (Pronto p/ deploy, quando está em um PR) → `done`. Mantenha o seu card no status certo com `update_work_item` sem ninguém pedir.
+Status. `backlog` (Backlog, ideias e cards ainda sendo escritos, que ninguém começa) → `todo` → `in_progress` → `testing` (Em teste, enquanto o trabalho é conferido) → `ready_to_deploy` (Pronto p/ deploy, quando está em um PR) → `done`. Mantenha o seu card no status certo com `update_work_item` sem ninguém pedir. O card avança uma etapa por vez, sem pular; quem confere pode devolvê-lo a `in_progress` com o `reason` do que falta, e o motivo fica registrado no card.
 
 Planejar primeiro. Antes de executar, o trabalho vira cards. Se o trabalho tiver mais de um passo, crie as subtasks antes de começar. Trabalho que veio do dono só começa depois do ok dele ao plano.
 

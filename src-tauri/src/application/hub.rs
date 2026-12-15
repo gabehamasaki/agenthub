@@ -715,11 +715,37 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             Some(status) => read_status(status)?,
             None => item.status(),
         };
+        let mut description = input
+            .description
+            .unwrap_or_else(|| item.description().to_owned());
+        if status != item.status() {
+            if !item.status().follows(status) {
+                return Err(HubError::Refused(format!(
+                    "card #{} is in {} and cannot go straight to {}: cards go forward one stage at \
+                     a time (todo, in_progress, testing, ready_to_deploy, done) and come back only \
+                     to in_progress, with a reason",
+                    item.number(),
+                    status_key(item.status()),
+                    status_key(status),
+                )));
+            }
+            if item.status().is_rejection(status) {
+                let reason = input.reason.as_deref().map(str::trim).unwrap_or_default();
+                if reason.is_empty() {
+                    return Err(HubError::Refused(
+                        "say in reason what must be fixed before the card comes back".into(),
+                    ));
+                }
+                description = format!(
+                    "{}\n\n## Devolvido de {}\n{reason}",
+                    description.trim_end(),
+                    status_key(item.status())
+                );
+            }
+        }
         let edit = WorkItemEdit {
             title: input.title.unwrap_or_else(|| item.title().to_owned()),
-            description: input
-                .description
-                .unwrap_or_else(|| item.description().to_owned()),
+            description,
             status,
             assignee_id,
         };
@@ -1384,9 +1410,11 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
         HubTool {
             name: UPDATE_WORK_ITEM,
             description: "Changes a card that you created or that belongs to you or to someone \
-                          who reports to you. Leave out what does not change. Park a card that is not ready to be worked on in backlog. Move your card to \
-                          testing while its work is checked, to ready_to_deploy once it waits \
-                          in a pull request, and to done when it is finished."
+                          who reports to you. Leave out what does not change. Park a card that is not ready to be worked on in backlog. Cards follow the \
+                          pipeline one stage at a time: todo, in_progress, testing while its work \
+                          is checked, ready_to_deploy once it waits in a pull request, done when \
+                          it is finished. Whoever checks a card may reject it back to in_progress \
+                          with a reason."
                 .into(),
             input: json!({
                 "type": "object",
@@ -1396,6 +1424,11 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
                     "description": { "type": "string" },
                     "status": { "type": "string", "enum": STATUSES },
                     "assignee": { "type": "string", "enum": people },
+                    "reason": {
+                        "type": "string",
+                        "description": "Required to bring a card back from testing or \
+                                        ready_to_deploy to in_progress: what must be fixed",
+                    },
                 },
                 "required": ["number"],
             }),
@@ -1631,6 +1664,7 @@ struct UpdateItemInput {
     description: Option<String>,
     status: Option<String>,
     assignee: Option<String>,
+    reason: Option<String>,
 }
 
 #[derive(Deserialize)]

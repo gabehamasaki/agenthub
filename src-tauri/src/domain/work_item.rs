@@ -39,6 +39,26 @@ pub enum WorkItemStatus {
     Done,
 }
 
+impl WorkItemStatus {
+    /// The pipeline an agent follows: a card goes forward one stage at a time and comes back only
+    /// to development, when whoever checked it rejects it. The user moves cards freely.
+    pub fn follows(self, next: Self) -> bool {
+        use WorkItemStatus::*;
+        matches!(
+            (self, next),
+            (Backlog, Todo)
+                | (Todo, Backlog | InProgress)
+                | (InProgress, Testing)
+                | (Testing, ReadyToDeploy | InProgress)
+                | (ReadyToDeploy, Done | InProgress)
+        )
+    }
+
+    pub fn is_rejection(self, next: Self) -> bool {
+        next == Self::InProgress && matches!(self, Self::Testing | Self::ReadyToDeploy)
+    }
+}
+
 /// A card of the project's board. It plans the work; the tasks of the queue carry it out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkItem {
