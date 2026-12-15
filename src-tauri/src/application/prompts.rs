@@ -27,6 +27,7 @@ pub const ROLE: &Prompt = &PROMPTS[4];
 pub const CEO: &Prompt = &PROMPTS[5];
 pub const CONTINUATION: &Prompt = &PROMPTS[6];
 pub const HANDOFF: &Prompt = &PROMPTS[7];
+pub const COMPANY: &Prompt = &PROMPTS[8];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -93,6 +94,15 @@ const PROMPTS: &[Prompt] = &[
         description: "Pede a nota de passagem quando o contexto do chat enche.",
         placeholders: &[],
         default_text: include_str!("prompts/handoff.md"),
+    },
+    Prompt {
+        id: "company",
+        title: "Como a empresa funciona",
+        kind: PromptKind::Base,
+        description: "Persona base de todos os agentes: quadro, status, planejamento, delegação e \
+                      relato. Vem depois do texto de cada papel, em todas as mensagens.",
+        placeholders: &[],
+        default_text: include_str!("prompts/company.md"),
     },
 ];
 
