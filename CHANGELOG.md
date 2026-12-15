@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Links entre notas da memória, no estilo Obsidian: escrever `[[Título]]` no texto liga a uma nota. `recall` mostra para onde a nota leva e quem a cita, e a aba Memória e skills lista "Liga a" e "Citada por" como atalhos clicáveis (tracejado quando a nota ainda não existe). Uma nota individual alcança as do próprio agente e as do projeto, nunca as de outro agente.
 - Memória individual: cada guaxinim pode guardar notas só dele (`remember` com `scope` "me"), ao lado das do projeto. `recall` mostra as dele primeiro e a aba Memória e skills lista as notas de cada agente, que o dono também pode editar e apagar. No Cérebro, as individuais aparecem redondas.
 - Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
 

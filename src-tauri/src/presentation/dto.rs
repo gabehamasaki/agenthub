@@ -1369,6 +1369,8 @@ pub struct MemoryDto {
     /// The agent whose note it is. Null for a note of the whole project.
     owner_id: Option<Uuid>,
     owner: Option<String>,
+    /// The titles written as `[[Title]]` in the text.
+    links: Vec<String>,
     recall_count: u32,
     last_recalled_at: Option<String>,
     updated_at: String,
@@ -1383,6 +1385,7 @@ impl MemoryDto {
             author,
             owner_id: memory.owner_id().map(|id| id.0),
             owner,
+            links: memory.links(),
             recall_count: usage.recall_count,
             last_recalled_at: usage.last_recalled_at.clone(),
             updated_at: usage.updated_at.clone(),
