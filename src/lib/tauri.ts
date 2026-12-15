@@ -42,6 +42,8 @@ const MESSAGES: Record<string, string> = {
   unreadableDirectory: "Não consegui ler a pasta do projeto. Confira se ela ainda existe.",
   gitFailure: "Não consegui usar o Git. Confira se ele está instalado.",
   invalidRepositoryUrl: "Esse endereço não parece de um repositório Git.",
+  blankCommitMessage: "Escreva a mensagem do commit.",
+  noCommitMessage: "O agente não conseguiu escrever a mensagem. Tente de novo ou escreva você mesmo.",
   cloneFailed: "Não consegui clonar o repositório. Confira o endereço, o acesso e se a pasta de destino já não existe.",
   documentNotFound: "Esse documento não existe mais neste projeto.",
   documentNotAllowed: "O leitor só abre arquivos .md de dentro da pasta do projeto.",

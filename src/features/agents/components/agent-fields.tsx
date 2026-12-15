@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useCeo } from "../api/ceo";
-import { type AgentInput, CAST, type Provider, VOICE_LABELS, type Voice } from "../types/agent";
+import { type AgentInput, CAST, type Gender, GENDER_LABELS, type Provider, VOICE_LABELS, type Voice } from "../types/agent";
 import { RunnerPicker } from "./runner-picker";
 
 interface Member {
@@ -87,6 +87,24 @@ export function AgentFields({ agentId, value, team, providers, nameField, isCeo,
         </>
       )}
       <RunnerPicker value={value} providers={providers} onChange={onChange} />
+      <label>
+        Gênero
+        <select
+          value={value.gender ?? ""}
+          onChange={(event) =>
+            // The look and the voice follow the gender, so the ones picked for the old one go.
+            onChange({ gender: (event.target.value || undefined) as Gender | undefined, outfit: undefined, voice: undefined })
+          }
+        >
+          {!value.gender && <option value="">Pelo nome</option>}
+          {Object.entries(GENDER_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <small>Define o visual do guaxinim e a voz que lê as respostas.</small>
+      </label>
       <label>
         Roupa
         <select
