@@ -11,6 +11,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 ### Adicionado
 
 - Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
+- Skills por projeto: a pedido do dono, o CEO cria skills do projeto (`create_skill`, `delete_skill`). Todo o time as lê com `use_skill` e o dono as chama digitando `/nome`.
 
 ## [1.10.0] - 2026-12-15
 
