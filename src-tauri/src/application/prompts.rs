@@ -128,6 +128,15 @@ const PROMPTS: &[Prompt] = &[
         default_text: include_str!("prompts/reporte.md"),
     },
     Prompt {
+        id: "qa_check",
+        title: "Pedido ao QA",
+        kind: PromptKind::Base,
+        description: "O que o QA recebe quando um card entra em teste: o card, quem o entregou e o \
+                      relatório dessa pessoa.",
+        placeholders: &["developer", "card", "report"],
+        default_text: include_str!("prompts/qa_check.md"),
+    },
+    Prompt {
         id: "study",
         title: "Estudar o projeto",
         kind: PromptKind::Skill { only_ceo: true },
@@ -136,15 +145,6 @@ const PROMPTS: &[Prompt] = &[
                       criar as skills do projeto.",
         placeholders: &[],
         default_text: include_str!("prompts/study.md"),
-    },
-    Prompt {
-        id: "qa_check",
-        title: "Pedido ao QA",
-        kind: PromptKind::Base,
-        description: "O que o QA recebe quando um card entra em teste: o card, quem o entregou e o \
-                      relatório dessa pessoa.",
-        placeholders: &["developer", "card", "report"],
-        default_text: include_str!("prompts/qa_check.md"),
     },
 ];
 
