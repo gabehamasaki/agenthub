@@ -87,6 +87,51 @@ textarea {
   outline-offset: 2px;
 }
 
+.file-card {
+  border: 1px solid var(--key-shade);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface, transparent);
+}
+
+.file-card > summary {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px;
+}
+
+.file-card > summary code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.file-card ins {
+  color: var(--ok, #2e9d5b);
+  text-decoration: none;
+}
+
+.file-card del {
+  color: var(--danger, #d14343);
+  text-decoration: none;
+}
+
+.file-card .file-diff {
+  margin: 0;
+  border-top: 1px solid var(--key-shade);
+}
+
+.file-card .file-diff figcaption {
+  display: none;
+}
+
 .plan {
   --provider: var(--claude);
   display: flex;
