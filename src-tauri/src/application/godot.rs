@@ -72,6 +72,7 @@ const DEFAULT_FRAMES: u32 = 60;
 const MAX_FRAMES: u32 = 3600;
 const DEFAULT_TIMEOUT_SECONDS: u64 = 60;
 const MAX_TIMEOUT_SECONDS: u64 = 300;
+const IMPORT_TIMEOUT_SECONDS: u64 = 180;
 const MAX_TEST_SCENES: usize = 30;
 const SHOWN_PROBLEMS: usize = 12;
 const SHOWN_LAST_LINES: usize = 15;
@@ -225,17 +226,47 @@ fn run_and_describe(
     scene: &str,
     request: &SceneRequest,
 ) -> Ran {
+    let frames = request
+        .frames
+        .unwrap_or(DEFAULT_FRAMES)
+        .clamp(1, MAX_FRAMES);
+    let arguments = vec![scene.to_owned(), "--quit-after".into(), frames.to_string()];
+    describe_run(runner, setup, scene, arguments, request.timeout_seconds)
+}
+
+/// Re-imports the assets of the project (new or changed images, audio, models), which Godot
+/// does on its own only when the editor opens.
+pub fn import_assets(
+    store: &(impl PluginRepository + GodotSettingsRepository),
+    runner: &dyn GodotRunner,
+    project: &Project,
+    timeout_seconds: Option<u64>,
+) -> Result<String, String> {
+    let setup = setup(store, project)?;
+    let timeout_seconds = timeout_seconds.or(Some(IMPORT_TIMEOUT_SECONDS));
+    let ran = describe_run(
+        runner,
+        &setup,
+        "import",
+        vec!["--import".into()],
+        timeout_seconds,
+    );
+    Ok(ran.text)
+}
+
+fn describe_run(
+    runner: &dyn GodotRunner,
+    setup: &Setup,
+    label: &str,
+    arguments: Vec<String>,
+    timeout_seconds: Option<u64>,
+) -> Ran {
     let run = GodotRun {
         executable: setup.executable.clone(),
         project_directory: setup.project_directory.clone(),
-        scene: scene.to_owned(),
-        frames: request
-            .frames
-            .unwrap_or(DEFAULT_FRAMES)
-            .clamp(1, MAX_FRAMES),
+        arguments,
         timeout: Duration::from_secs(
-            request
-                .timeout_seconds
+            timeout_seconds
                 .unwrap_or(DEFAULT_TIMEOUT_SECONDS)
                 .clamp(1, MAX_TIMEOUT_SECONDS),
         ),
@@ -245,7 +276,7 @@ fn run_and_describe(
         Err(problem) => {
             return Ran {
                 passed: false,
-                text: format!("{scene}: FAILED, {problem}"),
+                text: format!("{label}: FAILED, {problem}"),
             };
         }
     };
@@ -264,7 +295,7 @@ fn run_and_describe(
             code.map_or("none".into(), |c| c.to_string())
         ),
     };
-    let mut text = format!("{scene}: {verdict}");
+    let mut text = format!("{label}: {verdict}");
     append_list(&mut text, "Errors", &log.errors);
     append_list(&mut text, "Warnings", &log.warnings);
     if !passed {
