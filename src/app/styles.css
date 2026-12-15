@@ -2267,3 +2267,68 @@ dialog.window:not([open]) {
 .steps-summary {
   margin: 0;
 }
+
+.cli-extensions {
+  align-items: stretch;
+}
+
+.cli-extensions-intro {
+  max-width: 72ch;
+}
+
+.cli-extensions-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.cli-extensions-cli.claude .window-title {
+  box-shadow: inset 0 -4px var(--claude);
+}
+
+.cli-extensions-cli.antigravity .window-title {
+  box-shadow: inset 0 -4px var(--antigravity);
+}
+
+.cli-extensions-group h3 {
+  margin-bottom: 6px;
+  font: 600 17px/1.2 var(--display);
+}
+
+.cli-extensions-group h3 small {
+  color: var(--soft);
+}
+
+.cli-extensions-group ul {
+  display: grid;
+  gap: 6px;
+}
+
+.cli-extensions-group li {
+  padding: 7px 10px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+
+.cli-extensions-group li p {
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.cli-extension-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.cli-extension-origin {
+  padding: 1px 6px;
+  background: var(--bar);
+  font-size: 13px;
+  white-space: nowrap;
+}
