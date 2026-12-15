@@ -41,7 +41,7 @@ use crate::{
     infrastructure::{
         acp::AcpRuntime,
         cli_installer::CliInstaller,
-        git::read_git_status,
+        git::{GitError, clone_repository, read_git_status, repository_folder_name},
         models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
@@ -77,6 +77,31 @@ pub fn create_project(
         &**database,
         &name,
         path.into(),
+        team.into(),
+    )?;
+    Ok(project.into())
+}
+
+/// Clones the repository into a new folder of `parent` and opens it as a project.
+#[tauri::command(async)]
+pub fn clone_project(
+    database: State<'_, Arc<SqliteDatabase>>,
+    url: String,
+    parent: PathBuf,
+    name: Option<String>,
+    team: TeamChoiceInput,
+) -> Result<ProjectDto, CommandError> {
+    let folder = repository_folder_name(&url).ok_or_else(|| GitError::InvalidUrl(url.clone()))?;
+    let path = parent.join(&folder);
+    clone_repository(&url, &path)?;
+    let name = name
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or(folder);
+    let project = application::create_project::create_project(
+        &**database,
+        &**database,
+        &name,
+        path,
         team.into(),
     )?;
     Ok(project.into())

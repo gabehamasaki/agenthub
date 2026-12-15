@@ -91,6 +91,7 @@ fn profile(name: &str, outfit: &str, provider: Provider) -> AgentProfile {
     AgentProfile {
         name: name.into(),
         role_title: format!("Cargo de {name}"),
+        area: Some("Engenharia".into()),
         instructions: "Revise com atenção".into(),
         outfit: Outfit::parse(outfit),
         provider,

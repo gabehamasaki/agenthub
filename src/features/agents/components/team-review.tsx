@@ -80,7 +80,7 @@ export function TeamReview({
             <li key={candidate.id} className="candidate" data-provider={candidate.provider}>
               <header>
                 <strong>{candidate.name}</strong>
-                <span>{candidate.roleTitle}</span>
+                <span>{candidate.area ? `${candidate.roleTitle} · ${candidate.area}` : candidate.roleTitle}</span>
               </header>
               <p>{candidate.reason}</p>
               <small>
