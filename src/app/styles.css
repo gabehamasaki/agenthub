@@ -4347,3 +4347,9 @@ dialog.window:not([open]) {
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+.study-request {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
