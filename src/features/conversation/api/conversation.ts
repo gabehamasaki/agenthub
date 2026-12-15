@@ -49,6 +49,13 @@ export function useCancelTask() {
   });
 }
 
+/** Stops every agent in every project. */
+export function useCancelAllTasks() {
+  return useMutation({
+    mutationFn: () => callCommand<null>("cancel_all_tasks"),
+  });
+}
+
 /** Files of the project whose path contains `query`, for the composer to suggest. */
 export function useProjectFiles(projectId: string, query: string | null) {
   return useQuery({

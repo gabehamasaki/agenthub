@@ -202,6 +202,22 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         }
     }
 
+    /// Stops every agent in every project: what is queued or waiting is cancelled first, so that
+    /// no agent that finishes meanwhile starts another task.
+    pub fn cancel_all(&self) -> Result<(), TaskRunnerError> {
+        let mut open: Vec<_> = self
+            .store
+            .unfinished_tasks()?
+            .into_iter()
+            .filter(Task::is_open)
+            .collect();
+        open.sort_by_key(|task| *task.status() == TaskStatus::Running);
+        for task in open {
+            self.close_task(task.id())?;
+        }
+        Ok(())
+    }
+
     fn close_task(&self, task_id: TaskId) -> Result<(), TaskRunnerError> {
         // Holding the desks keeps the agent from starting this task meanwhile.
         let mut floor = self.floor();

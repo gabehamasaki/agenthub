@@ -594,6 +594,31 @@ async fn cancels_running_waiting_and_queued_tasks() {
 }
 
 #[tokio::test]
+async fn stopping_everything_cancels_every_open_task() {
+    let office = Office::open();
+    let running = office.assign(&office.zeca, "wait");
+    let queued = office.assign(&office.zeca, "never runs");
+    let asking = office.assign(&office.duda, "ask");
+    office
+        .until("Zeca uses a tool and Duda asks", || {
+            !office.contents(&office.zeca).is_empty()
+                && office
+                    .runner
+                    .working_agents()
+                    .iter()
+                    .any(|live| !live.permissions.is_empty())
+        })
+        .await;
+    office.runner.cancel_all().unwrap();
+    office.until_idle().await;
+
+    for task in [queued, running, asking] {
+        assert_eq!(office.status(task), TaskStatus::Cancelled);
+    }
+    assert!(!office.prompts().contains(&"never runs".into()));
+}
+
+#[tokio::test]
 async fn a_crash_fails_the_task_and_the_queue_goes_on() {
     let office = Office::open();
     let crashed = office.assign(&office.zeca, "crash");

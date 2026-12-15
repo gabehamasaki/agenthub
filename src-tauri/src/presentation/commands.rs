@@ -482,6 +482,11 @@ pub async fn assign_task(
 }
 
 #[tauri::command(async)]
+pub fn cancel_all_tasks(runner: State<'_, Arc<OfficeRunner>>) -> Result<(), CommandError> {
+    Ok(runner.cancel_all()?)
+}
+
+#[tauri::command(async)]
 pub fn cancel_task(
     runner: State<'_, Arc<OfficeRunner>>,
     task_id: Uuid,
