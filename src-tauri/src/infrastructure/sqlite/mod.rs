@@ -3,6 +3,7 @@ mod attachment_repository;
 mod chat_repository;
 mod comment_repository;
 mod conversation_repository;
+mod godot_settings_repository;
 mod meeting_repository;
 mod memory_repository;
 mod model_cache;
@@ -71,6 +72,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0041_work_item_comments.sql"),
     include_str!("migrations/0042_project_ceo_updates.sql"),
     include_str!("migrations/0043_project_plugins.sql"),
+    include_str!("migrations/0044_godot_settings.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

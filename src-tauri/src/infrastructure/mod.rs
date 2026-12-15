@@ -4,6 +4,7 @@ pub mod cli_installer;
 pub mod git;
 pub mod git_changes;
 pub mod git_sync;
+pub mod godot;
 pub mod hub_server;
 pub mod microphone;
 pub mod models;

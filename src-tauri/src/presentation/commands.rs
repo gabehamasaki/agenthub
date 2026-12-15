@@ -11,11 +11,11 @@ use super::{
     dto::{
         AgentDto, AgentInput, ApprovalRequestDto, AttachmentDto, ChangedFileDto, CliExtensionsDto,
         CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DownloadProgressDto,
-        EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MeetingDto, MeetingMessageDto,
-        MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PermissionsDto,
-        PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto,
-        ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput,
-        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto, MeetingDto,
+        MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
+        PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto, ProjectSkillDto,
+        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto,
+        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -558,6 +558,35 @@ pub fn list_plugins(
 ) -> Result<Vec<PluginDto>, CommandError> {
     let plugins = application::plugins::list_plugins(&**database, ProjectId(project_id))?;
     Ok(plugins.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn get_godot_status(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<GodotStatusDto, CommandError> {
+    let status = application::godot::godot_status(
+        &**database,
+        crate::infrastructure::godot::godot_version,
+        ProjectId(project_id),
+    )?;
+    Ok(status.into())
+}
+
+/// A blank path forgets the saved one.
+#[tauri::command(async)]
+pub fn set_godot_executable(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    executable_path: String,
+) -> Result<GodotStatusDto, CommandError> {
+    let status = application::godot::set_godot_executable(
+        &**database,
+        crate::infrastructure::godot::godot_version,
+        ProjectId(project_id),
+        &executable_path,
+    )?;
+    Ok(status.into())
 }
 
 #[tauri::command(async)]

@@ -250,3 +250,15 @@ pub trait PluginRepository {
         enabled: bool,
     ) -> Result<(), RepositoryError>;
 }
+
+/// The settings of the Godot plugin, for each project.
+pub trait GodotSettingsRepository {
+    fn godot_executable_of(&self, project_id: ProjectId)
+    -> Result<Option<String>, RepositoryError>;
+    /// `None` forgets the path.
+    fn set_godot_executable(
+        &self,
+        project_id: ProjectId,
+        executable_path: Option<&str>,
+    ) -> Result<(), RepositoryError>;
+}

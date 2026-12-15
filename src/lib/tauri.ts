@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   managerOutsideTeam: "O gestor precisa ser do mesmo time.",
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",
   agentNotFound: "Esse guaxinim não existe mais.",
+  notGodot: "Esse caminho não abre como um Godot. Aponte para o executável do Godot 4 (no Windows, o _console.exe).",
   pluginNotFound: "Esse plugin não existe mais.",
   blankDescription: "Escreva o que o guaxinim deve fazer.",
   blankReport: "O relatório não pode ficar vazio.",

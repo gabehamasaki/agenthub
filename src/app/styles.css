@@ -3525,6 +3525,10 @@ dialog.window:not([open]) {
   align-items: stretch;
 }
 
+.plugins {
+  flex-shrink: 0;
+}
+
 .plugins ul {
   display: grid;
   gap: 6px;
@@ -3546,6 +3550,19 @@ dialog.window:not([open]) {
   color: var(--soft);
   font-size: 14px;
   line-height: 1.4;
+}
+
+.godot-settings {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0 24px;
+  justify-items: start;
+}
+
+.godot-settings label {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 520px);
 }
 
 .cli-extensions-intro {
