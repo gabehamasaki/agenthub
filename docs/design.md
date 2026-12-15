@@ -124,9 +124,10 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 ### Limite de uso esgotado
 O limite do plano volta sozinho, então a tarefa **espera em vez de falhar**.
 - Quando a CLI diz que o limite do plano acabou (`RuntimeError::UsageLimit`), a tarefa continua `running`, o agente fica na mesa com a atividade "esperando o limite" (balão com relógio e "Tenta de novo às 15:30") e o app tenta de novo sozinho. O turno recomeça no mesmo chat, com uma linha que pede para continuar de onde parou.
-- **Quando tenta de novo:** se o erro traz o horário em que o limite volta (`...|<unix>`, `reset after 2h30m`, `retryDelay`), espera até ele mais 30 s. Se não traz, tenta com pausas de 2, 5, 10 e 15 minutos, e daí em diante a cada 15. Um horário além de 8 dias é descartado como engano.
+- **Quando tenta de novo:** se o erro traz o horário em que o limite volta (`...|<unix>`, `"resetsAt":<unix>` do Claude, `reset after 2h30m`, `retryDelay`), espera até ele mais 30 s. Se não traz, tenta com pausas de 2, 5, 10 e 15 minutos, e daí em diante a cada 15. Um horário além de 8 dias é descartado como engano.
 - Cancelar a tarefa, **Parar tudo** ou fechar o app encerram a espera. Fechar o app a deixa `running`, e a recuperação de tarefas a retoma ao abrir.
 - **Avisos:** ao entrar na espera sai um aviso na tela e, com a janela sem foco, uma notificação do sistema, dizendo quando ele tenta de novo; ao voltar ao trabalho (30 s sem cair de novo no limite) sai outro. Tentativas que falham em sequência contam como a mesma pausa.
+- **Voltar sozinho** é uma caixinha por projeto (ajustes do projeto, ligada por padrão). Desligada, a tarefa falha com `LimitReached` e a mensagem da conversa explica; a escolha é lida de novo a cada limite, então vale para tarefas já em andamento.
 - O limite do **turno** (`MaxTokens`, `MaxTurnRequests`) não passa por aqui: continua falhando, porque esperar não o resolve.
 
 ### Regras de domínio

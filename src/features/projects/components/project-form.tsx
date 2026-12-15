@@ -9,6 +9,11 @@ interface ProjectFormProps {
   onCancel?: () => void;
 }
 
+// O seletor devolve `\` no Windows; sem isso o nome virava o caminho inteiro ("D:\\Projeto").
+function folderName(path: string): string {
+  return path.split(/[\\/]+/).filter(Boolean).pop() ?? "";
+}
+
 export function ProjectForm({ onCreated, onCancel }: ProjectFormProps) {
   const createProject = useCreateProject();
   const cloneProject = useCloneProject();
@@ -27,7 +32,7 @@ export function ProjectForm({ onCreated, onCancel }: ProjectFormProps) {
     });
     if (!directory) return;
     setPath(directory);
-    if (!name && !isCloning) setName(directory.split("/").pop() ?? "");
+    if (!name && !isCloning) setName(folderName(directory));
   }
 
   return (

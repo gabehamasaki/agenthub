@@ -6,6 +6,7 @@ use super::{
     chat::Chat,
     conversation::Entry,
     hiring::Proposal,
+    meeting::{Meeting, MeetingId, MeetingMessage},
     memory::Memory,
     project::{Project, ProjectId},
     project_skill::ProjectSkill,
@@ -174,6 +175,17 @@ pub trait ReviewRepository {
         project_id: ProjectId,
     ) -> Result<Vec<ReviewComment>, RepositoryError>;
     fn delete_review_comment(&self, id: ReviewCommentId) -> Result<(), RepositoryError>;
+}
+
+/// The planning meetings and what was said in them.
+pub trait MeetingRepository {
+    fn save_meeting(&self, meeting: &Meeting) -> Result<(), RepositoryError>;
+    fn find_meeting(&self, id: MeetingId) -> Result<Option<Meeting>, RepositoryError>;
+    /// Newest first.
+    fn meetings_of(&self, project_id: ProjectId) -> Result<Vec<Meeting>, RepositoryError>;
+    fn append_meeting_message(&self, message: &MeetingMessage) -> Result<(), RepositoryError>;
+    /// In the order they were said.
+    fn meeting_messages_of(&self, id: MeetingId) -> Result<Vec<MeetingMessage>, RepositoryError>;
 }
 
 pub trait UsageRepository {

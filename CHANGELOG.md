@@ -11,6 +11,26 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 ### Adicionado
 
 - Ferramenta `ask_approval` do hub, para qualquer agente pedir a aprovação do dono (um design, um briefing, um plano): abre um pop-up no centro da tela, no mesmo estilo do fim de ciclo, com a descrição, as imagens e arquivos anexados, os botões Aprovar / Não aprovar e um campo de comentário. O agente fica esperando e recebe a resposta com o que foi digitado. Pedidos pendentes voltam se o app recarregar.
+- Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
+
+### Alterado
+
+- Pedidos de colegas que chegam enquanto o agente trabalha agora aparecem na fila acima da caixa de mensagem ("Pedido de Fulana: …"), com "Enviar agora" e apagar, em vez de aparecerem soltos no fim da conversa. Quando o agente começa a ler o pedido, ele passa para a conversa.
+
+### Corrigido
+
+- Ao escolher a pasta de um projeto no Windows, o nome sugerido agora é só o nome da pasta, e não o caminho inteiro (dois projetos em `D:\` viravam "D:" e "D:"). Projetos que já estavam assim são renomeados para o nome da pasta na primeira abertura.
+- O chat não ganha mais barra de rolagem lateral quando um agente edita arquivos de caminho longo: os cartões de arquivo editado agora cortam o nome e o caminho com reticências em vez de alargar a conversa.
+
+## [1.23.0] - 2026-12-15
+
+### Adicionado
+
+- Caixinha "Voltar sozinho quando o limite do plano renovar" nos ajustes de cada projeto (ligada por padrão). Desligada, a tarefa para ao esgotar o limite e avisa, em vez de esperar.
+
+### Corrigido
+
+- O limite de 5 horas do Claude (`rate_limit`, "You've hit your 5-hour limit") agora é reconhecido: a tarefa espera até o horário em que o limite volta e continua sozinha, em vez de parar com o erro em JSON.
 
 ### Desempenho
 

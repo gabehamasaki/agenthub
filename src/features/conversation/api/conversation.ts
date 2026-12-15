@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { playSound } from "../../../lib/sounds";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
 import type { Entry, Task } from "../types/conversation";
@@ -32,6 +33,7 @@ export function useAssignTask(projectId: string, agentId: string) {
   return useMutation({
     mutationFn: (description: string) =>
       callCommand<Task>("assign_task", { projectId, agentId, description }),
+    onSuccess: () => playSound("sent"),
   });
 }
 

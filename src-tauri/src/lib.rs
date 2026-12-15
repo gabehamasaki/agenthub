@@ -181,6 +181,7 @@ pub fn run() {
             commands::answer_approval,
             commands::set_permissions,
             commands::set_cycle_cost_cap,
+            commands::set_resumes_after_limit,
             commands::list_models,
             commands::list_plan_limits,
             commands::install_cli,

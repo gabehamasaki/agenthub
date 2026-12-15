@@ -731,6 +731,23 @@ async fn a_spent_plan_makes_the_task_wait_and_go_on_by_itself() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_spent_plan_stops_the_task_when_the_project_does_not_resume() {
+    let office = Office::open();
+    office
+        .runner
+        .set_resumes_after_limit(office.project.id(), false)
+        .unwrap();
+    let task = office.assign(&office.zeca, "limit");
+    office.until_idle().await;
+
+    assert_eq!(
+        office.status(task),
+        TaskStatus::Failed(TaskFailure::LimitReached)
+    );
+    assert_eq!(office.prompts().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn cancelling_a_task_that_waits_for_the_limit_stops_it() {
     let office = Office::open();
     let task = office.assign(&office.zeca, "limit");

@@ -15,6 +15,14 @@ import type { Choice } from "../features/conversation/utils/choices";
 import { describeFailure } from "../features/conversation/utils/describe-failure";
 import { finishMessage } from "../features/conversation/utils/finish-message";
 import type { Project } from "../features/projects/api/projects";
+import { playSound, type Sound } from "../lib/sounds";
+
+const SOUND_OF: Record<Alert["kind"], Sound> = {
+  stopped: "failed",
+  finished: "finished",
+  paused: "paused",
+  resumed: "resumed",
+};
 
 /** Time to see whether an agent that went back to work after a pause really got the limit back. */
 const RESUME_AFTER_MS = 30_000;
@@ -60,6 +68,7 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
   }, [projects]);
 
   const show = useCallback((alert: Alert) => {
+    playSound(SOUND_OF[alert.kind]);
     setAlerts((current) => [...current.filter(({ id }) => id !== alert.id), alert]);
     notifySystem(alert).catch((error: unknown) => console.error("could not notify the user", error));
   }, []);
@@ -90,9 +99,12 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
   // An agent whose plan ran out waits and goes on by itself: tell when it stops and when it is back.
   useEffect(() => {
     const paused = new Map<string, ReturnType<typeof setTimeout> | null>();
+    const waitingForApproval = new Map<string, number>();
     const roomOf = (live: LiveAgent) =>
       projectsRef.current?.find(({ id }) => id === live.projectId)?.name ?? "um projeto";
     const listening = listen<LiveAgent>("agent-changed", ({ payload: live }) => {
+      if (live.permissions.length > (waitingForApproval.get(live.id) ?? 0)) playSound("approval");
+      waitingForApproval.set(live.id, live.permissions.length);
       const resumeTimer = paused.get(live.id);
       if (live.activity.type === "waitingForLimit") {
         if (resumeTimer) clearTimeout(resumeTimer);
