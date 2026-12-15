@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.18.0] - 2026-12-15
+
 ### Adicionado
 
 - O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha.
