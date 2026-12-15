@@ -21,8 +21,10 @@ use crate::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
         hiring::{Candidate, NewMember, Proposal},
+        memory::Memory,
         outfit::Outfit,
         project::Project,
+        project_skill::ProjectSkill,
         review_comment::{DiffSide, ReviewComment},
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -1225,6 +1227,40 @@ impl From<CommentDraftInput> for CommentDraft {
             last_line: input.last_line,
             quoted: input.quoted,
             body: input.body,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryDto {
+    title: String,
+    text: String,
+}
+
+impl From<&Memory> for MemoryDto {
+    fn from(memory: &Memory) -> Self {
+        Self {
+            title: memory.title().to_owned(),
+            text: memory.body().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSkillDto {
+    name: String,
+    description: String,
+    steps: String,
+}
+
+impl From<&ProjectSkill> for ProjectSkillDto {
+    fn from(skill: &ProjectSkill) -> Self {
+        Self {
+            name: skill.name().to_owned(),
+            description: skill.description().to_owned(),
+            steps: skill.steps().to_owned(),
         }
     }
 }

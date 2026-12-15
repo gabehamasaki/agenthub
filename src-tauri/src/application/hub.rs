@@ -12,6 +12,7 @@ use super::{
     hire_team::{HireTeamError, build_agents},
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
     project_files::list_project_files,
+    project_skills::{SaveSkillError, save_project_skill},
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
     work_items::{WorkItemDraft, WorkItemEdit, WorkItemsError, create_work_item, edit_work_item},
@@ -771,15 +772,17 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     }
 
     fn create_skill(&self, project: &Project, input: CreateSkillInput) -> Result<String, HubError> {
-        if skills_for(true).any(|skill| skill.id == input.name.trim()) {
-            return Err(HubError::Refused(format!(
-                "\"{}\" is the name of a skill of the app: choose another",
-                input.name
-            )));
-        }
-        let skill = ProjectSkill::new(project.id(), &input.name, &input.description, &input.steps)
-            .map_err(|error| HubError::Refused(error.to_string()))?;
-        self.store.save_project_skill(&skill)?;
+        let skill = save_project_skill(
+            &*self.store,
+            project.id(),
+            &input.name,
+            &input.description,
+            &input.steps,
+        )
+        .map_err(|error| match error {
+            SaveSkillError::Repository(error) => HubError::Repository(error),
+            other => HubError::Refused(other.to_string()),
+        })?;
         Ok(format!(
             "Skill \"{0}\" saved. Everyone on the project can use it, and the owner can type /{0}.",
             skill.name()
