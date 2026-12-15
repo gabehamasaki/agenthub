@@ -943,17 +943,25 @@ pre {
 }
 
 .markdown table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 14px;
   overflow-wrap: normal;
 }
 
 .markdown :is(th, td) {
+  min-width: 12ch;
+  max-width: 44ch;
   padding: 7px 14px 7px 0;
   border-bottom: 1px solid var(--key-shade);
   text-align: left;
   vertical-align: top;
+}
+
+/* A chip broken word by word is unreadable; the table scrolls instead. */
+.markdown :is(th, td) code {
+  white-space: nowrap;
 }
 
 .markdown th {
@@ -3067,6 +3075,26 @@ dialog.window:not([open]) {
 
 .work-card small {
   color: var(--soft);
+}
+
+.subtask-list {
+  display: grid;
+  gap: 3px;
+  font-size: 0.85em;
+}
+
+.subtask-count {
+  color: var(--soft);
+}
+
+.subtask-list progress {
+  width: 100%;
+  height: 6px;
+}
+
+.subtask-line[data-done="true"] {
+  color: var(--soft);
+  text-decoration: line-through;
 }
 
 .work-card[data-kind="epic"],
