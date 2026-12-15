@@ -472,6 +472,19 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(project)
     }
 
+    pub fn set_resumes_after_limit(
+        &self,
+        project_id: ProjectId,
+        resumes: bool,
+    ) -> Result<Project, TaskRunnerError> {
+        let mut project = ProjectRepository::find(&*self.store, project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        project.set_resumes_after_limit(resumes);
+        ProjectRepository::save(&*self.store, &project)?;
+        self.events.project_changed(&project);
+        Ok(project)
+    }
+
     /// A cycle that spent its limit stops, and says so where the user reads it, before going over.
     /// The user raises the limit and asks again to go on.
     fn stop_cycle_over_budget(
@@ -787,6 +800,12 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             let Err(RuntimeError::UsageLimit(error)) = &outcome else {
                 break outcome;
             };
+            // Read again: the user may have changed the setting while the turn ran.
+            let resumes = ProjectRepository::find(&*self.store, seat.project_id)?
+                .is_none_or(|project| project.resumes_after_limit());
+            if !resumes {
+                break Ok(TurnOutcome::LimitReached);
+            }
             if cancel.is_cancelled() || !self.wait_for_limit(seat, error, limit_hits, &cancel).await
             {
                 break Ok(TurnOutcome::Cancelled);

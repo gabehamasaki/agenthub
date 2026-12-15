@@ -718,6 +718,17 @@ pub fn set_cycle_cost_cap(
         .into())
 }
 
+#[tauri::command(async)]
+pub fn set_resumes_after_limit(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    resumes: bool,
+) -> Result<ProjectDto, CommandError> {
+    Ok(runner
+        .set_resumes_after_limit(ProjectId(project_id), resumes)?
+        .into())
+}
+
 #[tauri::command]
 pub async fn list_models(
     models: State<'_, CachedModels>,
