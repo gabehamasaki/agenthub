@@ -10,12 +10,15 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [1.27.0] - 2026-12-15
 
-## [1.26.0] - 2026-12-15
-
 ### Adicionado
 
 - Plugins do AgentHub: a aba "Skills e plugins" ganhou a seção "Plugins do AgentHub", com integrações opcionais que você liga ou desliga por projeto (começam desligadas). O primeiro é o do Godot.
 - Plugin do Godot: ligado, a seção pede o caminho do executável do Godot e só salva se ele rodar como Godot (`--version`); se o caminho salvo parar de funcionar, o aviso aparece ali.
+
+## [1.26.0] - 2026-12-15
+
+### Adicionado
+
 - Sala de reunião: a nova aba Reunião junta você, o CEO e os diretores num chat só, em rodadas. A cada fala sua, o CEO escolhe quem precisa opinar, cada diretor responde no máximo uma vez e o CEO fecha a rodada com um resumo curto, que é o que segue como contexto para a próxima (o chat inteiro não é relido). Ao encerrar, o CEO escreve a ata (decisões, pendências e entregáveis) para você aprovar ou pedir ajustes; aprovada, ele cria os cards e passa a cada diretor pelo fluxo de sempre. No escritório, quem está numa reunião aberta caminha até a mesa da sala de reunião e volta ao trabalho quando ela termina.
 - No escritório, quem participa de uma reunião aberta caminha até a mesa da sala de reunião e volta ao trabalho quando ela termina.
 
