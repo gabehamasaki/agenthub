@@ -145,6 +145,11 @@ pub enum AgentActivity {
     },
     /// Writing the note that its next chat starts from.
     WritingHandoff,
+    /// The plan's usage limit ran out, so the task stays at the desk until it can try again.
+    WaitingForLimit {
+        /// When it asks the CLI again, in milliseconds since the Unix epoch.
+        retry_at_ms: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

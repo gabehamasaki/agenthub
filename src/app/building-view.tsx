@@ -121,6 +121,7 @@ function moodOf(live: LiveAgent | undefined): Mood {
   if (live.permissions.length > 0) return "asking";
   const { activity } = live;
   if (activity.type === "writingHandoff") return "handingOff";
+  if (activity.type === "waitingForLimit") return "waitingLimit";
   if (activity.type !== "usingTool") return "thinking";
   if (activity.toolKind === "execute" && TEST_COMMAND.test(activity.title)) return "testing";
   return TOOL_MOODS[activity.toolKind];

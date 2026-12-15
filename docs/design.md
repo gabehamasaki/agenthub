@@ -113,13 +113,21 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 
 ### Avisos e relatório do ciclo
 - **Ciclo** é o pedido do usuário: a tarefa que ele deu e tudo o que foi delegado a partir dela.
-- **Parou:** qualquer tarefa que falha (limite de uso, login, CLI ausente, erro) mostra um aviso no canto da tela e, com a janela sem foco, uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
+- **Parou:** qualquer tarefa que falha (login, CLI ausente, erro, recusa) mostra um aviso no canto da tela e, com a janela sem foco, uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
 - **Concluído:** quando a tarefa do usuário termina, sempre há aviso no app.
 - **Notificação do sistema só com a janela sem foco** (escondida na bandeja, minimizada ou com outro app na frente). Com o foco no AgentHub, só aparece o aviso na tela.
 - **Quem responde ao dono é o CEO.** Quando os líderes terminam os cards, o resultado volta a quem delegou (o CEO lê tudo em um novo turno) e só a tarefa do dono, depois da conferência dele, fecha o ciclo. O aviso mostra a última mensagem do CEO, e o bloco `opcoes` dela vira botões (aprovar o plano, seguir para a próxima etapa, pedir ajustes). Escolher uma opção abre uma nova tarefa para o CEO com aquele texto; **Responder com minhas palavras** abre a conversa. Sem `opcoes`, o aviso só oferece abrir a conversa e o relatório.
 - O aviso abre o **relatório do ciclo**: cada tarefa, quem fez, o estado, o resumo das ações e a última mensagem.
 - Notificações de desktop do Tauri não avisam o clique, então o relatório se abre pelo aviso dentro do app.
 - Nenhuma CLI tem código de erro para o limite do plano. O Antigravity repassa o HTTP 429 `RESOURCE_EXHAUSTED`; o app reconhece esse texto (e "quota", "rate limit", "usage limit") como limite de uso.
+
+### Limite de uso esgotado
+O limite do plano volta sozinho, então a tarefa **espera em vez de falhar**.
+- Quando a CLI diz que o limite do plano acabou (`RuntimeError::UsageLimit`), a tarefa continua `running`, o agente fica na mesa com a atividade "esperando o limite" (balão com relógio e "Tenta de novo às 15:30") e o app tenta de novo sozinho. O turno recomeça no mesmo chat, com uma linha que pede para continuar de onde parou.
+- **Quando tenta de novo:** se o erro traz o horário em que o limite volta (`...|<unix>`, `reset after 2h30m`, `retryDelay`), espera até ele mais 30 s. Se não traz, tenta com pausas de 2, 5, 10 e 15 minutos, e daí em diante a cada 15. Um horário além de 8 dias é descartado como engano.
+- Cancelar a tarefa, **Parar tudo** ou fechar o app encerram a espera. Fechar o app a deixa `running`, e a recuperação de tarefas a retoma ao abrir.
+- **Avisos:** ao entrar na espera sai um aviso na tela e, com a janela sem foco, uma notificação do sistema, dizendo quando ele tenta de novo; ao voltar ao trabalho (30 s sem cair de novo no limite) sai outro. Tentativas que falham em sequência contam como a mesma pausa.
+- O limite do **turno** (`MaxTokens`, `MaxTurnRequests`) não passa por aqui: continua falhando, porque esperar não o resolve.
 
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → queued → running)* → done | failed | cancelled`.

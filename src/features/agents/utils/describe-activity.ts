@@ -14,5 +14,16 @@ export function describeActivity(live: LiveAgent | undefined, awayIn?: string): 
       return live.activity.title || "Usando uma ferramenta";
     case "writingHandoff":
       return "Anotando para o próximo chat";
+    case "waitingForLimit":
+      return `Limite esgotado. Tenta ${describeRetry(live.activity.retryAtMs)}`;
   }
+}
+
+/** "às 15:30", or "dia 16/12 às 09:00" when it is not today. */
+export function describeRetry(retryAtMs: number, now = new Date()): string {
+  const retryAt = new Date(retryAtMs);
+  const time = retryAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (retryAt.toDateString() === now.toDateString()) return `às ${time}`;
+  const day = retryAt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return `dia ${day} às ${time}`;
 }
