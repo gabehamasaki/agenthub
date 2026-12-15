@@ -3,6 +3,7 @@ pub mod agent_name;
 pub mod attachment;
 pub mod chat;
 pub mod conversation;
+pub mod gender;
 pub mod hiring;
 pub mod memory;
 pub mod outfit;
