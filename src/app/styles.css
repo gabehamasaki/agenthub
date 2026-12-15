@@ -400,9 +400,12 @@ textarea {
 }
 
 .choices .button small {
+  padding: 0 6px;
+  border: 2px solid currentColor;
+  color: inherit;
   font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
-  opacity: 0.8;
 }
 
 .choices > small {
