@@ -67,6 +67,18 @@ pub fn run() {
                 AcpRuntime::installed(program).with_hub(door.clone()),
                 events.clone(),
             ));
+            let renewing = Arc::clone(&runner);
+            tauri::async_runtime::spawn(async move {
+                let every = std::time::Duration::from_secs(5 * 60);
+                let mut ticker =
+                    tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+                loop {
+                    ticker.tick().await;
+                    if let Err(error) = renewing.renew_idle_chats().await {
+                        eprintln!("could not renew the chats of idle agents: {error}");
+                    }
+                }
+            });
             let approvals = Arc::new(Approvals::default());
             let hub = Hub::new(
                 Arc::clone(&database),
