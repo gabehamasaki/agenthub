@@ -19,7 +19,7 @@ export function ProjectHeading({ project }: { project: Project }) {
         <strong>{project.name}</strong>
         <span>{team ? `Time ${team.name}` : project.path}</span>
         {git.data && <span>{describeGit(git.data)}</span>}
-        {project.allowsEverything && <span className="trust-mark">Permite tudo sem perguntar</span>}
+        {project.permissions === "everything" && <span className="trust-mark">Permite tudo sem perguntar</span>}
       </button>
       <section id={DETAILS_ID} popover="auto" className="window popover project-details" aria-label="Projeto">
         <h2 className="window-title">{project.name}</h2>

@@ -621,6 +621,12 @@ fn permission_question(request: acp::RequestPermissionRequest) -> PermissionQues
             .as_deref()
             .and_then(file_changes)
             .unwrap_or_default(),
+        paths: fields
+            .locations
+            .unwrap_or_default()
+            .into_iter()
+            .map(|location| location.path.display().to_string())
+            .collect(),
         options: options.collect(),
     }
 }

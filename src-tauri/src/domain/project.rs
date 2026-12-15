@@ -15,9 +15,19 @@ pub struct Project {
     path: PathBuf,
     /// `None` until the CEO or the user describes the project.
     brief: Option<ProjectBrief>,
-    /// The user trusts whoever works here: nobody asks for permission.
-    /// New projects start trusted, since asking stalls the work the user left running.
-    allows_everything: bool,
+    permissions: Permissions,
+}
+
+/// What the agents of a project may do without asking the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Permissions {
+    /// Every tool call asks.
+    Ask,
+    /// Commands and files inside the project's folder go ahead; anything that reaches outside it
+    /// asks. New projects start here, since asking stalls the work the user left running.
+    InsideProject,
+    /// The user trusts whoever works here: nobody asks.
+    Everything,
 }
 
 /// What the project is. The team and the way it works follow from it.
@@ -90,7 +100,7 @@ impl Project {
             name.to_owned(),
             path,
             None,
-            true,
+            Permissions::InsideProject,
         ))
     }
 
@@ -101,7 +111,7 @@ impl Project {
         name: String,
         path: PathBuf,
         brief: Option<ProjectBrief>,
-        allows_everything: bool,
+        permissions: Permissions,
     ) -> Self {
         Self {
             id,
@@ -109,7 +119,7 @@ impl Project {
             name,
             path,
             brief,
-            allows_everything,
+            permissions,
         }
     }
 
@@ -121,12 +131,12 @@ impl Project {
         self.brief = Some(brief);
     }
 
-    pub fn allow_everything(&mut self, allows: bool) {
-        self.allows_everything = allows;
+    pub fn set_permissions(&mut self, permissions: Permissions) {
+        self.permissions = permissions;
     }
 
-    pub fn allows_everything(&self) -> bool {
-        self.allows_everything
+    pub fn permissions(&self) -> Permissions {
+        self.permissions
     }
 
     pub fn brief(&self) -> Option<&ProjectBrief> {
@@ -178,10 +188,10 @@ mod tests {
     }
 
     #[test]
-    fn a_new_project_allows_everything() {
+    fn a_new_project_stays_inside_its_folder() {
         let path = std::env::temp_dir().join("agenthub");
         let project = create("AgentHub", path.to_str().unwrap()).unwrap();
-        assert!(project.allows_everything());
+        assert_eq!(project.permissions(), Permissions::InsideProject);
     }
 
     #[test]

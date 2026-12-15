@@ -4,7 +4,7 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
-    project::{Project, ProjectBrief, ProjectId},
+    project::{Permissions, Project, ProjectBrief, ProjectId},
     repositories::{ProjectRepository, RepositoryError},
     team::TeamId,
 };
@@ -12,7 +12,7 @@ use crate::domain::{
 /// The tags come as a JSON list, in order.
 const SELECT_PROJECTS: &str = "
     SELECT project.id, project.team_id, project.name, project.path, project.kind, project.scope,
-           project.allows_everything,
+           project.permissions,
            (SELECT json_group_array(tag) FROM
                (SELECT tag FROM project_tags WHERE project_id = project.id ORDER BY position))
     FROM projects AS project";
@@ -24,12 +24,12 @@ impl ProjectRepository for SqliteDatabase {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
         transaction.execute(
-            "INSERT INTO projects (id, team_id, name, path, kind, scope, allows_everything)
+            "INSERT INTO projects (id, team_id, name, path, kind, scope, permissions)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT (id) DO UPDATE SET
                  team_id = excluded.team_id, name = excluded.name, path = excluded.path,
                  kind = excluded.kind, scope = excluded.scope,
-                 allows_everything = excluded.allows_everything",
+                 permissions = excluded.permissions",
             params![
                 id,
                 project.team_id().0.to_string(),
@@ -37,7 +37,7 @@ impl ProjectRepository for SqliteDatabase {
                 path_text(project.path())?,
                 brief.map(ProjectBrief::kind),
                 brief.map_or("", ProjectBrief::scope),
-                project.allows_everything(),
+                permissions_key(project.permissions()),
             ],
         )?;
         transaction.execute("DELETE FROM project_tags WHERE project_id = ?1", [&id])?;
@@ -103,12 +103,33 @@ fn read_project(row: &Row) -> rusqlite::Result<Project> {
         .map(|kind| ProjectBrief::new(&kind, &scope, &tags))
         .transpose()
         .map_err(|error| invalid_column(4, error))?;
+    let permissions: String = row.get(6)?;
+    let permissions = read_permissions(&permissions)
+        .ok_or_else(|| invalid_column(6, format!("unknown permissions: {permissions}")))?;
     Ok(Project::restore(
         ProjectId(parse_uuid(0, &id)?),
         TeamId(parse_uuid(1, &team_id)?),
         row.get(2)?,
         PathBuf::from(path),
         brief,
-        row.get(6)?,
+        permissions,
     ))
+}
+
+fn permissions_key(permissions: Permissions) -> &'static str {
+    match permissions {
+        Permissions::Ask => "ask",
+        Permissions::InsideProject => "inside_project",
+        Permissions::Everything => "everything",
+    }
+}
+
+fn read_permissions(key: &str) -> Option<Permissions> {
+    [
+        Permissions::Ask,
+        Permissions::InsideProject,
+        Permissions::Everything,
+    ]
+    .into_iter()
+    .find(|permissions| permissions_key(*permissions) == key)
 }
