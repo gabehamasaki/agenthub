@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- Os cards do quadro mostram "Criado por", separado do responsável, e cada subtask na história mostra o próprio responsável. O prompt da empresa orienta que a história é uma entrega separada do épico, dividida em subtasks por tipo de trabalho e por agente.
+
 ## [1.20.0] - 2026-12-15
 
 ### Adicionado
