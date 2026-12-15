@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{
+    approvals::{ApprovalAnswer, Approvals},
     describe_project::{DescribeProjectError, describe_project},
     hire_team::{HireTeamError, build_agents},
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
@@ -56,6 +57,7 @@ const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
 const UPDATE_WORK_ITEM: &str = "update_work_item";
 const ATTACH_DOCUMENT: &str = "attach_document";
+const ASK_APPROVAL: &str = "ask_approval";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -66,6 +68,7 @@ pub const TOOL_NAMES: &[&str] = &[
     REMEMBER,
     RECALL,
     FORGET,
+    ASK_APPROVAL,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
     ATTACH_DOCUMENT,
@@ -150,6 +153,7 @@ pub struct Hub<S, A, M, E> {
     models: M,
     events: E,
     delegation: Box<dyn Delegation>,
+    approvals: Arc<Approvals>,
 }
 
 impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M, E> {
@@ -159,6 +163,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         models: M,
         events: E,
         delegation: Box<dyn Delegation>,
+        approvals: Arc<Approvals>,
     ) -> Self {
         Self {
             store,
@@ -166,6 +171,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             models,
             events,
             delegation,
+            approvals,
         }
     }
 
@@ -240,6 +246,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             },
         ];
         tools.extend(memory_tools());
+        tools.push(ask_approval_tool());
         let reports = self.reports_of(&agent, &project)?;
         tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
@@ -276,6 +283,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             }
             DELETE_SKILL if agent.is_ceo() => {
                 self.delete_skill(&project, read_arguments(arguments)?)
+            }
+            ASK_APPROVAL => {
+                self.ask_approval(seat, &project, read_arguments(arguments)?)
+                    .await
             }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
             RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
@@ -349,6 +360,53 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .report_back(Seat::of(agent, project), &report)
             .map_err(|error| HubError::Refused(error.to_string()))?;
         Ok("Report saved. Now end your turn with a short closing message.".into())
+    }
+
+    /// Waits for as long as the owner takes: the agent has nothing else to do without the answer.
+    async fn ask_approval(
+        &self,
+        seat: Seat,
+        project: &Project,
+        input: AskApprovalInput,
+    ) -> Result<String, HubError> {
+        if input.title.trim().is_empty() {
+            return Err(HubError::Refused("say what to approve in title".into()));
+        }
+        let mut files = Vec::new();
+        for file in &input.files {
+            let path = project.path().join(file);
+            if !path.is_file() {
+                return Err(HubError::Refused(format!(
+                    "no such file in the project: {file}"
+                )));
+            }
+            files.push(path.display().to_string());
+        }
+        let (request, answer) = self.approvals.open(
+            seat,
+            input.title.trim().to_owned(),
+            input.description.unwrap_or_default(),
+            files,
+        );
+        let _stops_waiting = StopsWaiting(&self.approvals, request.id);
+        self.events.approval_requested(&request);
+        let ApprovalAnswer { approved, comment } = answer
+            .await
+            .map_err(|_| HubError::Refused("the request was cancelled".into()))?;
+        let comment = comment.trim();
+        let comment = if comment.is_empty() {
+            "No comment.".to_owned()
+        } else {
+            format!("The owner wrote: {comment}")
+        };
+        Ok(if approved {
+            format!("APPROVED. {comment}")
+        } else {
+            format!(
+                "NOT APPROVED. {comment} Adjust what they asked and, if it still needs their \
+                 yes, ask again."
+            )
+        })
     }
 
     fn request_staff(
@@ -1368,6 +1426,36 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
     }
 }
 
+fn ask_approval_tool() -> HubTool {
+    HubTool {
+        name: ASK_APPROVAL,
+        description: "Asks the owner, on a pop-up in the middle of their screen, to approve \
+                      something before you go on: a design, a briefing, a plan. It shows the \
+                      images you attach, with Approve and Do not approve buttons and a field for \
+                      comments. It waits for the answer, and returns it with what the owner \
+                      wrote. Use it only when you need their yes; for the result of your work, \
+                      end your turn instead."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "title": { "type": "string", "description": "What is to approve, in a few words" },
+                "description": {
+                    "type": "string",
+                    "description": "Markdown: what it is, and what you want the owner to judge",
+                },
+                "files": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Images (png, jpg, gif, webp) and other files of the \
+                                    project to show, as paths from its root",
+                },
+            },
+            "required": ["title"],
+        }),
+    }
+}
+
 fn report_back_tool() -> HubTool {
     HubTool {
         name: REPORT_BACK,
@@ -1752,6 +1840,23 @@ enum MemoryScope {
 #[derive(Deserialize)]
 struct SkillInput {
     name: String,
+}
+
+#[derive(Deserialize)]
+struct AskApprovalInput {
+    title: String,
+    description: Option<String>,
+    #[serde(default)]
+    files: Vec<String>,
+}
+
+/// The agent may be cancelled while it waits: its request leaves the screen's queue.
+struct StopsWaiting<'a>(&'a Approvals, u64);
+
+impl Drop for StopsWaiting<'_> {
+    fn drop(&mut self) {
+        self.0.close(self.1);
+    }
 }
 
 #[derive(Deserialize)]

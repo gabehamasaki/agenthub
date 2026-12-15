@@ -33,6 +33,7 @@ pub const HANDOFF: &Prompt = &PROMPTS[7];
 pub const COMPANY: &Prompt = &PROMPTS[8];
 pub const DELEGATION: &Prompt = &PROMPTS[9];
 pub const QA_CHECK: &Prompt = &PROMPTS[11];
+pub const MEETING_ROUND: &Prompt = &PROMPTS[13];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -145,6 +146,15 @@ const PROMPTS: &[Prompt] = &[
                       criar as skills do projeto.",
         placeholders: &[],
         default_text: include_str!("prompts/study.md"),
+    },
+    Prompt {
+        id: "meeting_round",
+        title: "Rodada de reunião",
+        kind: PromptKind::Base,
+        description: "O que o CEO recebe a cada fala do dono numa reunião de planejamento: a \
+                      pauta, quem participa, o resumo da rodada anterior e o que o dono disse.",
+        placeholders: &["topic", "round", "directors", "summary", "owner_message"],
+        default_text: include_str!("prompts/meeting_round.md"),
     },
 ];
 
