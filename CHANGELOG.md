@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Configurações no canto inferior esquerdo, com o tema, a versão e a atualização, as novidades de cada versão (o changelog), os prompts e o uso. Ao abrir o app numa versão nova, as novidades aparecem sozinhas.
+
 ### Corrigido
 
 - Em janelas estreitas (até 1280 px), a barra superior não corta mais o nome do projeto, nem esconde os botões Uso, Prompts e tema, e os rótulos das abas não quebram em duas linhas.
