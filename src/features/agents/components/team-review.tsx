@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { ProviderIcon } from "../../../components/provider-icon";
 import { useDiscardProposal, useEditProposal, useHireTeam } from "../api/team-proposal";
 import { type Agent, type AgentInput, PROVIDER_LABELS, type Provider } from "../types/agent";
 import type { Candidate, Proposal } from "../types/candidate";
@@ -84,9 +85,9 @@ export function TeamReview({
               </header>
               <p>{candidate.reason}</p>
               <small>
-                {PROVIDER_LABELS[candidate.provider]}
+                <ProviderIcon provider={candidate.provider} label={PROVIDER_LABELS[candidate.provider]} />
                 {candidate.model &&
-                  `, ${candidate.model.id}${candidate.model.effort ? ` (${candidate.model.effort})` : ""}`}
+                  ` ${candidate.model.id}${candidate.model.effort ? ` (${candidate.model.effort})` : ""}`}
                 , responde a {manager.name}
               </small>
               <details>

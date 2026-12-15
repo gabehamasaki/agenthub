@@ -1,3 +1,4 @@
+import { ProviderIcon } from "../../../components/provider-icon";
 import { hasErrorCode } from "../../../lib/tauri";
 import { usePlanAccess, usePlanLimitEvents, usePlanLimits } from "../api/plans";
 import type { PlanProvider } from "../types/plan";
@@ -17,7 +18,7 @@ export function PlanMeters() {
   return (
     <>
       <button type="button" className="plan-meters" popoverTarget={DETAILS_ID} title="Ver os limites">
-        {!hasOnlyAntigravity && <PlanMeter provider="claude" name="Claude" />}
+        {!hasOnlyAntigravity && <PlanMeter provider="claude" name="Claude Code" />}
         {!hasOnlyClaude && <PlanMeter provider="antigravity" name="Antigravity" />}
       </button>
       <section id={DETAILS_ID} popover="auto" className="window popover plans" aria-label="Planos">
@@ -35,7 +36,7 @@ function PlanMeter({ provider, name }: { provider: PlanProvider; name: string })
 
   return (
     <span className="plan-meter" data-provider={provider}>
-      {name}
+      <ProviderIcon provider={provider} label={name} />
       {limits.error && (
         <strong>{hasErrorCode(limits.error, "loginRequired") ? "Entrar" : "Sem leitura"}</strong>
       )}
