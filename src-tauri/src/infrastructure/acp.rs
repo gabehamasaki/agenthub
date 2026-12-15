@@ -16,6 +16,7 @@ use agent_client_protocol::{
     schema::ProtocolVersion,
     v1::{ConnectionTo, schema as acp},
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
@@ -32,7 +33,8 @@ use crate::{
     domain::{
         agent::{ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{ToolKind, ToolStatus},
+        conversation::{FileChange, PlanStep, StepStatus, ToolKind, ToolStatus},
+        usage::TokenSpend,
     },
 };
 
@@ -106,6 +108,7 @@ impl AgentRuntime for AcpRuntime {
             .args(config.arguments().to_vec())
             .envs(config.environment().clone());
 
+        let usage_model = usage_model(&request);
         let hub_pass = self.hub.as_ref().map(|hub| hub.let_in(request.seat));
         let mcp_servers: Vec<_> = hub_pass.iter().map(HubPass::mcp_server).collect();
         let updates = Arc::clone(&observer);
@@ -146,7 +149,16 @@ impl AgentRuntime for AcpRuntime {
                             observer.on_update(TurnUpdate::ChatOpened {
                                 session_id: session_id.to_string(),
                             });
-                            prompt(&connection, session_id, request.prompt, &cancel).await
+                            let Some(response) =
+                                prompt(&connection, session_id, request.prompt, &cancel).await?
+                            else {
+                                return Ok(TurnOutcome::Cancelled);
+                            };
+                            let spends = token_spends(&response, &usage_model);
+                            if !spends.is_empty() {
+                                observer.on_update(TurnUpdate::TokensSpent(spends));
+                            }
+                            turn_outcome(response.stop_reason)
                         }
                     }
                 },
@@ -375,7 +387,7 @@ async fn prompt(
     session_id: acp::SessionId,
     text: String,
     cancel: &CancellationToken,
-) -> Result<TurnOutcome, Error> {
+) -> Result<Option<acp::PromptResponse>, Error> {
     let content = vec![acp::ContentBlock::Text(acp::TextContent::new(text))];
     let response = connection
         .send_request(acp::PromptRequest::new(session_id.clone(), content))
@@ -388,12 +400,16 @@ async fn prompt(
             connection.send_notification(acp::CancelNotification::new(session_id))?;
             // Returning drops the connection, which kills an agent that ignores the request.
             let Ok(response) = timeout(CANCEL_GRACE_PERIOD, response).await else {
-                return Ok(TurnOutcome::Cancelled);
+                return Ok(None);
             };
             response?
         }
     };
-    match response.stop_reason {
+    Ok(Some(response))
+}
+
+fn turn_outcome(stop_reason: acp::StopReason) -> Result<TurnOutcome, Error> {
+    match stop_reason {
         acp::StopReason::EndTurn => Ok(TurnOutcome::Completed),
         acp::StopReason::Cancelled => Ok(TurnOutcome::Cancelled),
         acp::StopReason::Refusal => Ok(TurnOutcome::Refused),
@@ -402,6 +418,77 @@ async fn prompt(
         }
         other => Err(Error::internal_error().data(format!("unknown stop reason: {other:?}"))),
     }
+}
+
+/// The model that a turn's usage belongs to when the CLI does not name it.
+fn usage_model(request: &TurnRequest) -> String {
+    if let Some(ModelChoice { model, .. }) = &request.model {
+        return model.clone();
+    }
+    match request.provider {
+        Provider::Claude => "claude-default".into(),
+        Provider::Antigravity => "antigravity-default".into(),
+    }
+}
+
+/// Claude's adapter splits the turn by model in `_meta.quota`, subagents included. Other CLIs
+/// may only send the protocol's `usage`, which is charged to the agent's own model.
+fn token_spends(response: &acp::PromptResponse, usage_model: &str) -> Vec<TokenSpend> {
+    let quota = response
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.get("quota"))
+        .and_then(|quota| QuotaMeta::deserialize(quota).ok());
+    if let Some(quota) = quota.filter(|quota| !quota.model_usage.is_empty()) {
+        return quota
+            .model_usage
+            .into_iter()
+            .map(|usage| TokenSpend {
+                model: usage.model,
+                input_tokens: usage.token_count.input_tokens,
+                output_tokens: usage.token_count.output_tokens,
+                cache_read_tokens: usage.token_count.cached_input_tokens,
+                cache_write_tokens: usage.token_count.cached_write_tokens,
+            })
+            .collect();
+    }
+    let Some(usage) = &response.usage else {
+        return Vec::new();
+    };
+    vec![TokenSpend {
+        model: usage_model.to_owned(),
+        input_tokens: usage.input_tokens,
+        // Reasoning is billed as output, and the protocol counts it apart.
+        output_tokens: usage.output_tokens + usage.thought_tokens.unwrap_or(0),
+        cache_read_tokens: usage.cached_read_tokens.unwrap_or(0),
+        cache_write_tokens: usage.cached_write_tokens.unwrap_or(0),
+    }]
+}
+
+#[derive(Deserialize)]
+struct QuotaMeta {
+    #[serde(default)]
+    model_usage: Vec<ModelUsageMeta>,
+}
+
+#[derive(Deserialize)]
+struct ModelUsageMeta {
+    model: String,
+    token_count: TokenCountMeta,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TokenCountMeta {
+    #[serde(default)]
+    input_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    /// Cache reads.
+    #[serde(default)]
+    cached_input_tokens: u64,
+    #[serde(default)]
+    cached_write_tokens: u64,
 }
 
 fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
@@ -415,13 +502,28 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
             kind: Some(tool_kind(call.kind)),
             title: Some(call.title),
             status: Some(tool_status(call.status)),
+            changes: file_changes(&call.content),
         }),
         acp::SessionUpdate::ToolCallUpdate(call) => Some(TurnUpdate::Tool {
             call_id: call.tool_call_id.to_string(),
             kind: call.fields.kind.map(tool_kind),
             title: call.fields.title,
             status: call.fields.status.map(tool_status),
+            changes: call.fields.content.as_deref().and_then(file_changes),
         }),
+        acp::SessionUpdate::Plan(plan) => Some(TurnUpdate::Plan(
+            plan.entries
+                .into_iter()
+                .map(|entry| PlanStep {
+                    text: entry.content,
+                    status: match entry.status {
+                        acp::PlanEntryStatus::InProgress => StepStatus::InProgress,
+                        acp::PlanEntryStatus::Completed => StepStatus::Completed,
+                        _ => StepStatus::Pending,
+                    },
+                })
+                .collect(),
+        )),
         // Antigravity reports zero tokens right after opening a chat.
         acp::SessionUpdate::UsageUpdate(usage) if usage.used > 0 => {
             Some(TurnUpdate::ContextMeasured(ContextUsage {
@@ -431,6 +533,22 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
         }
         _ => None,
     }
+}
+
+/// `None` when the content shows no change, so that a later update keeps the earlier diff.
+fn file_changes(content: &[acp::ToolCallContent]) -> Option<Vec<FileChange>> {
+    let changes: Vec<_> = content
+        .iter()
+        .filter_map(|content| match content {
+            acp::ToolCallContent::Diff(diff) => Some(FileChange {
+                path: diff.path.display().to_string(),
+                old_text: diff.old_text.clone(),
+                new_text: diff.new_text.clone(),
+            }),
+            _ => None,
+        })
+        .collect();
+    (!changes.is_empty()).then_some(changes)
 }
 
 fn tool_kind(kind: acp::ToolKind) -> ToolKind {
@@ -498,6 +616,11 @@ fn permission_question(request: acp::RequestPermissionRequest) -> PermissionQues
         tool_kind: fields.kind.map_or(ToolKind::Other, tool_kind),
         title: fields.title.unwrap_or_default(),
         detail: fields.raw_input.as_ref().and_then(describe_input),
+        changes: fields
+            .content
+            .as_deref()
+            .and_then(file_changes)
+            .unwrap_or_default(),
         options: options.collect(),
     }
 }
@@ -571,5 +694,78 @@ mod tests {
         assert!(matches!(runtime_error(quota), RuntimeError::UsageLimit(_)));
         let crash = Error::internal_error().data("socket closed");
         assert!(matches!(runtime_error(crash), RuntimeError::Unexpected(_)));
+    }
+
+    fn response(value: Value) -> acp::PromptResponse {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn splits_claude_turns_by_model() {
+        let response = response(json!({
+            "stopReason": "end_turn",
+            "usage": { "totalTokens": 30, "inputTokens": 10, "outputTokens": 20 },
+            "_meta": { "quota": {
+                "token_count": { "inputTokens": 10, "outputTokens": 20 },
+                "model_usage": [
+                    { "model": "claude-opus-4-5", "token_count": {
+                        "totalTokens": 1111, "inputTokens": 10, "outputTokens": 20,
+                        "cachedInputTokens": 1000, "cachedWriteTokens": 81,
+                        "reasoningOutputTokens": 0 } },
+                    { "model": "claude-haiku-4-5", "token_count": {
+                        "inputTokens": 5, "outputTokens": 7 } }
+                ]
+            } }
+        }));
+
+        let spends = token_spends(&response, "unused");
+
+        assert_eq!(
+            spends,
+            vec![
+                TokenSpend {
+                    model: "claude-opus-4-5".into(),
+                    input_tokens: 10,
+                    output_tokens: 20,
+                    cache_read_tokens: 1000,
+                    cache_write_tokens: 81,
+                },
+                TokenSpend {
+                    model: "claude-haiku-4-5".into(),
+                    input_tokens: 5,
+                    output_tokens: 7,
+                    cache_read_tokens: 0,
+                    cache_write_tokens: 0,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn charges_the_protocol_usage_to_the_agents_model() {
+        let response = response(json!({
+            "stopReason": "end_turn",
+            "usage": { "totalTokens": 50, "inputTokens": 10, "outputTokens": 20,
+                       "thoughtTokens": 5, "cachedReadTokens": 15 }
+        }));
+
+        let spends = token_spends(&response, "gemini-3-pro");
+
+        assert_eq!(
+            spends,
+            vec![TokenSpend {
+                model: "gemini-3-pro".into(),
+                input_tokens: 10,
+                output_tokens: 25,
+                cache_read_tokens: 15,
+                cache_write_tokens: 0,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_turn_without_usage_spends_nothing() {
+        let response = response(json!({ "stopReason": "end_turn" }));
+        assert!(token_spends(&response, "any").is_empty());
     }
 }

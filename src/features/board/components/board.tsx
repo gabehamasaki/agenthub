@@ -6,6 +6,8 @@ import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
 const COLUMNS: { status: WorkItemStatus; label: string }[] = [
   { status: "todo", label: "A fazer" },
   { status: "inProgress", label: "Em andamento" },
+  { status: "testing", label: "Em teste" },
+  { status: "readyToDeploy", label: "Pronto p/ deploy" },
   { status: "done", label: "Concluído" },
 ];
 

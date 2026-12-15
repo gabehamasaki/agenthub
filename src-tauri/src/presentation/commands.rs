@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{
-    AppHandle, Emitter, State, WebviewWindow,
+    AppHandle, Emitter, Manager, State, WebviewWindow,
     ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_updater::UpdaterExt;
@@ -9,10 +9,11 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
-        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput,
-        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, CliExtensionsDto, ContextUsageDto, DailySpendDto,
+        DownloadProgressDto, EntryDto, GitStatusDto, LiveAgentDto, MissingVoicesDto,
+        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
+        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -30,7 +31,8 @@ use crate::{
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            ProposalRepository, TaskRepository, TeamRepository, WorkItemRepository,
+            ProposalRepository, TaskRepository, TeamRepository, UsageRepository,
+            WorkItemRepository,
         },
         seat::Seat,
         task::TaskId,
@@ -39,7 +41,9 @@ use crate::{
     },
     infrastructure::{
         acp::AcpRuntime,
+        attachments::{PastedImageError, PastedImages},
         cli_installer::CliInstaller,
+        git::{GitError, clone_repository, read_git_status, repository_folder_name},
         models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
@@ -75,6 +79,31 @@ pub fn create_project(
         &**database,
         &name,
         path.into(),
+        team.into(),
+    )?;
+    Ok(project.into())
+}
+
+/// Clones the repository into a new folder of `parent` and opens it as a project.
+#[tauri::command(async)]
+pub fn clone_project(
+    database: State<'_, Arc<SqliteDatabase>>,
+    url: String,
+    parent: PathBuf,
+    name: Option<String>,
+    team: TeamChoiceInput,
+) -> Result<ProjectDto, CommandError> {
+    let folder = repository_folder_name(&url).ok_or_else(|| GitError::InvalidUrl(url.clone()))?;
+    let path = parent.join(&folder);
+    clone_repository(&url, &path)?;
+    let name = name
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or(folder);
+    let project = application::create_project::create_project(
+        &**database,
+        &**database,
+        &name,
+        path,
         team.into(),
     )?;
     Ok(project.into())
@@ -261,6 +290,35 @@ pub fn reset_prompt(
     Ok(application::prompts::reset_prompt(&**database, &id)?)
 }
 
+/// `None` when the project's folder is not a git repository.
+#[tauri::command(async)]
+pub fn read_project_git(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Option<GitStatusDto>, CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    Ok(read_git_status(project.path())?.map(Into::into))
+}
+
+#[tauri::command(async)]
+pub fn list_cli_extensions(
+    app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<CliExtensionsDto, CommandError> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| CommandError::home_not_found(&error))?;
+    let found = application::cli_extensions::list_cli_extensions(
+        &**database,
+        ProjectId(project_id),
+        &home,
+    )?;
+    Ok(found.into())
+}
+
 #[tauri::command(async)]
 pub fn list_documents(
     database: State<'_, Arc<SqliteDatabase>>,
@@ -368,6 +426,17 @@ pub fn list_context_usage(
         .iter()
         .map(|chat| ContextUsageDto::new(chat.seat, chat.context))
         .collect())
+}
+
+/// `days` counts back from now; `None` reads everything.
+#[tauri::command(async)]
+pub fn list_daily_spends(
+    database: State<'_, Arc<SqliteDatabase>>,
+    days: Option<u32>,
+    utc_offset_minutes: i32,
+) -> Result<Vec<DailySpendDto>, CommandError> {
+    let spends = database.daily_spends(days, utc_offset_minutes)?;
+    Ok(spends.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]
@@ -518,6 +587,24 @@ pub async fn transcribe(
         .map(|sample| f32::from_le_bytes(*sample))
         .collect();
     Ok(voice.transcribe(audio).await?)
+}
+
+/// The body is the image. The `x-file-extension` header says which kind it is. Returns the path
+/// where it was saved.
+#[tauri::command(async)]
+pub fn save_pasted_image(
+    images: State<'_, Arc<PastedImages>>,
+    request: Request<'_>,
+) -> Result<String, CommandError> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(PastedImageError::Empty.into());
+    };
+    let extension = request
+        .headers()
+        .get("x-file-extension")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    Ok(images.save(extension, bytes)?.display().to_string())
 }
 
 /// Returns a WAV file in the agent's voice.
