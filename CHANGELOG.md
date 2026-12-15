@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Campo "testado por" nos cards: é preenchido quando o QA (ou quem testa) realmente pega a tarefa do card em teste, não enquanto ela espera na fila. O card em teste mostra "esperando quem teste" ou "sendo testado por X", e o nome fica depois que o card passa. Se o card volta para ser corrigido, o campo zera.
+
 ## [1.20.0] - 2026-12-15
 
 ### Adicionado
