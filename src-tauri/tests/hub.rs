@@ -356,6 +356,36 @@ async fn whoever_is_not_the_ceo_reports_back_in_a_fixed_format() {
 }
 
 #[tokio::test]
+async fn a_rejected_card_goes_back_to_who_had_it() {
+    let office = Office::open(true);
+    let card = json!({ "kind": "task", "title": "Testes" });
+    office
+        .call(&office.ceo, "create_work_item", card)
+        .await
+        .unwrap();
+    let task = json!({ "to": "Zeca", "task": "Rode os testes.", "item": 1 });
+    office
+        .call(&office.ceo, "delegate_task", task)
+        .await
+        .unwrap();
+    let testing = json!({ "number": 1, "status": "testing" });
+    office
+        .call(&office.zeca, "update_work_item", testing)
+        .await
+        .unwrap();
+    let before = office.events.0.lock().unwrap().len();
+
+    let rejected = json!({ "number": 1, "status": "in_progress", "reason": "falta um teste" });
+    let answer = office
+        .call(&office.ceo, "update_work_item", rejected)
+        .await
+        .unwrap();
+    assert!(answer.contains("sent back"), "{answer}");
+    let events = office.events.0.lock().unwrap();
+    assert_eq!(events[before..], ["work item", "delegation"]);
+}
+
+#[tokio::test]
 async fn work_is_planned_on_the_board_before_it_is_passed_on() {
     let office = Office::open(true);
     let unplanned = json!({ "to": "Zeca", "task": "Rode os testes." });

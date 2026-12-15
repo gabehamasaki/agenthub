@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Corrigido
+
+- Quando quem confere um card o devolve a "Em andamento" com o motivo, quem estava nele recebe o card de volta como tarefa e corrige sem esperar ser chamado. Antes o card voltava de coluna e ninguém era avisado.
+
 ### Adicionado
 
 - No cabeçalho do chat do agente, uma linha "Chat" mostra o custo estimado do chat atual ao vivo, durante o turno, quando a CLI informa o custo (Claude Code).
