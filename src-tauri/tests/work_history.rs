@@ -30,6 +30,7 @@ fn setup() -> (TempDir, SqliteDatabase, Seat) {
     let profile = AgentProfile {
         name: "Zeca".into(),
         role_title: "Dev".into(),
+        area: None,
         instructions: String::new(),
         outfit: None,
         provider: Provider::Claude,

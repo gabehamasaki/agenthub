@@ -5,7 +5,7 @@ import { useModelEvents } from "../features/agents/api/models";
 import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
-import { useConversationEvents } from "../features/conversation/api/conversation";
+import { useConversationEvents, useStartTask } from "../features/conversation/api/conversation";
 import { useWorkItemEvents } from "../features/board/api/work-items";
 import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
@@ -32,6 +32,9 @@ type Page = ProjectPage | "prompts";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
 const PREPARED_KEY = "agenthub-prepared";
+
+/** Every new project starts with the CEO reading it and asking the user what it cannot tell. */
+const ONBOARDING_REQUEST = "Este projeto acabou de chegar. Faça o onboarding dele com a skill onboarding.";
 
 const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
@@ -67,9 +70,10 @@ export function App() {
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [promptDrafts, setPromptDrafts] = useState<PromptDrafts>({});
   const [isAdding, setIsAdding] = useState(false);
+  const startTask = useStartTask();
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
   const founder = ceo.data;
-  const error = projects.error ?? ceo.error ?? liveAgents.error;
+  const error = projects.error ?? ceo.error ?? liveAgents.error ?? startTask.error;
 
   const projectPath = project?.path ?? "";
   const openDocument = useCallback(
@@ -96,6 +100,9 @@ export function App() {
   function open(created: Project) {
     setIsAdding(false);
     choose(created.id);
+    if (!founder) return;
+    startTask.mutate({ projectId: created.id, agentId: founder.id, description: ONBOARDING_REQUEST });
+    talkTo(founder.id);
   }
 
   if (ceo.isPending) return null;
