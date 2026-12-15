@@ -33,6 +33,7 @@ fn setup() -> (TempDir, SqliteDatabase, Seat) {
         name: "Zeca".into(),
         role_title: "Dev".into(),
         area: None,
+        gender: None,
         instructions: String::new(),
         outfit: None,
         provider: Provider::Claude,
