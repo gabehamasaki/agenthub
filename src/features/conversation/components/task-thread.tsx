@@ -5,6 +5,7 @@ import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
 import { splitChoices } from "../utils/choices";
 import { groupSteps, type ToolEntry } from "../utils/steps";
+import { PlanSteps } from "./plan-steps";
 import { Steps } from "./steps";
 
 interface TaskThreadProps {
@@ -154,6 +155,8 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
           de passagem, se houver.
         </p>
       );
+    case "plan":
+      return <PlanSteps steps={entry.steps} />;
     case "handoff":
       return (
         <details className="notice">

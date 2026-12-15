@@ -17,6 +17,11 @@ export type Task = {
   | { status: "failed"; failure: TaskFailure }
 );
 
+export interface PlanStep {
+  text: string;
+  status: "pending" | "inProgress" | "completed";
+}
+
 export type Entry = { id: string; projectId: string; agentId: string; taskId: string } & (
   | { kind: "text"; text: string }
   | {
@@ -28,4 +33,5 @@ export type Entry = { id: string; projectId: string; agentId: string; taskId: st
     }
   | { kind: "chatLost" }
   | { kind: "handoff"; note: string }
+  | { kind: "plan"; steps: PlanStep[] }
 );

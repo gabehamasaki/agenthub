@@ -5,7 +5,9 @@ use agenthub_lib::{
     domain::{
         agent::{AgentProfile, Provider},
         chat::{Chat, ContextUsage},
-        conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
+        conversation::{
+            Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+        },
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure},
@@ -73,6 +75,39 @@ fn keeps_every_task_status_and_the_queue_order() {
         tasks.last()
     );
     assert_eq!(db.unfinished_tasks().unwrap(), tasks[8..]);
+}
+
+#[test]
+fn saves_the_steps_of_an_agent_and_updates_them_in_place() {
+    let (_directory, db, seat) = setup();
+    let task = Task::assign(seat, "Fix the build").unwrap();
+    db.save_task(&task).unwrap();
+    let steps = |status| {
+        EntryContent::Plan(vec![PlanStep {
+            text: "Ler o código".into(),
+            status,
+        }])
+    };
+    let mut plan = Entry::new(task.id(), steps(StepStatus::InProgress));
+    db.save_entry(&plan).unwrap();
+    db.save_entry(&Entry::new(task.id(), EntryContent::Text("Lendo".into())))
+        .unwrap();
+    plan.content = steps(StepStatus::Completed);
+    db.save_entry(&plan).unwrap();
+
+    let contents: Vec<_> = db
+        .entries_of(seat)
+        .unwrap()
+        .into_iter()
+        .map(|e| e.content)
+        .collect();
+    assert_eq!(
+        contents,
+        [
+            steps(StepStatus::Completed),
+            EntryContent::Text("Lendo".into())
+        ]
+    );
 }
 
 #[test]

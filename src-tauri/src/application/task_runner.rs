@@ -21,7 +21,7 @@ use super::{
 use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
-    conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
+    conversation::{Entry, EntryContent, FileChange, PlanStep, ToolKind, ToolStatus},
     project::{Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
@@ -777,6 +777,8 @@ struct Notes {
     /// Text still being streamed. A tool call closes it, so later text starts a new entry.
     open_text: Option<Entry>,
     tools: HashMap<String, Entry>,
+    /// The list of steps of this turn: updates change it where it first appeared.
+    plan: Option<Entry>,
     storage_error: Option<RepositoryError>,
 }
 
@@ -801,6 +803,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                     changes,
                 },
             ),
+            TurnUpdate::Plan(steps) => self.update_plan(notes, steps),
             TurnUpdate::ContextMeasured(usage) => {
                 let Some(chat) = &mut notes.chat else {
                     return Ok(());
@@ -847,6 +850,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         self.runner
             .show_activity(self.seat, AgentActivity::Thinking);
         Ok(())
+    }
+
+    fn update_plan(&self, notes: &mut Notes, steps: Vec<PlanStep>) -> Result<(), RepositoryError> {
+        let entry = notes
+            .plan
+            .get_or_insert_with(|| Entry::new(self.task_id, EntryContent::Plan(Vec::new())));
+        entry.content = EntryContent::Plan(steps);
+        notes.open_text = None;
+        self.save_entry(entry)
     }
 
     fn update_tool(
@@ -1006,7 +1018,9 @@ impl TurnObserver for HandoffListener {
             TurnUpdate::TokensSpent(spends) => {
                 *self.spends.lock().expect("a handoff update panicked") = spends;
             }
-            TurnUpdate::ChatOpened { .. } | TurnUpdate::ContextMeasured(_) => {}
+            TurnUpdate::ChatOpened { .. }
+            | TurnUpdate::ContextMeasured(_)
+            | TurnUpdate::Plan(_) => {}
         }
     }
 

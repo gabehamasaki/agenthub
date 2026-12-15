@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid, seat_params};
 use crate::domain::{
-    conversation::{Entry, EntryContent, EntryId, FileChange, ToolKind, ToolStatus},
+    conversation::{
+        Entry, EntryContent, EntryId, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+    },
     repositories::{ConversationRepository, RepositoryError},
     seat::Seat,
     task::TaskId,
@@ -11,6 +13,7 @@ use crate::domain::{
 
 impl ConversationRepository for SqliteDatabase {
     fn save_entry(&self, entry: &Entry) -> Result<(), RepositoryError> {
+        let plan_text;
         let (kind, content, tool) = match &entry.content {
             EntryContent::Text(text) => ("text", text.as_str(), None),
             EntryContent::Tool {
@@ -29,6 +32,10 @@ impl ConversationRepository for SqliteDatabase {
             ),
             EntryContent::ChatLost => ("chat_lost", "", None),
             EntryContent::Handoff(note) => ("handoff", note.as_str(), None),
+            EntryContent::Plan(steps) => {
+                plan_text = steps_text(steps);
+                ("plan", plan_text.as_str(), None)
+            }
         };
         let (tool_kind, tool_status, tool_changes) = match tool {
             Some((kind, status, changes)) => (Some(kind), Some(status), changes),
@@ -102,6 +109,7 @@ fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
         },
         "chat_lost" => EntryContent::ChatLost,
         "handoff" => EntryContent::Handoff(row.get(3)?),
+        "plan" => EntryContent::Plan(read_steps(row)?),
         _ => return Err(invalid_column(2, format!("unknown entry kind: {kind}"))),
     };
     Ok(Entry {
@@ -149,6 +157,49 @@ fn read_changes(row: &Row) -> rusqlite::Result<Vec<FileChange>> {
             new_text: change.new_text,
         })
         .collect())
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredStep {
+    text: String,
+    status: String,
+}
+
+fn steps_text(steps: &[PlanStep]) -> String {
+    let stored: Vec<_> = steps
+        .iter()
+        .map(|step| StoredStep {
+            text: step.text.clone(),
+            status: match step.status {
+                StepStatus::Pending => "pending",
+                StepStatus::InProgress => "in_progress",
+                StepStatus::Completed => "completed",
+            }
+            .to_owned(),
+        })
+        .collect();
+    serde_json::to_string(&stored).expect("steps are plain strings")
+}
+
+fn read_steps(row: &Row) -> rusqlite::Result<Vec<PlanStep>> {
+    let text: String = row.get(3)?;
+    let stored: Vec<StoredStep> = serde_json::from_str(&text)
+        .map_err(|error| invalid_column(3, format!("unreadable plan: {error}")))?;
+    stored
+        .into_iter()
+        .map(|step| {
+            let status = match step.status.as_str() {
+                "pending" => StepStatus::Pending,
+                "in_progress" => StepStatus::InProgress,
+                "completed" => StepStatus::Completed,
+                other => return Err(invalid_column(3, format!("unknown step status: {other}"))),
+            };
+            Ok(PlanStep {
+                text: step.text,
+                status,
+            })
+        })
+        .collect()
 }
 
 fn read_tool_status(row: &Row) -> rusqlite::Result<ToolStatus> {

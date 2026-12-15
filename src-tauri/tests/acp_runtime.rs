@@ -15,7 +15,7 @@ use agenthub_lib::{
     domain::{
         agent::{AgentId, ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{FileChange, ToolKind, ToolStatus},
+        conversation::{FileChange, PlanStep, StepStatus, ToolKind, ToolStatus},
         project::ProjectId,
         seat::Seat,
     },
@@ -299,6 +299,40 @@ async fn passes_on_the_files_an_agent_changes_or_asks_to_change() {
         new_text: "hi\n".into(),
     };
     assert_eq!(questions[0].changes, [created]);
+}
+
+#[tokio::test]
+async fn passes_on_the_steps_of_the_agent() {
+    let setup = Setup::new();
+    let (outcome, recorder) = setup.run(setup.request("plan"), Recorder::default()).await;
+    assert_eq!(outcome.unwrap(), TurnOutcome::Completed);
+    let step = |text: &str, status| PlanStep {
+        text: text.into(),
+        status,
+    };
+    let plans: Vec<_> = recorder
+        .updates
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|update| match update {
+            TurnUpdate::Plan(steps) => Some(steps.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        plans,
+        [
+            vec![
+                step("Ler o código", StepStatus::InProgress),
+                step("Escrever o teste", StepStatus::Pending)
+            ],
+            vec![
+                step("Ler o código", StepStatus::Completed),
+                step("Escrever o teste", StepStatus::InProgress)
+            ],
+        ]
+    );
 }
 
 #[tokio::test]

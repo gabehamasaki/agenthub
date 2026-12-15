@@ -15,7 +15,9 @@ use crate::{
     domain::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
+        conversation::{
+            Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+        },
         hiring::{Candidate, NewMember, Proposal},
         outfit::Outfit,
         project::Project,
@@ -542,6 +544,37 @@ enum EntryContentDto {
     Handoff {
         note: String,
     },
+    Plan {
+        steps: Vec<PlanStepDto>,
+    },
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlanStepDto {
+    text: String,
+    status: StepStatusDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum StepStatusDto {
+    Pending,
+    InProgress,
+    Completed,
+}
+
+impl From<&PlanStep> for PlanStepDto {
+    fn from(step: &PlanStep) -> Self {
+        Self {
+            text: step.text.clone(),
+            status: match step.status {
+                StepStatus::Pending => StepStatusDto::Pending,
+                StepStatus::InProgress => StepStatusDto::InProgress,
+                StepStatus::Completed => StepStatusDto::Completed,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -606,6 +639,9 @@ impl EntryDto {
                 },
                 EntryContent::ChatLost => EntryContentDto::ChatLost,
                 EntryContent::Handoff(note) => EntryContentDto::Handoff { note: note.clone() },
+                EntryContent::Plan(steps) => EntryContentDto::Plan {
+                    steps: steps.iter().map(Into::into).collect(),
+                },
             },
         }
     }
