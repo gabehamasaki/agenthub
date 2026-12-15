@@ -17,6 +17,41 @@ pub enum GitError {
     Unavailable(std::io::Error),
     #[error("git status failed: {0}")]
     Failed(String),
+    #[error("not a repository address: {0}")]
+    InvalidUrl(String),
+    #[error("git clone failed: {0}")]
+    CloneFailed(String),
+}
+
+/// The folder that `git clone` would create: `https://host/team/app.git` gives `app`.
+pub fn repository_folder_name(url: &str) -> Option<String> {
+    let name = url
+        .trim()
+        .trim_end_matches('/')
+        .rsplit(['/', ':'])
+        .next()?
+        .trim_end_matches(".git");
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// Clones into `destination`, which git creates and refuses to reuse when it has files.
+pub fn clone_repository(url: &str, destination: &Path) -> Result<(), GitError> {
+    let url = url.trim();
+    // A leading dash would be read as an option, and `ext::` runs commands.
+    if url.is_empty() || url.starts_with('-') || url.contains("::") {
+        return Err(GitError::InvalidUrl(url.to_owned()));
+    }
+    let output = windowless("git")
+        .args(["clone", "--quiet", "--", url])
+        .arg(destination)
+        .output()
+        .map_err(GitError::Unavailable)?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(GitError::CloneFailed(
+        String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+    ))
 }
 
 /// `None` when the folder is not in a repository or git is not installed: both are plain folders.
@@ -87,6 +122,54 @@ mod tests {
         );
         assert_eq!(parse_status("## main\n"), status(Some("main"), 0));
         assert_eq!(parse_status("## HEAD (no branch)\n M a\n"), status(None, 1));
+    }
+
+    #[test]
+    fn names_the_folder_after_the_repository() {
+        for url in [
+            "https://github.com/acme/loja.git",
+            "https://github.com/acme/loja/",
+            "git@github.com:acme/loja.git",
+            "/home/voce/loja",
+        ] {
+            assert_eq!(
+                repository_folder_name(url).as_deref(),
+                Some("loja"),
+                "{url}"
+            );
+        }
+        assert_eq!(repository_folder_name(" / "), None);
+    }
+
+    #[test]
+    fn clones_a_repository_and_refuses_odd_addresses() {
+        let source = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let status = windowless("git")
+                .arg("-C")
+                .arg(source.path())
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        };
+        git(&["init", "--quiet"]);
+        git(&["commit", "--quiet", "--allow-empty", "-m", "first"]);
+        let target = tempfile::tempdir().unwrap();
+        let destination = target.path().join("copy");
+        clone_repository(source.path().to_str().unwrap(), &destination).unwrap();
+        assert!(read_git_status(&destination).unwrap().is_some());
+        assert!(matches!(
+            clone_repository(source.path().to_str().unwrap(), &destination),
+            Err(GitError::CloneFailed(_))
+        ));
+        for url in ["", "--upload-pack=x", "ext::sh -c id"] {
+            assert!(matches!(
+                clone_repository(url, &target.path().join("x")),
+                Err(GitError::InvalidUrl(_))
+            ));
+        }
     }
 
     #[test]
