@@ -476,6 +476,19 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(project)
     }
 
+    pub fn set_ceo_updates(
+        &self,
+        project_id: ProjectId,
+        on: bool,
+    ) -> Result<Project, TaskRunnerError> {
+        let mut project = ProjectRepository::find(&*self.store, project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        project.set_ceo_updates(on);
+        ProjectRepository::save(&*self.store, &project)?;
+        self.events.project_changed(&project);
+        Ok(project)
+    }
+
     pub fn set_resumes_after_limit(
         &self,
         project_id: ProjectId,

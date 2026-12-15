@@ -20,6 +20,8 @@ pub struct Project {
     cycle_cost_cap_micros: Option<u64>,
     /// Whether the agents wait for the plan's usage limit to reset and go on by themselves.
     resumes_after_limit: bool,
+    /// Whether the CEO reports on the board to the user from time to time.
+    ceo_updates: bool,
 }
 
 /// What the agents of a project may do without asking the user.
@@ -126,6 +128,7 @@ impl Project {
             permissions,
             cycle_cost_cap_micros: None,
             resumes_after_limit: true,
+            ceo_updates: true,
         }
     }
 
@@ -147,6 +150,20 @@ impl Project {
 
     pub fn set_resumes_after_limit(&mut self, resumes: bool) {
         self.resumes_after_limit = resumes;
+    }
+
+    #[must_use]
+    pub fn with_ceo_updates(mut self, on: bool) -> Self {
+        self.ceo_updates = on;
+        self
+    }
+
+    pub fn set_ceo_updates(&mut self, on: bool) {
+        self.ceo_updates = on;
+    }
+
+    pub fn ceo_updates(&self) -> bool {
+        self.ceo_updates
     }
 
     pub fn resumes_after_limit(&self) -> bool {

@@ -746,6 +746,15 @@ pub fn set_cycle_cost_cap(
 }
 
 #[tauri::command(async)]
+pub fn set_ceo_updates(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    on: bool,
+) -> Result<ProjectDto, CommandError> {
+    Ok(runner.set_ceo_updates(ProjectId(project_id), on)?.into())
+}
+
+#[tauri::command(async)]
 pub fn set_resumes_after_limit(
     runner: State<'_, Arc<OfficeRunner>>,
     project_id: Uuid,
