@@ -21,6 +21,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Ferramenta `request_staff`: líderes (como o tech lead ou o diretor de arte) pedem ao CEO mais uma pessoa para o time deles quando o trabalho passa do que a equipe dá conta. O CEO avalia, propõe a contratação como sempre (você aprova na tela) ou recusa com o motivo, e o líder lê a resposta.
 - O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha.
 
 ## [1.17.0] - 2026-12-15
