@@ -6,19 +6,25 @@ use crate::domain::{
     project::ProjectId,
     repositories::{RepositoryError, UsageRepository},
     seat::Seat,
+    task::TaskId,
     usage::{DailySpend, TokenSpend},
 };
 
 impl UsageRepository for SqliteDatabase {
-    fn record_spend(&self, seat: Seat, spends: &[TokenSpend]) -> Result<(), RepositoryError> {
+    fn record_spend(
+        &self,
+        seat: Seat,
+        task_id: TaskId,
+        spends: &[TokenSpend],
+    ) -> Result<(), RepositoryError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
         let [project_id, agent_id] = seat_params(seat);
         {
             let mut insert = transaction.prepare(
                 "INSERT INTO token_usage (project_id, agent_id, model, input_tokens, output_tokens,
-                                          cache_read_tokens, cache_write_tokens)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                                          cache_read_tokens, cache_write_tokens, task_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             for spend in spends {
                 insert.execute(params![
@@ -29,11 +35,37 @@ impl UsageRepository for SqliteDatabase {
                     spend.output_tokens.cast_signed(),
                     spend.cache_read_tokens.cast_signed(),
                     spend.cache_write_tokens.cast_signed(),
+                    task_id.0.to_string(),
                 ])?;
             }
         }
         transaction.commit()?;
         Ok(())
+    }
+
+    fn spends_of_task(&self, task_id: TaskId) -> Result<Vec<TokenSpend>, RepositoryError> {
+        let spends = self
+            .connection()
+            .prepare(
+                "SELECT model, SUM(input_tokens), SUM(output_tokens), SUM(cache_read_tokens),
+                        SUM(cache_write_tokens)
+                 FROM token_usage
+                 WHERE task_id = ?1
+                 GROUP BY model
+                 ORDER BY model",
+            )?
+            .query_map([task_id.0.to_string()], |row| {
+                let count = |column: usize| row.get::<_, i64>(column).map(i64::cast_unsigned);
+                Ok(TokenSpend {
+                    model: row.get(0)?,
+                    input_tokens: count(1)?,
+                    output_tokens: count(2)?,
+                    cache_read_tokens: count(3)?,
+                    cache_write_tokens: count(4)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(spends)
     }
 
     fn daily_spends(

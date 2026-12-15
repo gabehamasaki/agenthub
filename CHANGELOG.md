@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- O relatório do ciclo mostra o custo estimado de cada tarefa e o total do ciclo. O gasto de tokens agora é ligado à tarefa que o fez (só vale daqui para frente; o que foi gasto antes não tem tarefa e fica de fora).
+
 ### Corrigido
 
 - Quando quem confere um card o devolve a "Em andamento" com o motivo, quem estava nele recebe o card de volta como tarefa e corrige sem esperar ser chamado. Antes o card voltava de coluna e ninguém era avisado.
