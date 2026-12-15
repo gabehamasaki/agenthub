@@ -1,4 +1,5 @@
 pub mod acp;
+pub mod attachments;
 pub mod cli_installer;
 pub mod hub_server;
 pub mod microphone;

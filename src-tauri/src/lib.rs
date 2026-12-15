@@ -8,6 +8,7 @@ use std::sync::Arc;
 use application::{hub::Hub, task_runner::TaskRunner};
 use infrastructure::{
     acp::{self, AcpRuntime},
+    attachments::PastedImages,
     cli_installer::CliInstaller,
     hub_server::{self, HubDoor},
     microphone,
@@ -65,6 +66,9 @@ pub fn run() {
             app.manage(runner);
             app.manage(plans);
             app.manage(installer);
+            app.manage(Arc::new(PastedImages::new(
+                data_directory.join("attachments"),
+            )));
             app.manage(models);
             app.manage(Arc::new(VoiceKit::new(data_directory.join("voice"))));
             microphone::allow_dictation(app)?;
@@ -98,6 +102,7 @@ pub fn run() {
             commands::install_dictation,
             commands::install_speech,
             commands::transcribe,
+            commands::save_pasted_image,
             commands::read_aloud,
             commands::list_tasks,
             commands::list_entries,

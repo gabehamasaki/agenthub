@@ -26,7 +26,9 @@ use crate::{
         team::TeamError,
         work_item::WorkItemError,
     },
-    infrastructure::{cli_installer::InstallError, voice::VoiceError},
+    infrastructure::{
+        attachments::PastedImageError, cli_installer::InstallError, voice::VoiceError,
+    },
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -34,6 +36,17 @@ use crate::{
 pub struct CommandError {
     code: &'static str,
     detail: String,
+}
+
+impl From<PastedImageError> for CommandError {
+    fn from(error: PastedImageError) -> Self {
+        let code = match error {
+            PastedImageError::UnsupportedType(_) => "unsupportedImage",
+            PastedImageError::Empty => "emptyImage",
+            PastedImageError::Io(_) => "attachmentNotSaved",
+        };
+        Self::new(code, &error)
+    }
 }
 
 impl CommandError {

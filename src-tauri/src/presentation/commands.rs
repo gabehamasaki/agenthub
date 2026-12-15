@@ -39,6 +39,7 @@ use crate::{
     },
     infrastructure::{
         acp::AcpRuntime,
+        attachments::{PastedImageError, PastedImages},
         cli_installer::CliInstaller,
         models::CachedModels,
         plans::CliPlans,
@@ -518,6 +519,24 @@ pub async fn transcribe(
         .map(|sample| f32::from_le_bytes(*sample))
         .collect();
     Ok(voice.transcribe(audio).await?)
+}
+
+/// The body is the image. The `x-file-extension` header says which kind it is. Returns the path
+/// where it was saved.
+#[tauri::command(async)]
+pub fn save_pasted_image(
+    images: State<'_, Arc<PastedImages>>,
+    request: Request<'_>,
+) -> Result<String, CommandError> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(PastedImageError::Empty.into());
+    };
+    let extension = request
+        .headers()
+        .get("x-file-extension")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    Ok(images.save(extension, bytes)?.display().to_string())
 }
 
 /// Returns a WAV file in the agent's voice.

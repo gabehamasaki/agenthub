@@ -613,6 +613,47 @@ pre {
   cursor: default;
 }
 
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachments li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 13px;
+}
+
+.attachments li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachments button {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.attachments button:hover {
+  color: var(--text);
+}
+
 .composer .error {
   width: 100%;
 }
