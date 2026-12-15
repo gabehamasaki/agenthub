@@ -16,7 +16,9 @@ use crate::{
     domain::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+        conversation::{
+            Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+        },
         hiring::{Candidate, NewMember, Proposal},
         outfit::Outfit,
         project::Project,
@@ -537,11 +539,43 @@ enum EntryContentDto {
         tool_kind: ToolKindDto,
         title: String,
         status: ToolStatusDto,
+        changes: Vec<FileChangeDto>,
     },
     ChatLost,
     Handoff {
         note: String,
     },
+    Plan {
+        steps: Vec<PlanStepDto>,
+    },
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlanStepDto {
+    text: String,
+    status: StepStatusDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum StepStatusDto {
+    Pending,
+    InProgress,
+    Completed,
+}
+
+impl From<&PlanStep> for PlanStepDto {
+    fn from(step: &PlanStep) -> Self {
+        Self {
+            text: step.text.clone(),
+            status: match step.status {
+                StepStatus::Pending => StepStatusDto::Pending,
+                StepStatus::InProgress => StepStatusDto::InProgress,
+                StepStatus::Completed => StepStatusDto::Completed,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -593,7 +627,9 @@ impl EntryDto {
                     kind,
                     title,
                     status,
+                    changes,
                 } => EntryContentDto::Tool {
+                    changes: changes.iter().map(Into::into).collect(),
                     tool_kind: (*kind).into(),
                     title: title.clone(),
                     status: match status {
@@ -604,6 +640,9 @@ impl EntryDto {
                 },
                 EntryContent::ChatLost => EntryContentDto::ChatLost,
                 EntryContent::Handoff(note) => EntryContentDto::Handoff { note: note.clone() },
+                EntryContent::Plan(steps) => EntryContentDto::Plan {
+                    steps: steps.iter().map(Into::into).collect(),
+                },
             },
         }
     }
@@ -635,7 +674,26 @@ struct PermissionDto {
     tool_kind: ToolKindDto,
     title: String,
     detail: Option<String>,
+    changes: Vec<FileChangeDto>,
     options: Vec<PermissionOptionDto>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileChangeDto {
+    path: String,
+    old_text: Option<String>,
+    new_text: String,
+}
+
+impl From<&FileChange> for FileChangeDto {
+    fn from(change: &FileChange) -> Self {
+        Self {
+            path: change.path.clone(),
+            old_text: change.old_text.clone(),
+            new_text: change.new_text.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -681,6 +739,7 @@ impl From<&PendingPermission> for PermissionDto {
             tool_kind: permission.question.tool_kind.into(),
             title: permission.question.title.clone(),
             detail: permission.question.detail.clone(),
+            changes: permission.question.changes.iter().map(Into::into).collect(),
             options: permission.question.options.iter().map(Into::into).collect(),
         }
     }

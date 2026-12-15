@@ -33,7 +33,7 @@ use crate::{
     domain::{
         agent::{ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{ToolKind, ToolStatus},
+        conversation::{FileChange, PlanStep, StepStatus, ToolKind, ToolStatus},
         usage::TokenSpend,
     },
 };
@@ -502,13 +502,28 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
             kind: Some(tool_kind(call.kind)),
             title: Some(call.title),
             status: Some(tool_status(call.status)),
+            changes: file_changes(&call.content),
         }),
         acp::SessionUpdate::ToolCallUpdate(call) => Some(TurnUpdate::Tool {
             call_id: call.tool_call_id.to_string(),
             kind: call.fields.kind.map(tool_kind),
             title: call.fields.title,
             status: call.fields.status.map(tool_status),
+            changes: call.fields.content.as_deref().and_then(file_changes),
         }),
+        acp::SessionUpdate::Plan(plan) => Some(TurnUpdate::Plan(
+            plan.entries
+                .into_iter()
+                .map(|entry| PlanStep {
+                    text: entry.content,
+                    status: match entry.status {
+                        acp::PlanEntryStatus::InProgress => StepStatus::InProgress,
+                        acp::PlanEntryStatus::Completed => StepStatus::Completed,
+                        _ => StepStatus::Pending,
+                    },
+                })
+                .collect(),
+        )),
         // Antigravity reports zero tokens right after opening a chat.
         acp::SessionUpdate::UsageUpdate(usage) if usage.used > 0 => {
             Some(TurnUpdate::ContextMeasured(ContextUsage {
@@ -518,6 +533,22 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
         }
         _ => None,
     }
+}
+
+/// `None` when the content shows no change, so that a later update keeps the earlier diff.
+fn file_changes(content: &[acp::ToolCallContent]) -> Option<Vec<FileChange>> {
+    let changes: Vec<_> = content
+        .iter()
+        .filter_map(|content| match content {
+            acp::ToolCallContent::Diff(diff) => Some(FileChange {
+                path: diff.path.display().to_string(),
+                old_text: diff.old_text.clone(),
+                new_text: diff.new_text.clone(),
+            }),
+            _ => None,
+        })
+        .collect();
+    (!changes.is_empty()).then_some(changes)
 }
 
 fn tool_kind(kind: acp::ToolKind) -> ToolKind {
@@ -585,6 +616,11 @@ fn permission_question(request: acp::RequestPermissionRequest) -> PermissionQues
         tool_kind: fields.kind.map_or(ToolKind::Other, tool_kind),
         title: fields.title.unwrap_or_default(),
         detail: fields.raw_input.as_ref().and_then(describe_input),
+        changes: fields
+            .content
+            .as_deref()
+            .and_then(file_changes)
+            .unwrap_or_default(),
         options: options.collect(),
     }
 }

@@ -5,7 +5,9 @@ use agenthub_lib::{
     domain::{
         agent::{AgentProfile, Provider},
         chat::{Chat, ContextUsage},
-        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+        conversation::{
+            Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+        },
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure},
@@ -76,6 +78,39 @@ fn keeps_every_task_status_and_the_queue_order() {
 }
 
 #[test]
+fn saves_the_steps_of_an_agent_and_updates_them_in_place() {
+    let (_directory, db, seat) = setup();
+    let task = Task::assign(seat, "Fix the build").unwrap();
+    db.save_task(&task).unwrap();
+    let steps = |status| {
+        EntryContent::Plan(vec![PlanStep {
+            text: "Ler o código".into(),
+            status,
+        }])
+    };
+    let mut plan = Entry::new(task.id(), steps(StepStatus::InProgress));
+    db.save_entry(&plan).unwrap();
+    db.save_entry(&Entry::new(task.id(), EntryContent::Text("Lendo".into())))
+        .unwrap();
+    plan.content = steps(StepStatus::Completed);
+    db.save_entry(&plan).unwrap();
+
+    let contents: Vec<_> = db
+        .entries_of(seat)
+        .unwrap()
+        .into_iter()
+        .map(|e| e.content)
+        .collect();
+    assert_eq!(
+        contents,
+        [
+            steps(StepStatus::Completed),
+            EntryContent::Text("Lendo".into())
+        ]
+    );
+}
+
+#[test]
 fn updating_an_entry_keeps_its_place_in_the_conversation() {
     let (_directory, db, seat) = setup();
     let task = Task::assign(seat, "Fix the build").unwrap();
@@ -84,6 +119,11 @@ fn updating_an_entry_keeps_its_place_in_the_conversation() {
         kind: ToolKind::Execute,
         title: "cargo build".into(),
         status,
+        changes: vec![FileChange {
+            path: "/project/Cargo.toml".into(),
+            old_text: None,
+            new_text: "[package]".into(),
+        }],
     };
     let mut entries = vec![
         Entry::new(task.id(), EntryContent::ChatLost),

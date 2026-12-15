@@ -5,7 +5,7 @@ use tokio_util::sync::CancellationToken;
 use crate::domain::{
     agent::{ModelChoice, Provider},
     chat::ContextUsage,
-    conversation::{Entry, ToolKind, ToolStatus},
+    conversation::{Entry, FileChange, PlanStep, ToolKind, ToolStatus},
     project::{Project, ProjectId},
     seat::Seat,
     task::Task,
@@ -61,8 +61,11 @@ pub enum TurnUpdate {
         kind: Option<ToolKind>,
         title: Option<String>,
         status: Option<ToolStatus>,
+        changes: Option<Vec<FileChange>>,
     },
     ContextMeasured(ContextUsage),
+    /// The agent's whole list of steps, which replaces the previous one.
+    Plan(Vec<PlanStep>),
     /// Sent once, when the turn ends.
     TokensSpent(Vec<TokenSpend>),
 }
@@ -88,6 +91,8 @@ pub struct PermissionQuestion {
     pub title: String,
     /// The command or arguments the agent wants to use.
     pub detail: Option<String>,
+    /// What the files would look like, when the agent wants to change them.
+    pub changes: Vec<FileChange>,
     pub options: Vec<PermissionOption>,
 }
 

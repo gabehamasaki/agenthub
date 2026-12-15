@@ -441,6 +441,147 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.steps li details {
+  flex: 1;
+  min-width: 0;
+}
+
+.steps li details[open] summary {
+  margin-bottom: 6px;
+}
+
+.plan {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 14px;
+}
+
+.plan header {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.plan header small {
+  color: var(--soft);
+}
+
+.plan ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.plan-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--soft);
+  background: transparent;
+}
+
+.plan li[data-status="inProgress"] {
+  font-weight: 600;
+}
+
+.plan [data-status="inProgress"] .plan-mark {
+  border-color: var(--lamp-shade);
+  background: var(--lamp);
+}
+
+.plan [data-status="completed"] {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.plan [data-status="completed"] .plan-mark {
+  border-color: var(--code-value);
+  background: var(--code-value);
+}
+
+.file-diff {
+  display: grid;
+  margin: 0 0 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 13px;
+}
+
+.file-diff figcaption {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--bar);
+  color: var(--text);
+}
+
+.file-diff figcaption code {
+  overflow: hidden;
+  /* Long paths keep their end, which names the file. */
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-diff figcaption span {
+  flex: none;
+}
+
+.file-diff ins {
+  color: var(--code-value);
+  text-decoration: none;
+}
+
+.file-diff del {
+  color: var(--danger-text);
+  text-decoration: none;
+}
+
+.file-diff pre {
+  display: grid;
+  /* Changed lines stay colored when a long line scrolls sideways. */
+  grid-auto-columns: minmax(100%, max-content);
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  background: none;
+}
+
+.file-diff pre span {
+  padding: 0 8px;
+  white-space: pre;
+}
+
+.file-diff [data-line="added"] {
+  background: color-mix(in srgb, var(--code-value) 18%, transparent);
+  color: var(--text);
+}
+
+.file-diff [data-line="removed"] {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--text);
+}
+
+.file-diff .skipped {
+  color: var(--soft);
+  font-style: italic;
+}
+
 .steps [data-failed="true"],
 .steps [data-failed="true"] code {
   color: var(--danger-text);
@@ -534,7 +675,8 @@ textarea {
   background: var(--well);
 }
 
-.permission pre {
+.permission > pre,
+.permission .file-diff {
   flex: 0 1 auto;
   min-height: 48px;
   max-height: 220px;
@@ -636,6 +778,47 @@ pre {
 .mention-menu .empty {
   color: var(--soft);
   cursor: default;
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachments li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 13px;
+}
+
+.attachments li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachments button {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.attachments button:hover {
+  color: var(--text);
 }
 
 .composer .error {
@@ -1845,6 +2028,53 @@ dialog.window:not([open]) {
 /* With room to spare the answers use it instead of stopping at a narrow column. */
 .agent-panel[data-wide="true"] .markdown {
   max-width: 96ch;
+}
+
+/* The chat over the whole workspace, which the user asks for. Small windows do it by themselves. */
+.agent-panel[data-full="true"] {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: auto;
+  margin: 0;
+}
+
+/* Lines stay at a readable width, with the thread in the middle of a wide screen. */
+.agent-panel[data-full="true"] .thread-list {
+  align-items: center;
+}
+
+.agent-panel[data-full="true"] .thread-list > * {
+  width: 100%;
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .markdown {
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .composer {
+  padding-inline: max(14px, calc((100% - 110ch) / 2));
+}
+
+.agent-panel[data-full="true"] .permission {
+  align-self: center;
+  width: min(100% - 34px, 110ch);
+}
+
+@media (max-width: 900px) {
+  .agent-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: auto;
+    margin: 0;
+  }
+
+  /* Nothing to widen: the panel already has the whole window. */
+  .panel-actions [data-resize] {
+    display: none;
+  }
 }
 
 .agent-panel > .window-title {
