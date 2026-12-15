@@ -112,7 +112,7 @@ impl Drop for LoginProcess {
 
 /// The login was started as the leader of its own process group.
 #[cfg(unix)]
-fn end_process_tree(id: u32) -> io::Result<()> {
+pub(crate) fn end_process_tree(id: u32) -> io::Result<()> {
     use rustix::process::{Pid, Signal, kill_process_group};
 
     let Some(group) = Pid::from_raw(id.cast_signed()) else {
@@ -123,7 +123,7 @@ fn end_process_tree(id: u32) -> io::Result<()> {
 }
 
 #[cfg(windows)]
-fn end_process_tree(id: u32) -> io::Result<()> {
+pub(crate) fn end_process_tree(id: u32) -> io::Result<()> {
     let status = windowless("taskkill")
         .args(["/F", "/T", "/PID", &id.to_string()])
         .status()?;

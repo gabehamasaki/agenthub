@@ -347,7 +347,7 @@ fn run_with_index(folder: &Path, index: &Path, arguments: &[&str]) -> Result<Str
 }
 
 /// Keeps a path out of `git status` without editing a file the project versions.
-fn ignore_locally(project_root: &Path, entry: &str) -> Result<(), WorkspaceError> {
+pub(crate) fn ignore_locally(project_root: &Path, entry: &str) -> Result<(), WorkspaceError> {
     let exclude = git(project_root, &["rev-parse", "--git-path", "info/exclude"])?;
     let exclude = project_root.join(exclude);
     let current = fs::read_to_string(&exclude).unwrap_or_default();

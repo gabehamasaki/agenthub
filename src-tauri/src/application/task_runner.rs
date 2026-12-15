@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use super::{
     hub::{Delegation, describe_skills},
     meetings::AssignTask,
-    permissions::goes_ahead,
+    permissions::{denied_command, goes_ahead},
     ports::{
         AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
         PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -37,6 +37,7 @@ use crate::domain::{
     usage::TokenSpend,
     work_item::{WorkItemId, WorkItemKind, WorkItemStatus},
 };
+use crate::orchestration::sandbox::{SandboxPolicy, SandboxRepository, cap_effort};
 
 /// The individual note where each agent keeps what they are doing, so a new chat can pick it up.
 const CURRENT_STATE_TITLE: &str = "Estado atual";
@@ -53,6 +54,7 @@ pub trait WorkStore:
     + UsageRepository
     + WorkItemRepository
     + MeetingRepository
+    + SandboxRepository
     + Send
     + Sync
     + 'static
@@ -71,6 +73,7 @@ impl<T> WorkStore for T where
         + UsageRepository
         + WorkItemRepository
         + MeetingRepository
+        + SandboxRepository
         + Send
         + Sync
         + 'static
@@ -789,7 +792,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                      sem refazer o que está pronto.\n\n{prompt}"
                 );
             }
-            let request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
+            let mut request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
+            self.cap_effort_of_card(&task, &mut request)?;
             let turn_cancel = cancel.child_token();
             let recorder = Arc::new(TurnRecorder {
                 runner: Arc::clone(self),
@@ -1223,6 +1227,22 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(())
     }
 
+    /// The card may cap the effort that its agent asks of the CLI.
+    fn cap_effort_of_card(
+        &self,
+        task: &Task,
+        request: &mut TurnRequest,
+    ) -> Result<(), RepositoryError> {
+        let Some(card) = task.work_item() else {
+            return Ok(());
+        };
+        let max = self.store.max_effort(card)?;
+        if let Some(choice) = request.model.as_mut() {
+            choice.effort = cap_effort(choice.effort.take(), max.as_deref());
+        }
+        Ok(())
+    }
+
     fn turn_request(
         &self,
         agent: &Agent,
@@ -1625,6 +1645,17 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         Ok(())
     }
 
+    /// Whether the project's sandbox forbids this command. When the rules cannot be read, the
+    /// default ones apply: a guardrail that fails open guards nothing.
+    fn refuses_by_sandbox(&self, question: &PermissionQuestion) -> bool {
+        let policy = SandboxRepository::denied_commands(&*self.runner.store, self.seat.project_id)
+            .unwrap_or_else(|error| {
+                eprintln!("could not read the project's sandbox rules: {error}");
+                SandboxPolicy::default()
+            });
+        denied_command(&policy, question).is_some()
+    }
+
     fn notes(&self) -> MutexGuard<'_, Notes> {
         self.notes.lock().expect("a turn update panicked")
     }
@@ -1643,6 +1674,9 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
     }
 
     async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
+        if self.refuses_by_sandbox(&question) {
+            return question.reject_option();
+        }
         let project = ProjectRepository::find(&*self.runner.store, self.seat.project_id);
         let permissions = match project {
             Ok(Some(project)) => Some((project.permissions(), project.path().to_owned())),

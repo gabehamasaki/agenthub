@@ -66,6 +66,14 @@ impl WorkRunRepository for SqliteDatabase {
         Ok(())
     }
 
+    fn set_fix_attempts(&self, id: Uuid, attempts: u32) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "UPDATE work_runs SET fix_attempts = ?2 WHERE id = ?1",
+            params![id.to_string(), attempts],
+        )?;
+        Ok(())
+    }
+
     fn add_checkpoint(
         &self,
         run_id: Uuid,
