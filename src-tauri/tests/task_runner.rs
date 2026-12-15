@@ -633,22 +633,34 @@ async fn a_crash_fails_the_task_and_the_queue_goes_on() {
 }
 
 #[tokio::test]
-async fn tasks_left_by_a_previous_run_fail_as_interrupted() {
+async fn tasks_left_by_a_previous_run_start_again() {
     let office = Office::open();
     let mut running = Task::assign(office.seat(&office.zeca), "running").unwrap();
     running.start().unwrap();
     let queued = Task::assign(office.seat(&office.zeca), "queued").unwrap();
-    for task in [&running, &queued] {
+    let mut stopped = Task::assign(office.seat(&office.zeca), "stopped").unwrap();
+    stopped.cancel().unwrap();
+    for task in [&running, &queued, &stopped] {
         office.db.save_task(task).unwrap();
     }
-    office.runner.fail_interrupted_tasks().unwrap();
+    assert_eq!(office.runner.recover_tasks().unwrap(), 2);
+    office.until_idle().await;
 
-    for task in [running, queued] {
-        assert_eq!(
-            office.status(task.id()),
-            TaskStatus::Failed(TaskFailure::Interrupted)
-        );
+    for task in [&running, &queued] {
+        assert_eq!(office.status(task.id()), TaskStatus::Done);
     }
+    assert_eq!(office.status(stopped.id()), TaskStatus::Cancelled);
+    let prompts = office.prompts();
+    assert!(
+        prompts
+            .iter()
+            .any(|prompt| prompt.contains("foi fechado") && prompt.ends_with("running"))
+    );
+    assert!(
+        prompts.contains(&"queued".to_owned()) || prompts.iter().any(|p| p.ends_with("queued"))
+    );
+    assert!(!prompts.iter().any(|prompt| prompt.ends_with("stopped")));
+    assert_eq!(office.runner.recovered_count(), 2);
 }
 
 #[tokio::test]
@@ -658,7 +670,8 @@ async fn shutting_down_stops_the_agents_without_starting_queued_tasks() {
     let queued = office.assign(&office.zeca, "queued");
     office.runner.shut_down().await;
 
-    assert_eq!(office.status(running), TaskStatus::Cancelled);
+    // The app closing is not the user stopping: the task is taken up again on the next run.
+    assert_eq!(office.status(running), TaskStatus::Running);
     assert_eq!(office.status(queued), TaskStatus::Queued);
     assert!(office.runner.working_agents().is_empty());
 }

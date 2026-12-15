@@ -76,8 +76,14 @@ pub fn run() {
                     eprintln!("the agents can no longer reach the app: {error}");
                 }
             });
-            runner.fail_interrupted_tasks()?;
             app.manage(database);
+            let recovering = Arc::clone(&runner);
+            // Done before the window asks how many were recovered.
+            let recovery =
+                tauri::async_runtime::block_on(async move { recovering.recover_tasks() });
+            if let Err(error) = recovery {
+                eprintln!("could not recover the tasks of the last run: {error}");
+            }
             app.manage(runner);
             app.manage(plans);
             app.manage(installer);
@@ -150,6 +156,7 @@ pub fn run() {
             commands::assign_task,
             commands::cancel_task,
             commands::cancel_all_tasks,
+            commands::recovered_task_count,
             commands::cycle_report,
             commands::list_working_agents,
             commands::list_context_usage,

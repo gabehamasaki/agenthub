@@ -481,6 +481,12 @@ pub async fn assign_task(
     Ok((&task).into())
 }
 
+/// How many tasks the app took up again when it opened.
+#[tauri::command]
+pub fn recovered_task_count(runner: State<'_, Arc<OfficeRunner>>) -> usize {
+    runner.recovered_count()
+}
+
 #[tauri::command(async)]
 pub fn cancel_all_tasks(runner: State<'_, Arc<OfficeRunner>>) -> Result<(), CommandError> {
     Ok(runner.cancel_all()?)
