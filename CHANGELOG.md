@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- O pedido que um agente recebe de um colega deixa de aparecer como balão amarelo do usuário na conversa: vira um cartão "Pedido de {nome}" com o card do quadro, claramente distinto das suas mensagens.
+
 ## [1.18.0] - 2026-12-15
 
 ### Adicionado
