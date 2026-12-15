@@ -919,6 +919,26 @@ impl ContextUsageDto {
     }
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionCostDto {
+    id: String,
+    project_id: Uuid,
+    agent_id: Uuid,
+    cost_micros: u64,
+}
+
+impl SessionCostDto {
+    pub fn new(seat: Seat, cost_micros: u64) -> Self {
+        Self {
+            id: seat_key(seat),
+            project_id: seat.project_id.0,
+            agent_id: seat.agent_id.0,
+            cost_micros,
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DailySpendDto {

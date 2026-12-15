@@ -8,6 +8,7 @@ import { PermissionRequest } from "../features/agents/components/permission-requ
 import { ContextRing, contextShare } from "../features/agents/components/context-ring";
 import { Face } from "../features/agents/components/face";
 import { type Agent, PROVIDER_LABELS, type Provider } from "../features/agents/types/agent";
+import { useSessionCost } from "../features/agents/api/session-cost";
 import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConnectedProviders } from "../features/plans/api/plans";
@@ -55,6 +56,7 @@ export function AgentPanel({
   const clearChat = useClearChat(projectId, agent.id);
   const prompts = usePrompts();
   const extensions = useCliExtensions(projectId);
+  const sessionCost = useSessionCost().data?.find((cost) => cost.agentId === agent.id && cost.projectId === projectId);
   const spends = useDailySpends(1, live ? 3000 : undefined);
   const today = total(
     (spends.data ?? []).filter(
@@ -119,6 +121,11 @@ export function AgentPanel({
                   {formatCost(today.costMicros)} estimado
                 </>
               )}
+            </small>
+          )}
+          {sessionCost && (
+            <small className="token-spend" title="Custo deste chat até agora, informado pela CLI; estimado, não é cobrança">
+              Chat: {formatCost(sessionCost.costMicros)} estimado
             </small>
           )}
         </div>
