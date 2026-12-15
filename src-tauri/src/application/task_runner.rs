@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     hub::{Delegation, describe_skills},
+    permissions::goes_ahead,
     ports::{
         AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
         PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -23,7 +24,7 @@ use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
     conversation::{Entry, EntryContent, FileChange, PlanStep, ToolKind, ToolStatus},
-    project::{Project, ProjectBrief, ProjectId},
+    project::{Permissions, Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
         ProjectSkillRepository, PromptRepository, RepositoryError, TaskRepository, UsageRepository,
@@ -373,18 +374,18 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.wake(agent_id)
     }
 
-    /// With everything allowed, also answers what is being asked right now.
-    pub fn allow_everything(
+    /// Also answers what is being asked right now, when the new permissions let it go ahead.
+    pub fn set_permissions(
         &self,
         project_id: ProjectId,
-        allows: bool,
+        permissions: Permissions,
     ) -> Result<Project, TaskRunnerError> {
         let mut project = ProjectRepository::find(&*self.store, project_id)?
             .ok_or(TaskRunnerError::ProjectNotFound)?;
-        project.allow_everything(allows);
+        project.set_permissions(permissions);
         ProjectRepository::save(&*self.store, &project)?;
         self.events.project_changed(&project);
-        if !allows {
+        if permissions == Permissions::Ask {
             return Ok(project);
         }
         let pending: Vec<_> = self
@@ -398,7 +399,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             })
             .collect();
         for (seat, PendingPermission { id, question }) in pending {
-            let Some(option) = question.allow_option() else {
+            let Some(option) = question
+                .allow_option()
+                .filter(|_| goes_ahead(permissions, project.path(), &question))
+            else {
                 continue;
             };
             match self.answer_permission(seat, id, option.to_owned()) {
@@ -1172,15 +1176,20 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
 
     async fn ask_permission(&self, question: PermissionQuestion) -> Option<String> {
         let project = ProjectRepository::find(&*self.runner.store, self.seat.project_id);
-        let allows_everything = match project {
-            Ok(project) => project.is_some_and(|project| project.allows_everything()),
+        let permissions = match project {
+            Ok(Some(project)) => Some((project.permissions(), project.path().to_owned())),
+            Ok(None) => None,
             // Asking is always safe.
             Err(error) => {
                 eprintln!("could not read the project's permissions: {error}");
-                false
+                None
             }
         };
-        if let Some(option) = question.allow_option().filter(|_| allows_everything) {
+        if let Some((permissions, path)) = permissions
+            && let Some(option) = question
+                .allow_option()
+                .filter(|_| goes_ahead(permissions, &path, &question))
+        {
             return Some(option.to_owned());
         }
         let (reply, answer) = oneshot::channel();

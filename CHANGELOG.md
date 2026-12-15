@@ -6,11 +6,19 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa (Adicionado, Alterado, Corrigido, Desempenho). Ao lançar, renomeie essa seção para `## [X.Y.Z] - AAAA-MM-DD`: o texto dela vira o corpo da release no GitHub.
 
+### Alterado
+
+- A aba Revisão ficou mais clara: o diff mostra um "+" para comentar ao passar o mouse, os comentários viram cartões, os arquivos ganham letra de status e barra de +/- e a caixa de commit, com Pull e Push, fica fixa embaixo da lista.
+
 ## [Não lançado]
 
 ### Corrigido
 
 - O percentual do plano do Claude deixa de demorar até 1 minuto para refletir o gasto: quando uma tarefa termina, o app lê o plano de novo numa conexão nova. O cartão de planos mostra a hora da leitura e o botão "Ler de novo" passou a aparecer sempre.
+
+### Alterado
+
+- As permissões de um projeto ganham um modo "Só dentro da pasta do projeto", agora o padrão dos projetos novos: comandos e arquivos da pasta passam sozinhos, e qualquer arquivo fora dela pergunta a você. Projetos que já existem mantêm o que tinham (permitir tudo ou perguntar sempre). O seletor fica nos detalhes do projeto.
 
 ## [1.14.1] - 2026-12-15
 

@@ -28,7 +28,7 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
-        project::{Project, ProjectId},
+        project::{Permissions, Project, ProjectId},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
@@ -123,6 +123,7 @@ fn permission_question() -> PermissionQuestion {
         title: "mkdir docs".into(),
         detail: None,
         changes: Vec::new(),
+        paths: Vec::new(),
         options: vec![
             option("yes", PermissionKind::AllowOnce),
             option("no", PermissionKind::RejectOnce),
@@ -308,7 +309,9 @@ impl Office {
         let runner = TaskRunner::new(Arc::clone(&db), runtime.clone(), events.clone());
         // Most tests are about asking, which a new project skips.
         for asking in [&project, &other_project] {
-            runner.allow_everything(asking.id(), false).unwrap();
+            runner
+                .set_permissions(asking.id(), Permissions::Ask)
+                .unwrap();
         }
         Self {
             _directory: directory,
@@ -1089,7 +1092,10 @@ async fn nobody_asks_where_the_user_allowed_everything() {
         })
         .await;
     let project = office.project.id();
-    office.runner.allow_everything(project, true).unwrap();
+    office
+        .runner
+        .set_permissions(project, Permissions::Everything)
+        .unwrap();
     let next = office.assign(&office.zeca, "ask");
     office.until_idle().await;
     assert_eq!(office.status(asking), TaskStatus::Done);
