@@ -14,10 +14,12 @@ pub enum MemoryError {
 }
 
 /// A note about a project that the agents keep between chats, so they do not find it out again.
+/// It belongs to the whole project, or to one agent who keeps it for themselves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memory {
     id: MemoryId,
     project_id: ProjectId,
+    owner_id: Option<AgentId>,
     title: String,
     body: String,
     author_id: Option<AgentId>,
@@ -33,8 +35,29 @@ pub struct MemoryUsage {
 }
 
 impl Memory {
+    /// A note of the whole project.
     pub fn new(
         project_id: ProjectId,
+        title: &str,
+        body: &str,
+        author_id: Option<AgentId>,
+    ) -> Result<Self, MemoryError> {
+        Self::write(project_id, None, title, body, author_id)
+    }
+
+    /// A note that one agent keeps for themselves.
+    pub fn personal(
+        project_id: ProjectId,
+        owner_id: AgentId,
+        title: &str,
+        body: &str,
+    ) -> Result<Self, MemoryError> {
+        Self::write(project_id, Some(owner_id), title, body, Some(owner_id))
+    }
+
+    fn write(
+        project_id: ProjectId,
+        owner_id: Option<AgentId>,
         title: &str,
         body: &str,
         author_id: Option<AgentId>,
@@ -49,6 +72,7 @@ impl Memory {
         Ok(Self::restore(
             MemoryId(Uuid::new_v4()),
             project_id,
+            owner_id,
             title.into(),
             body.into(),
             author_id,
@@ -59,6 +83,7 @@ impl Memory {
     pub fn restore(
         id: MemoryId,
         project_id: ProjectId,
+        owner_id: Option<AgentId>,
         title: String,
         body: String,
         author_id: Option<AgentId>,
@@ -67,6 +92,7 @@ impl Memory {
         Self {
             id,
             project_id,
+            owner_id,
             title,
             body,
             author_id,
@@ -80,6 +106,11 @@ impl Memory {
 
     pub fn project_id(&self) -> ProjectId {
         self.project_id
+    }
+
+    /// `None` for a note of the whole project.
+    pub fn owner_id(&self) -> Option<AgentId> {
+        self.owner_id
     }
 
     pub fn title(&self) -> &str {
