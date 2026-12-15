@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PixelIcon } from "../components/pixel-icon";
 import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
@@ -10,10 +10,14 @@ import type { ContextUsage } from "../features/agents/types/context-usage";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { useAllowEverything } from "../features/projects/api/projects";
+import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-extensions";
 import { usePrompts } from "../features/prompts/api/prompts";
 import { Conversation } from "../features/conversation/components/conversation";
 import { DictationButton } from "../features/voice/components/dictation-button";
 import { ListenButton } from "../features/voice/components/listen-button";
+
+/** Whether the chat takes the whole workspace, which the user keeps from one agent to the next. */
+const FULL_KEY = "agenthub-chat-full";
 
 const INSTALL_HELP: Record<Provider, string> = {
   claude: "Rode no terminal: npm install -g @agentclientprotocol/claude-agent-acp@0.117.1",
@@ -41,7 +45,26 @@ export function AgentPanel({
 }: AgentPanelProps) {
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
+  const [isFull, setIsFull] = useState(() => localStorage.getItem(FULL_KEY) === "true");
   const prompts = usePrompts();
+  const extensions = useCliExtensions(projectId);
+
+  function changeFull(full: boolean) {
+    localStorage.setItem(FULL_KEY, String(full));
+    setIsFull(full);
+  }
+
+  useEffect(() => {
+    if (!isFull) return;
+    // A key that already closed the list of skills or files has done its part.
+    const leave = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      localStorage.setItem(FULL_KEY, "false");
+      setIsFull(false);
+    };
+    window.addEventListener("keydown", leave);
+    return () => window.removeEventListener("keydown", leave);
+  }, [isFull]);
   const ceo = useCeo();
   const allowEverything = useAllowEverything(projectId);
   const providers = useConnectedProviders();
@@ -49,12 +72,13 @@ export function AgentPanel({
   const permission = live?.permissions[0];
   const nameOf = (agentId: string) =>
     [ceo.data, ...team].find((member) => member?.id === agentId)?.name ?? "alguém que saiu do time";
-  const skills = (prompts.data ?? [])
+  const appSkills = (prompts.data ?? [])
     .filter(({ isSkill, onlyCeo }) => isSkill && (isCeo || !onlyCeo))
     .map(({ id, description }) => ({ name: id, description }));
+  const skills = [...appSkills, ...cliSkills(extensions.data?.extensions ?? [], agent.provider, appSkills)];
 
   return (
-    <section className="window agent-panel" data-wide={isWide} aria-label={agent.name}>
+    <section className="window agent-panel" data-wide={isWide} data-full={isFull} aria-label={agent.name}>
       <header className="window-title agent-header" data-provider={agent.provider}>
         <div className="portrait">
           <Face outfit={agent.outfit} />
@@ -69,13 +93,25 @@ export function AgentPanel({
           {Math.round(contextShare(usage) * 100)}% do contexto
         </small>
         <div className="panel-actions">
+          {!isFull && (
+            <button
+              type="button"
+              data-resize
+              aria-label={isWide ? "Estreitar painel" : "Alargar painel"}
+              title={isWide ? "Estreitar painel" : "Alargar painel"}
+              onClick={() => setIsWide(!isWide)}
+            >
+              <PixelIcon name={isWide ? "collapse" : "expand"} />
+            </button>
+          )}
           <button
             type="button"
-            aria-label={isWide ? "Estreitar painel" : "Alargar painel"}
-            title={isWide ? "Estreitar painel" : "Alargar painel"}
-            onClick={() => setIsWide(!isWide)}
+            data-resize
+            aria-label={isFull ? "Sair da tela cheia" : "Tela cheia"}
+            title={isFull ? "Sair da tela cheia (Esc)" : "Tela cheia"}
+            onClick={() => changeFull(!isFull)}
           >
-            <PixelIcon name={isWide ? "collapse" : "expand"} />
+            <PixelIcon name={isFull ? "windowed" : "fullscreen"} />
           </button>
           <button type="button" className="close" aria-label="Fechar painel" onClick={onClose}>
             ×

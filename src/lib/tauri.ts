@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   directoryNotFound: "Essa pasta não existe. Confira o caminho.",
   directoryInUse: "Já existe um projeto nessa pasta.",
   projectNotFound: "Esse projeto não existe mais.",
+  homeNotFound: "Não encontrei a sua pasta de usuário, onde as CLIs guardam o que foi instalado.",
   blankAgentName: "Dê um nome ao guaxinim.",
   ceoAlreadyExists: "A empresa já tem um CEO. Abra o AgentHub de novo para vê-lo.",
   blankRoleTitle: "Informe o cargo.",
