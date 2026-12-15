@@ -1708,6 +1708,17 @@ pre {
   stroke: var(--danger);
 }
 
+.nameplate .engine {
+  font-size: 13px;
+}
+
+.nameplate .engine .provider-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
 .nameplate .activity {
   overflow: hidden;
   font-size: 13px;
