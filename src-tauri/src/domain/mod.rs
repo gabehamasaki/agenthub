@@ -5,6 +5,7 @@ pub mod chat;
 pub mod conversation;
 pub mod gender;
 pub mod hiring;
+pub mod meeting;
 pub mod memory;
 pub mod outfit;
 pub mod project;

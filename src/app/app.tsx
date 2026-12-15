@@ -32,6 +32,7 @@ import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 import { RecoveryNotice } from "./recovery-notice";
+import { ApprovalRequests } from "./approval-requests";
 import { WorkAlerts } from "./work-alerts";
 
 type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions" | "knowledge";
@@ -263,6 +264,7 @@ export function App() {
         )}
       </div>
       <RecoveryNotice />
+      <ApprovalRequests onOpenDocument={openDocument} />
       <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>
