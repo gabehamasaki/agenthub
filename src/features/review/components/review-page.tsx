@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type ChangedFile, useFileDiff, useProjectChanges } from "../api/review";
+import { type ChangedFile, type ReviewComment, useFileDiff, useProjectChanges, useReviewComments } from "../api/review";
 import { HunkDiff } from "./hunk-diff";
 
 const KIND_LABELS = { added: "novo", modified: "alterado", deleted: "apagado" };
@@ -12,6 +12,7 @@ function splitPath(path: string) {
 /** What the agents changed in the project since the last commit, file by file. */
 export function ReviewPage({ projectId }: { projectId: string }) {
   const changes = useProjectChanges(projectId);
+  const comments = useReviewComments(projectId);
   const [chosen, setChosen] = useState<string | null>(null);
   const files = changes.data ?? [];
   const open = files.find(({ path }) => path === chosen) ?? files[0];
@@ -43,22 +44,32 @@ export function ReviewPage({ projectId }: { projectId: string }) {
         </h2>
         <ul>
           {files.map((file) => (
-            <FileItem key={file.path} file={file} isOpen={file === open} onOpen={() => setChosen(file.path)} />
+            <FileItem key={file.path} file={file} count={countOpen(comments.data, file.path)} isOpen={file === open} onOpen={() => setChosen(file.path)} />
           ))}
         </ul>
       </aside>
-      {open && <FileDiffView key={open.path} projectId={projectId} file={open} />}
+      {open && <FileDiffView
+          key={open.path}
+          projectId={projectId}
+          file={open}
+          comments={(comments.data ?? []).filter(({ path }) => path === open.path)}
+        />}
     </main>
   );
 }
 
+function countOpen(comments: ReviewComment[] | undefined, path: string) {
+  return (comments ?? []).filter((comment) => comment.path === path && !comment.isResolved).length;
+}
+
 interface FileItemProps {
   file: ChangedFile;
+  count: number;
   isOpen: boolean;
   onOpen: () => void;
 }
 
-function FileItem({ file, isOpen, onOpen }: FileItemProps) {
+function FileItem({ file, count, isOpen, onOpen }: FileItemProps) {
   const { folder, name } = splitPath(file.path);
   return (
     <li>
@@ -66,6 +77,7 @@ function FileItem({ file, isOpen, onOpen }: FileItemProps) {
         <strong>{name}</strong>
         <small>{folder || "Raiz do projeto"}</small>
         <LineCount file={file} />
+        {count > 0 && <span className="line-count">{count === 1 ? "1 comentário" : `${count} comentários`}</span>}
       </button>
     </li>
   );
@@ -81,7 +93,7 @@ function LineCount({ file }: { file: ChangedFile }) {
   );
 }
 
-function FileDiffView({ projectId, file }: { projectId: string; file: ChangedFile }) {
+function FileDiffView({ projectId, file, comments }: { projectId: string; file: ChangedFile; comments: ReviewComment[] }) {
   const diff = useFileDiff(projectId, file.path);
 
   return (
@@ -90,7 +102,7 @@ function FileDiffView({ projectId, file }: { projectId: string; file: ChangedFil
         {file.path}
       </h2>
       {diff.error && <p className="error">{diff.error.message}</p>}
-      {diff.data && <HunkDiff text={diff.data.text} truncated={diff.data.truncated} />}
+      {diff.data && <HunkDiff projectId={projectId} path={file.path} text={diff.data.text} truncated={diff.data.truncated} comments={comments} />}
     </article>
   );
 }
