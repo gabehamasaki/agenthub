@@ -501,6 +501,19 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(project)
     }
 
+    pub fn set_idle_renewal_percent(
+        &self,
+        project_id: ProjectId,
+        percent: u8,
+    ) -> Result<Project, TaskRunnerError> {
+        let mut project = ProjectRepository::find(&*self.store, project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        project.set_idle_renewal_percent(percent);
+        ProjectRepository::save(&*self.store, &project)?;
+        self.events.project_changed(&project);
+        Ok(project)
+    }
+
     pub fn set_resumes_after_limit(
         &self,
         project_id: ProjectId,
@@ -1218,32 +1231,50 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.renew_chat(agent, project, task_id, cancel, chat).await
     }
 
-    /// Renews the chat of every agent that has nothing to do and holds a heavy one, so that the
-    /// next task starts light. Meant to be called now and then: it spends tokens only on the note.
-    pub async fn renew_idle_chats(self: &Arc<Self>) -> Result<usize, TaskRunnerError> {
+    /// Renews the heavy chats of the agents that have nothing to do. Without a project, each one
+    /// goes by its project's setting and the agents of every project are looked at; with one, the
+    /// user asked for it, so any chat of that project is renewed. It spends tokens only on the notes.
+    pub async fn renew_idle_chats(
+        self: &Arc<Self>,
+        project_id: Option<ProjectId>,
+    ) -> Result<usize, TaskRunnerError> {
         let mut renewed = 0;
         for chat in self.store.current_chats()? {
-            if chat.is_heavy_for_idle() && self.renew_idle_chat(chat).await? {
+            let wanted = project_id.is_none_or(|id| id == chat.seat.project_id);
+            if wanted && self.renew_idle_chat(chat, project_id.is_some()).await? {
                 renewed += 1;
             }
         }
         Ok(renewed)
     }
 
-    async fn renew_idle_chat(self: &Arc<Self>, chat: Chat) -> Result<bool, TaskRunnerError> {
+    /// Renews one agent's chat now, whatever its size. False when the agent is not idle.
+    pub async fn renew_agent_chat(self: &Arc<Self>, seat: Seat) -> Result<bool, TaskRunnerError> {
+        match self.store.chat_of(seat)? {
+            Some(chat) => self.renew_idle_chat(chat, true).await,
+            None => Ok(false),
+        }
+    }
+
+    async fn renew_idle_chat(
+        self: &Arc<Self>,
+        chat: Chat,
+        asked: bool,
+    ) -> Result<bool, TaskRunnerError> {
         let seat = chat.seat;
-        let Some(last_task) = self.store.tasks_of(seat)?.pop() else {
-            return Ok(false);
-        };
-        // Queued, running and waiting tasks cover meetings and pending approvals too.
-        let has_open_task = (self.store.unfinished_tasks()?.iter())
-            .any(|task| task.seat().agent_id == seat.agent_id);
         let (Some(agent), Some(project)) = (
             AgentRepository::find(&*self.store, seat.agent_id)?,
             ProjectRepository::find(&*self.store, seat.project_id)?,
         ) else {
             return Ok(false);
         };
+        let wanted = asked || chat.passes_share_of_limit(project.idle_renewal_percent());
+        let Some(last_task) = self.store.tasks_of(seat)?.pop().filter(|_| wanted) else {
+            return Ok(false);
+        };
+        // Queued, running and waiting tasks cover meetings and pending approvals too.
+        let has_open_task = (self.store.unfinished_tasks()?.iter())
+            .any(|task| task.seat().agent_id == seat.agent_id);
         if has_open_task || chat.provider != agent.profile().provider {
             return Ok(false);
         }

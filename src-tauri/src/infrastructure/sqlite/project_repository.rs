@@ -16,7 +16,7 @@ const SELECT_PROJECTS: &str = "
            project.resumes_after_limit,
            (SELECT json_group_array(tag) FROM
                (SELECT tag FROM project_tags WHERE project_id = project.id ORDER BY position)),
-           project.ceo_updates
+           project.ceo_updates, project.idle_renewal_percent
     FROM projects AS project";
 
 impl ProjectRepository for SqliteDatabase {
@@ -27,15 +27,16 @@ impl ProjectRepository for SqliteDatabase {
         let transaction = connection.transaction()?;
         transaction.execute(
             "INSERT INTO projects (id, team_id, name, path, kind, scope, permissions,
-                                  cycle_cost_cap_micros, resumes_after_limit, ceo_updates)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                                  cycle_cost_cap_micros, resumes_after_limit, ceo_updates, idle_renewal_percent)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (id) DO UPDATE SET
                  team_id = excluded.team_id, name = excluded.name, path = excluded.path,
                  kind = excluded.kind, scope = excluded.scope,
                  permissions = excluded.permissions,
                  cycle_cost_cap_micros = excluded.cycle_cost_cap_micros,
                  resumes_after_limit = excluded.resumes_after_limit,
-                 ceo_updates = excluded.ceo_updates",
+                 ceo_updates = excluded.ceo_updates,
+                 idle_renewal_percent = excluded.idle_renewal_percent",
             params![
                 id,
                 project.team_id().0.to_string(),
@@ -47,6 +48,7 @@ impl ProjectRepository for SqliteDatabase {
                 project.cycle_cost_cap().map(u64::cast_signed),
                 project.resumes_after_limit(),
                 project.ceo_updates(),
+                project.idle_renewal_percent(),
             ],
         )?;
         transaction.execute("DELETE FROM project_tags WHERE project_id = ?1", [&id])?;
@@ -125,7 +127,8 @@ fn read_project(row: &Row) -> rusqlite::Result<Project> {
     )
     .with_cycle_cost_cap(row.get::<_, Option<i64>>(7)?.map(i64::cast_unsigned))
     .with_resumes_after_limit(row.get(8)?)
-    .with_ceo_updates(row.get(10)?))
+    .with_ceo_updates(row.get(10)?)
+    .with_idle_renewal_percent(row.get(11)?))
 }
 
 fn permissions_key(permissions: Permissions) -> &'static str {

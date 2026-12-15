@@ -24,6 +24,8 @@ export interface Project {
   resumesAfterLimit: boolean;
   /** Whether the CEO reports on the board from time to time. */
   ceoUpdates: boolean;
+  /** Share of the context limit at which an idle agent swaps its chat for a note. 0: never. */
+  idleRenewalPercent: number;
 }
 
 export type Permissions = "ask" | "insideProject" | "everything";
@@ -100,6 +102,21 @@ export function useSetCeoUpdates(projectId: string) {
   return useMutation({
     mutationFn: (on: boolean) => callCommand<Project>("set_ceo_updates", { projectId, on }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+  });
+}
+
+export function useSetIdleRenewalPercent(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (percent: number) => callCommand<Project>("set_idle_renewal_percent", { projectId, percent }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+  });
+}
+
+/** Renews the chat of every idle agent of the project now. Resolves to how many were renewed. */
+export function useRenewIdleChats(projectId: string) {
+  return useMutation({
+    mutationFn: () => callCommand<number>("renew_idle_chats", { projectId }),
   });
 }
 

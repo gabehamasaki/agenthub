@@ -13,6 +13,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - AgentHub v2, Push Memory: as notas do projeto chegam ao agente sem ele pedir. Uma nota pode ter `paths` (globs dos arquivos de que fala) ou `always`, e quem começa uma tarefa sobre esses arquivos já recebe a nota no prompt, dentro de um limite de bytes por projeto (padrão 2 KB, configurável). Cada entrega conta como consulta, então o Cérebro mostra o uso real (#178).
 - Uma nota amarrada a arquivos vira obsoleta quando esses arquivos mudam desde o commit em que foi escrita (ou quando vence) e deixa de ser entregue até ser reescrita. A tela "Memória e skills" ganhou o painel "Saúde do contexto": entregues pelo app contra consultas dos agentes, notas obsoletas e o limite de bytes (#178).
 
+## [1.31.0] - 2026-12-15
+
+### Adicionado
+
+- Renovação de contexto sob demanda: o botão "Renovar agora os ociosos" nos detalhes do projeto e o botão de renovar no painel de cada agente trocam o chat por uma nota na hora (só de quem está ocioso). A renovação automática agora é por projeto (desligado, 10%, 25% ou 50% do contexto) e o padrão caiu de 50% para 25%.
+
 ## [1.30.0] - 2026-12-15
 
 ### Adicionado

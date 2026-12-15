@@ -75,7 +75,7 @@ pub fn run() {
                     tokio::time::interval_at(tokio::time::Instant::now() + every, every);
                 loop {
                     ticker.tick().await;
-                    if let Err(error) = renewing.renew_idle_chats().await {
+                    if let Err(error) = renewing.renew_idle_chats(None).await {
                         eprintln!("could not renew the chats of idle agents: {error}");
                     }
                 }
@@ -230,6 +230,9 @@ pub fn run() {
             commands::set_cycle_cost_cap,
             commands::set_resumes_after_limit,
             commands::set_ceo_updates,
+            commands::set_idle_renewal_percent,
+            commands::renew_idle_chats,
+            commands::renew_agent_chat,
             commands::list_models,
             commands::list_plan_limits,
             commands::install_cli,
