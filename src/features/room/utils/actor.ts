@@ -32,6 +32,8 @@ export interface Surroundings {
   mayStroll: boolean;
   /** On a break: goes away from the desk right now and stays away. */
   isResting?: boolean;
+  /** In a meeting: goes to this chair and stays there, whatever else there is to do. */
+  meetingSeat?: Spot;
   random: () => number;
 }
 
@@ -61,6 +63,7 @@ export function stepActor(
 ): Actor {
   const { seat, plan } = surroundings;
   if (surroundings.isResting) return rest(actor, seconds, surroundings);
+  if (surroundings.meetingSeat) return attend(actor, seconds, surroundings.meetingSeat, plan);
   if (isWorking && !isSameTile(actor.spot, seat)) {
     return walk(headFor(actor, seat, plan), HURRY_SPEED * seconds);
   }
@@ -70,6 +73,12 @@ export function stepActor(
   if (isWorking) return { ...settle(actor), motion: "work" };
   if (actor.pause > seconds) return { ...settle(actor), pause: actor.pause - seconds };
   return stroll(actor, surroundings);
+}
+
+function attend(actor: Actor, seconds: number, chair: Spot, plan: BuildingPlan): Actor {
+  if (!isSameTile(actor.spot, chair)) return walk(headFor(actor, chair, plan), HURRY_SPEED * seconds);
+  if (actor.path.length > 0) return walk(actor, HURRY_SPEED * seconds);
+  return settle(actor);
 }
 
 function rest(actor: Actor, seconds: number, surroundings: Surroundings): Actor {
