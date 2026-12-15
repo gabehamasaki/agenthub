@@ -32,7 +32,7 @@ use crate::{
     domain::{
         agent::{ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{FileChange, ToolKind, ToolStatus},
+        conversation::{FileChange, PlanStep, StepStatus, ToolKind, ToolStatus},
     },
 };
 
@@ -424,6 +424,19 @@ fn turn_update(update: acp::SessionUpdate) -> Option<TurnUpdate> {
             status: call.fields.status.map(tool_status),
             changes: call.fields.content.as_deref().and_then(file_changes),
         }),
+        acp::SessionUpdate::Plan(plan) => Some(TurnUpdate::Plan(
+            plan.entries
+                .into_iter()
+                .map(|entry| PlanStep {
+                    text: entry.content,
+                    status: match entry.status {
+                        acp::PlanEntryStatus::InProgress => StepStatus::InProgress,
+                        acp::PlanEntryStatus::Completed => StepStatus::Completed,
+                        _ => StepStatus::Pending,
+                    },
+                })
+                .collect(),
+        )),
         // Antigravity reports zero tokens right after opening a chat.
         acp::SessionUpdate::UsageUpdate(usage) if usage.used > 0 => {
             Some(TurnUpdate::ContextMeasured(ContextUsage {

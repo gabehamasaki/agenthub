@@ -23,7 +23,9 @@ use agenthub_lib::{
     domain::{
         agent::{Agent, AgentProfile, Provider},
         chat::ContextUsage,
-        conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
+        conversation::{
+            Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+        },
         project::{Project, ProjectId},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
@@ -174,6 +176,22 @@ impl AgentRuntime for ScriptedRuntime {
                 Ok(TurnOutcome::Completed)
             }
             "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
+            "plan" => {
+                let step = |text: &str, status| PlanStep {
+                    text: text.into(),
+                    status,
+                };
+                observer.on_update(TurnUpdate::Plan(vec![
+                    step("Ler", StepStatus::InProgress),
+                    step("Testar", StepStatus::Pending),
+                ]));
+                observer.on_update(TurnUpdate::Text("Lendo.".into()));
+                observer.on_update(TurnUpdate::Plan(vec![
+                    step("Ler", StepStatus::Completed),
+                    step("Testar", StepStatus::InProgress),
+                ]));
+                Ok(TurnOutcome::Completed)
+            }
             "fill chat" | "fill chat and refuse" => {
                 observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
                     used_tokens: 400_001,
@@ -327,6 +345,29 @@ impl Office {
         })
         .await;
     }
+}
+
+#[tokio::test]
+async fn keeps_one_list_of_steps_that_each_update_replaces() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "plan");
+    office.until_idle().await;
+
+    assert_eq!(office.status(task), TaskStatus::Done);
+    let step = |text: &str, status| PlanStep {
+        text: text.into(),
+        status,
+    };
+    assert_eq!(
+        office.contents(&office.zeca),
+        [
+            EntryContent::Plan(vec![
+                step("Ler", StepStatus::Completed),
+                step("Testar", StepStatus::InProgress),
+            ]),
+            EntryContent::Text("Lendo.".into()),
+        ]
+    );
 }
 
 #[tokio::test]

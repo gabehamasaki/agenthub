@@ -425,6 +425,67 @@ textarea {
   margin-bottom: 6px;
 }
 
+.plan {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 14px;
+}
+
+.plan header {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.plan header small {
+  color: var(--soft);
+}
+
+.plan ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.plan-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--soft);
+  background: transparent;
+}
+
+.plan li[data-status="inProgress"] {
+  font-weight: 600;
+}
+
+.plan [data-status="inProgress"] .plan-mark {
+  border-color: var(--lamp-shade);
+  background: var(--lamp);
+}
+
+.plan [data-status="completed"] {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.plan [data-status="completed"] .plan-mark {
+  border-color: var(--code-value);
+  background: var(--code-value);
+}
+
 .file-diff {
   display: grid;
   margin: 0 0 8px;

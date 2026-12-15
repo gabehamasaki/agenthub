@@ -24,6 +24,20 @@ pub enum ToolStatus {
     Failed,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepStatus {
+    Pending,
+    InProgress,
+    Completed,
+}
+
+/// One item of the list of steps that an agent keeps for what it is doing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanStep {
+    pub text: String,
+    pub status: StepStatus,
+}
+
 /// A file as an agent changed it, or asks to change it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileChange {
@@ -46,6 +60,8 @@ pub enum EntryContent {
     ChatLost,
     /// The note the agent left for its next chat when the previous one got too long.
     Handoff(String),
+    /// The agent's list of steps. Each update replaces the whole list, so it is one entry.
+    Plan(Vec<PlanStep>),
 }
 
 /// Something an agent said or did while working on a task.

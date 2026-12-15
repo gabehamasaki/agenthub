@@ -63,6 +63,12 @@ function prompt(id, { sessionId, prompt: [{ text }] }) {
     return say(sessionId, "working");
   }
   if (text.startsWith("hub ")) return callHub(sessionId, text.slice(4), end);
+  if (text === "plan") {
+    const entry = (content, status) => ({ content, priority: "medium", status });
+    update(sessionId, { sessionUpdate: "plan", entries: [entry("Ler o código", "in_progress"), entry("Escrever o teste", "pending")] });
+    update(sessionId, { sessionUpdate: "plan", entries: [entry("Ler o código", "completed"), entry("Escrever o teste", "in_progress")] });
+    return end("end_turn");
+  }
   if (text === "edit") {
     const content = [{ type: "diff", path: "/project/a.txt", oldText: "old\n", newText: "new\n" }];
     update(sessionId, { sessionUpdate: "tool_call", toolCallId: "call", title: "Edit a.txt", kind: "edit", status: "pending", content });
