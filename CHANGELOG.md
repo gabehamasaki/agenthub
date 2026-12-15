@@ -8,9 +8,14 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Botão "Pedir ao CEO que estude o projeto" na aba Memória e skills: para projetos que já estão em andamento, o CEO lê o código e preenche a memória (Mapa do projeto, convenções, decisões) e cria skills do projeto, sem contratar ninguém.
+
 ### Alterado
 
 - Os agentes agora seguem o pipeline do quadro: o card avança uma etapa por vez (a fazer, em andamento, em teste, pronto p/ deploy, feito) e não dá para pular. Quem confere pode devolver o card a "Em andamento" informando o motivo, que fica registrado na descrição. Você continua movendo os cards livremente.
+- O pedido que um agente recebe de um colega deixa de aparecer como balão amarelo do usuário na conversa: vira um cartão "Pedido de {nome}" com o card do quadro, claramente distinto das suas mensagens.
 
 ## [1.18.0] - 2026-12-15
 
