@@ -98,6 +98,7 @@ pub fn run() {
             commands::install_dictation,
             commands::install_speech,
             commands::transcribe,
+            commands::transcribe_draft,
             commands::read_aloud,
             commands::list_tasks,
             commands::list_entries,
