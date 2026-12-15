@@ -1171,6 +1171,69 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let Some(chat) = full_chat else {
             return Ok(false);
         };
+        self.renew_chat(agent, project, task_id, cancel, chat).await
+    }
+
+    /// Renews the chat of every agent that has nothing to do and holds a heavy one, so that the
+    /// next task starts light. Meant to be called now and then: it spends tokens only on the note.
+    pub async fn renew_idle_chats(self: &Arc<Self>) -> Result<usize, TaskRunnerError> {
+        let mut renewed = 0;
+        for chat in self.store.current_chats()? {
+            if chat.is_heavy_for_idle() && self.renew_idle_chat(chat).await? {
+                renewed += 1;
+            }
+        }
+        Ok(renewed)
+    }
+
+    async fn renew_idle_chat(self: &Arc<Self>, chat: Chat) -> Result<bool, TaskRunnerError> {
+        let seat = chat.seat;
+        let Some(last_task) = self.store.tasks_of(seat)?.pop() else {
+            return Ok(false);
+        };
+        // Queued, running and waiting tasks cover meetings and pending approvals too.
+        let has_open_task = (self.store.unfinished_tasks()?.iter())
+            .any(|task| task.seat().agent_id == seat.agent_id);
+        let (Some(agent), Some(project)) = (
+            AgentRepository::find(&*self.store, seat.agent_id)?,
+            ProjectRepository::find(&*self.store, seat.project_id)?,
+        ) else {
+            return Ok(false);
+        };
+        if has_open_task || chat.provider != agent.profile().provider {
+            return Ok(false);
+        }
+        // The seat is taken while the note is written, so a new task waits for the new chat.
+        let cancel = {
+            let mut floor = self.floor();
+            if self.closing.load(Ordering::Relaxed)
+                || floor.is_busy(seat.agent_id)
+                || floor.desks.contains_key(&seat)
+            {
+                return Ok(false);
+            }
+            let desk = Desk::new(last_task.id());
+            let cancel = desk.cancel.clone();
+            floor.desks.insert(seat, desk);
+            cancel
+        };
+        let renewed = self
+            .renew_chat(&agent, &project, last_task.id(), cancel, chat)
+            .await;
+        self.leave_desk(&mut self.floor(), seat);
+        self.wake(seat.agent_id)?;
+        renewed
+    }
+
+    async fn renew_chat(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        task_id: TaskId,
+        cancel: CancellationToken,
+        chat: Chat,
+    ) -> Result<bool, TaskRunnerError> {
+        let seat = Seat::of(agent, project);
         self.show_activity(seat, AgentActivity::WritingHandoff);
         let prompt = render(&*self.store, prompts::HANDOFF, &[])?;
         let request = self.turn_request(agent, project, Some(&chat), &prompt)?;

@@ -234,6 +234,13 @@ impl AgentRuntime for ScriptedRuntime {
                 cancel.cancelled().await;
                 Ok(TurnOutcome::Cancelled)
             }
+            "half full chat" => {
+                observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
+                    used_tokens: 250_000,
+                    ..USAGE
+                }));
+                Ok(TurnOutcome::Completed)
+            }
             "fill chat" | "fill chat and refuse" => {
                 observer.on_update(TurnUpdate::ContextMeasured(ContextUsage {
                     used_tokens: 400_001,
@@ -1445,4 +1452,57 @@ async fn an_agent_at_work_keeps_its_chat() {
     assert!(matches!(refused, Err(TaskRunnerError::Busy)));
     office.runtime.gate.add_permits(1);
     office.until_idle().await;
+}
+
+#[tokio::test]
+async fn an_idle_agent_with_a_heavy_chat_swaps_it_for_a_note() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "half full chat");
+    office.until_idle().await;
+    assert_eq!(office.status(task), TaskStatus::Done);
+    // Half full is no reason to stop work, only to renew once there is nothing to do.
+    assert!(!office.contents(&office.zeca).contains(&note()));
+
+    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 1);
+
+    assert_eq!(office.contents(&office.zeca).last(), Some(&note()));
+    assert!(
+        office
+            .db
+            .chat_of(office.seat(&office.zeca))
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 0);
+    let prompts = office.prompts();
+    assert_eq!(prompts.len(), 2);
+    assert!(is_handoff(&prompts[1]));
+}
+
+#[tokio::test]
+async fn a_chat_that_is_not_heavy_is_kept_when_idle() {
+    let office = Office::open();
+    office.assign(&office.zeca, "plan");
+    office.until_idle().await;
+
+    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 0);
+    assert!(
+        office
+            .db
+            .chat_of(office.seat(&office.zeca))
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn an_agent_with_a_task_waiting_keeps_its_chat() {
+    let office = Office::open();
+    office.assign(&office.zeca, "half full chat");
+    office.until_idle().await;
+    let queued = office.assign(&office.zeca, "wait");
+    // Whatever happened to be in the queue, an agent with open work is not idle.
+    assert_eq!(office.status(queued), TaskStatus::Running);
+
+    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 0);
 }

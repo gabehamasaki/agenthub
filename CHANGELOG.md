@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Agentes ociosos (sem tarefa, fila, reunião ou aprovação pendente) com o chat pela metade do limite agora trocam o contexto sozinhos: o app confere a cada 5 minutos, o agente escreve a nota de passagem e o próximo chat começa leve. O aviso "Começou um chat novo" aparece na conversa.
+
 ### Corrigido
 
 - A ata da reunião não aparece mais duas vezes: some do chat como "Resumo da rodada" e fica só no cartão "Ata da reunião".

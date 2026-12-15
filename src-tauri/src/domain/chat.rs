@@ -27,6 +27,16 @@ impl ContextUsage {
 }
 
 impl Chat {
+    /// An agent with nothing to do renews its chat at this share of the limit above, since a new
+    /// chat costs nothing when no work is waiting.
+    pub const IDLE_RENEWAL_PERCENT: u64 = 50;
+
+    pub fn is_heavy_for_idle(&self) -> bool {
+        self.context.is_some_and(|context| {
+            context.used_tokens > context.limit_tokens() / 100 * Self::IDLE_RENEWAL_PERCENT
+        })
+    }
+
     pub fn is_full(&self) -> bool {
         self.context
             .is_some_and(|context| context.used_tokens > context.limit_tokens())
