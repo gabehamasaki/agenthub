@@ -4,6 +4,7 @@ import "./styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { ContextMenu } from "../components/context-menu";
 import { App } from "./app";
 import { TitleBar } from "./title-bar";
 import { startTheme } from "./theme";
@@ -26,6 +27,7 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <TitleBar />
       <App />
+      <ContextMenu />
     </QueryClientProvider>
   </StrictMode>,
 );
