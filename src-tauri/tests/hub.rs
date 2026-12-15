@@ -599,6 +599,34 @@ async fn an_agent_keeps_notes_for_themselves_next_to_the_project_ones() {
 }
 
 #[tokio::test]
+async fn recall_shows_where_a_note_leads_and_who_cites_it() {
+    let office = Office::open(true);
+    let note = |title: &str, text: &str| json!({ "title": title, "text": text });
+    let remember = |agent, input| office.call(agent, "remember", input);
+    remember(&office.zeca, note("Mapa", "Veja [[Deploy]] e [[Voz]]."))
+        .await
+        .unwrap();
+    remember(&office.zeca, note("Deploy", "Rode make ship."))
+        .await
+        .unwrap();
+    remember(&office.ceo, note("Release", "Antes, leia [[Deploy]]."))
+        .await
+        .unwrap();
+    let own = json!({ "title": "Voz", "text": "Só minha", "scope": "me" });
+    remember(&office.ceo, own).await.unwrap();
+
+    let recall = |agent, title: &str| office.call(agent, "recall", json!({ "title": title }));
+    let deploy = recall(&office.zeca, "Deploy").await.unwrap();
+    assert_eq!(deploy, "Rode make ship.\n\nCited by: Mapa, Release");
+    // Voz is only the CEO's: for Zeca the link leads nowhere yet.
+    let map = recall(&office.zeca, "Mapa").await.unwrap();
+    assert_eq!(
+        map,
+        "Veja [[Deploy]] e [[Voz]].\n\nLinks to: Deploy, Voz (no note yet)"
+    );
+}
+
+#[tokio::test]
 async fn only_the_ceo_gets_the_skill_that_studies_a_project() {
     let office = Office::open(true);
     let study = json!({ "name": "study" });

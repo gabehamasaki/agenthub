@@ -25,7 +25,7 @@ use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
-    memory::Memory,
+    memory::{Memory, cited_by, resolve_link},
     project::Project,
     project_skill::ProjectSkill,
     repositories::{
@@ -1080,7 +1080,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 memory.ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")))?;
             self.store
                 .record_recall(project.id(), memory.owner_id(), memory.title())?;
-            return Ok(memory.body().to_owned());
+            let visible = self.visible_memories(agent, project)?;
+            return Ok(with_links(&memory, &visible));
         }
         let memories = self.store.memories_of(project.id())?;
         let titles = |own: bool| -> Vec<String> {
@@ -1105,6 +1106,13 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             sections.push(format!("Yours:\n{}", own.join("\n")));
         }
         Ok(sections.join("\n\n"))
+    }
+
+    /// The project's notes and the agent's own: what the agent may read.
+    fn visible_memories(&self, agent: &Agent, project: &Project) -> Result<Vec<Memory>, HubError> {
+        let mut memories = self.store.memories_of(project.id())?;
+        memories.retain(|memory| memory.owner_id().is_none_or(|owner| owner == agent.id()));
+        Ok(memories)
     }
 
     fn forget(
@@ -1322,6 +1330,32 @@ fn delete_skill_tool() -> HubTool {
     }
 }
 
+/// The note, followed by where it leads and who leads to it.
+fn with_links(memory: &Memory, visible: &[Memory]) -> String {
+    let leads_to: Vec<_> = memory
+        .links()
+        .into_iter()
+        .map(
+            |title| match resolve_link(visible, memory.owner_id(), &title) {
+                Some(found) => found.title().to_owned(),
+                None => format!("{title} (no note yet)"),
+            },
+        )
+        .collect();
+    let led_from: Vec<_> = cited_by(visible, memory)
+        .into_iter()
+        .map(|note| note.title().to_owned())
+        .collect();
+    let mut text = memory.body().to_owned();
+    if !leads_to.is_empty() {
+        text.push_str(&format!("\n\nLinks to: {}", leads_to.join(", ")));
+    }
+    if !led_from.is_empty() {
+        text.push_str(&format!("\n\nCited by: {}", led_from.join(", ")));
+    }
+    text
+}
+
 fn scope_property(what: &str) -> Value {
     json!({
         "type": "string",
@@ -1338,8 +1372,9 @@ fn memory_tools() -> [HubTool; 3] {
                           project, which every agent reads: a decision, a convention, where \
                           something lives, a mistake not to repeat. With scope \"me\" it is only \
                           yours: what you are doing, what you learned about your own work, how \
-                          you prefer to proceed. Short and self-contained. A note with the same \
-                          title and scope is replaced, so use it to correct one. Do not save what \
+                          you prefer to proceed. Short and self-contained. Write [[Title]] to link \
+                          to another note: recall then shows where a note leads and who cites it. \
+                          A note with the same title and scope is replaced, so use it to correct one. Do not save what \
                           the board already says. A map of the code that saves the others from \
                           reading it is welcome."
                 .into(),

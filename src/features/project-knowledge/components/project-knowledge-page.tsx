@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Agent } from "../../agents/types/agent";
 import { useAssignTask } from "../../conversation/api/conversation";
+import { citedBy, resolveLink } from "../utils/links";
 import { MemoryBrain } from "./memory-brain";
 import {
   type Memory,
@@ -123,6 +124,7 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
             key={`memory:${selection.key}`}
             projectId={projectId}
             memoryKey={selection.key}
+            onOpen={(key) => setSelection({ kind: "memory", key })}
             onClose={() => setSelection(null)}
           />
         )}
@@ -173,11 +175,13 @@ interface MemoryFormProps {
   projectId: string;
   /** The key of a saved note, or null for a new note of the project. */
   memoryKey: string | null;
+  onOpen: (key: string) => void;
   onClose: () => void;
 }
 
-function MemoryForm({ projectId, memoryKey: savedKey, onClose }: MemoryFormProps) {
-  const saved = useMemories(projectId).data?.find((memory) => memoryKey(memory) === savedKey);
+function MemoryForm({ projectId, memoryKey: savedKey, onOpen, onClose }: MemoryFormProps) {
+  const all = useMemories(projectId).data ?? [];
+  const saved = all.find((memory) => memoryKey(memory) === savedKey);
   const savedTitle = saved?.title ?? null;
   const save = useSaveMemory(projectId);
   const remove = useDeleteMemory(projectId);
@@ -212,6 +216,8 @@ function MemoryForm({ projectId, memoryKey: savedKey, onClose }: MemoryFormProps
         <input value={title} onChange={(event) => setTitle(event.target.value)} />
       </label>
       <textarea aria-label="Texto da nota" value={text} onChange={(event) => setText(event.target.value)} />
+      <small>Escreva [[Título]] para ligar esta nota a outra.</small>
+      {saved && <NoteLinks note={saved} all={all} onOpen={onOpen} />}
       {error && (
         <p className="error" role="alert">
           {error.message}
@@ -316,6 +322,50 @@ function StudyRequest({ projectId, ceo, onAsked }: { projectId: string; ceo: Age
       {assignTask.error && (
         <p className="error" role="alert">
           {assignTask.error.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface NoteLinksProps {
+  note: Memory;
+  all: Memory[];
+  onOpen: (key: string) => void;
+}
+
+/** Where the note leads, and which notes lead to it. */
+function NoteLinks({ note, all, onOpen }: NoteLinksProps) {
+  const leadsTo = note.links.map((title) => ({ title, found: resolveLink(all, note, title) }));
+  const ledFrom = citedBy(all, note);
+  if (leadsTo.length === 0 && ledFrom.length === 0) return null;
+
+  return (
+    <div className="note-links">
+      {leadsTo.length > 0 && (
+        <p>
+          <strong>Liga a</strong>
+          {leadsTo.map(({ title, found }) =>
+            found ? (
+              <button key={title} type="button" className="note-link" onClick={() => onOpen(memoryKey(found))}>
+                {found.title}
+              </button>
+            ) : (
+              <span key={title} className="note-link" data-missing="true" title="Ainda não existe uma nota com esse título">
+                {title}
+              </span>
+            ),
+          )}
+        </p>
+      )}
+      {ledFrom.length > 0 && (
+        <p>
+          <strong>Citada por</strong>
+          {ledFrom.map((from) => (
+            <button key={memoryKey(from)} type="button" className="note-link" onClick={() => onOpen(memoryKey(from))}>
+              {from.title}
+            </button>
+          ))}
         </p>
       )}
     </div>

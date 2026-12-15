@@ -10,6 +10,8 @@ export interface Memory {
   /** The agent that keeps it for themselves. Null for a note of the whole project. */
   ownerId: string | null;
   owner: string | null;
+  /** The titles written as [[Title]] in the text. */
+  links: string[];
   recallCount: number;
   /** ISO 8601, UTC. */
   lastRecalledAt: string | null;
