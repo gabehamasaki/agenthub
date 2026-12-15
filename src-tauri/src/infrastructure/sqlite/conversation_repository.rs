@@ -1,7 +1,9 @@
 use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
-use super::{SqliteDatabase, invalid_column, parse_uuid, seat_params};
+use super::{
+    SqliteDatabase, invalid_column, parse_uuid, seat_params, task_repository::VISIBLE_SINCE_CLEAR,
+};
 use crate::domain::{
     conversation::{
         Entry, EntryContent, EntryId, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
@@ -65,14 +67,15 @@ impl ConversationRepository for SqliteDatabase {
 
     fn entries_of(&self, seat: Seat) -> Result<Vec<Entry>, RepositoryError> {
         let connection = self.connection();
-        let mut statement = connection.prepare(
+        let mut statement = connection.prepare(&format!(
             "SELECT entry.id, entry.task_id, entry.kind, entry.content, entry.tool_status,
                     entry.tool_kind, entry.tool_changes
              FROM conversation_entries AS entry
              JOIN tasks AS task ON task.id = entry.task_id
              WHERE task.project_id = ?1 AND task.assignee_id = ?2
-             ORDER BY entry.rowid",
-        )?;
+                   AND {VISIBLE_SINCE_CLEAR}
+             ORDER BY entry.rowid"
+        ))?;
         let entries = statement
             .query_map(seat_params(seat), read_entry)?
             .collect::<Result<_, _>>()?;
@@ -83,11 +86,12 @@ impl ConversationRepository for SqliteDatabase {
         Ok(self
             .connection()
             .query_row(
-                "SELECT entry.content
+                &format!("SELECT entry.content
                  FROM conversation_entries AS entry
                  JOIN tasks AS task ON task.id = entry.task_id
                  WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND entry.kind = 'handoff'
-                 ORDER BY entry.rowid DESC LIMIT 1",
+                       AND {VISIBLE_SINCE_CLEAR}
+                 ORDER BY entry.rowid DESC LIMIT 1"),
                 seat_params(seat),
                 |row| row.get(0),
             )

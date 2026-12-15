@@ -9,6 +9,9 @@ use crate::domain::{
     task::{Origin, Task, TaskFailure, TaskId, TaskStatus},
 };
 
+/// Tasks the user can still see: those after the last time the chat was cleared, or still open.
+pub(super) const VISIBLE_SINCE_CLEAR: &str = "(task.created_at >= COALESCE((SELECT cleared_at FROM chat_clears WHERE project_id = task.project_id AND agent_id = task.assignee_id), '') OR task.status IN ('queued', 'running', 'waiting'))";
+
 const SELECT_TASKS: &str = "
     SELECT task.id, task.project_id, task.assignee_id, task.description, task.status,
            task.failure_code, task.failure_detail, origin.id, origin.assignee_id
@@ -61,7 +64,7 @@ impl TaskRepository for SqliteDatabase {
 
     fn tasks_of(&self, seat: Seat) -> Result<Vec<Task>, RepositoryError> {
         let connection = self.connection();
-        let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.project_id = ?1 AND task.assignee_id = ?2 ORDER BY task.rowid"))?;
+        let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND {VISIBLE_SINCE_CLEAR} ORDER BY task.rowid"))?;
         let tasks = statement
             .query_map(seat_params(seat), read_task)?
             .collect::<Result<_, _>>()?;

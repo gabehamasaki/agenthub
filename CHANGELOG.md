@@ -10,7 +10,15 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Os agentes ganham `find_files`, que acha arquivos pelo nome ou por um trecho do conteúdo sem abrir cada um, e `list_files` aceita uma pasta e avisa quando a lista foi cortada em 400 arquivos, o que gasta menos tokens em projetos grandes.
 - Na aba Revisão, arraste o mouse sobre várias linhas do diff para comentar um trecho de uma vez (Shift+clique continua estendendo a seleção).
+
+## [1.13.0] - 2026-12-15
+
+### Adicionado
+
+- Botão para limpar o chat de um guaxinim, no cabeçalho do painel: apaga a conversa da tela e o contexto, e a próxima tarefa começa um chat novo do zero.
+- Quando o contexto passa do limite, o guaxinim para o que está fazendo, escreve uma nota para si mesmo e continua a tarefa num chat novo. No escritório, ele sai da mesa, dá uma volta e só volta quando o chat novo começa.
 
 ## [1.12.0] - 2026-12-15
 
