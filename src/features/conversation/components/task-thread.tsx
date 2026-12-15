@@ -56,14 +56,8 @@ export function TaskThread({
 
   return (
     <article className="thread">
-      {delegator ? (
-        <div className="request">
-          <strong className="request-from">Pedido de {delegator}</strong>
-          <p>{task.description}</p>
-        </div>
-      ) : (
-        <p className="bubble">{task.description}</p>
-      )}
+      {delegator && <small className="delegator">De {delegator}</small>}
+      <p className="bubble">{task.description}</p>
       <ImageStrip paths={imagePathsIn(task.description)} />
       {hasReply && (
         <div className="reply">
