@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     application::{
+        cycle_report::ReportedTask,
         ports::{
             AgentActivity, LiveAgent, Model, PendingPermission, PermissionKind, PermissionOption,
             PlanLimit, PlanWindow,
@@ -442,6 +443,35 @@ impl From<&Task> for TaskDto {
                 },
                 TaskStatus::Cancelled => TaskStatusDto::Cancelled,
             },
+        }
+    }
+}
+
+/// A task of a cycle, with who did it and everything they did in it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportedTaskDto {
+    #[serde(flatten)]
+    task: TaskDto,
+    /// Absent when the agent left the team.
+    agent_name: Option<String>,
+    role_title: Option<String>,
+    entries: Vec<EntryDto>,
+}
+
+impl From<ReportedTask> for ReportedTaskDto {
+    fn from(reported: ReportedTask) -> Self {
+        let seat = reported.task.seat();
+        let profile = reported.agent.as_ref().map(Agent::profile);
+        Self {
+            task: (&reported.task).into(),
+            agent_name: profile.map(|profile| profile.name.clone()),
+            role_title: profile.map(|profile| profile.role_title.clone()),
+            entries: reported
+                .entries
+                .iter()
+                .map(|entry| EntryDto::new(seat, entry))
+                .collect(),
         }
     }
 }

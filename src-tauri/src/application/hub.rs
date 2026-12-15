@@ -381,7 +381,12 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         match self.accounts.limits(other).await {
             Err(RuntimeError::ProgramNotFound(_) | RuntimeError::LoginRequired) => vec![own],
             // Not knowing the limits does not keep the CLI from working.
-            Ok(_) | Err(RuntimeError::ModelUnavailable(_) | RuntimeError::Unexpected(_)) => {
+            Ok(_)
+            | Err(
+                RuntimeError::ModelUnavailable(_)
+                | RuntimeError::UsageLimit(_)
+                | RuntimeError::Unexpected(_),
+            ) => {
                 vec![own, other]
             }
         }

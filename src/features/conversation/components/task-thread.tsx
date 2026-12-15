@@ -133,7 +133,7 @@ function FailureMessage({ failure, installHelp }: { failure: TaskFailure; instal
     case "refused":
       return <p className="error">O modelo se recusou a continuar esta tarefa.</p>;
     case "limitReached":
-      return <p className="error">A CLI parou ao atingir o limite de uso deste turno.</p>;
+      return <p className="error">A CLI parou ao atingir um limite de uso, do turno ou do plano. Confira o painel Planos.</p>;
     case "programNotFound":
       return <p className="error">A CLI deste guaxinim não está instalada. {installHelp}</p>;
     case "loginRequired":

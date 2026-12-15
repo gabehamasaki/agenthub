@@ -10,8 +10,8 @@ use super::{
     dto::{
         AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
         MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, PromptDto, ProposalDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
-        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput,
+        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -341,6 +341,16 @@ pub fn cancel_task(
     task_id: Uuid,
 ) -> Result<(), CommandError> {
     Ok(runner.cancel_task(TaskId(task_id))?)
+}
+
+/// Everything done for the user's request that `task_id` is part of.
+#[tauri::command(async)]
+pub fn cycle_report(
+    database: State<'_, Arc<SqliteDatabase>>,
+    task_id: Uuid,
+) -> Result<Vec<ReportedTaskDto>, CommandError> {
+    let report = application::cycle_report::cycle_report(&**database, TaskId(task_id))?;
+    Ok(report.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command(async)]

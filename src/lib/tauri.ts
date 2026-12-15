@@ -26,6 +26,7 @@ const MESSAGES: Record<string, string> = {
   installFailed: "A instalação não terminou. Confira a internet e tente de novo.",
   loginRequired: "Você não está logado nesta CLI.",
   modelUnavailable: "A CLI não oferece mais o modelo escolhido.",
+  usageLimit: "A CLI atingiu o limite de uso do plano. Confira o painel Planos.",
   unreadableDirectory: "Não consegui ler a pasta do projeto. Confira se ela ainda existe.",
   documentNotFound: "Esse documento não existe mais neste projeto.",
   documentNotAllowed: "O leitor só abre arquivos .md de dentro da pasta do projeto.",

@@ -540,5 +540,36 @@ pub(super) fn runtime_error(error: Error) -> RuntimeError {
         Some(data) => format!("{}: {data}", error.message),
         None => error.message,
     };
-    RuntimeError::Unexpected(detail)
+    match is_usage_limit(&detail) {
+        true => RuntimeError::UsageLimit(detail),
+        false => RuntimeError::Unexpected(detail),
+    }
+}
+
+/// Neither CLI has an error code for it: Antigravity passes on the API's HTTP 429
+/// `RESOURCE_EXHAUSTED` when the plan's quota for a model runs out.
+fn is_usage_limit(detail: &str) -> bool {
+    let detail = detail.to_lowercase();
+    [
+        "resource_exhausted",
+        "http 429",
+        "quota",
+        "rate limit",
+        "usage limit",
+    ]
+    .iter()
+    .any(|sign| detail.contains(sign))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_a_spent_plan_from_other_errors() {
+        let quota = Error::internal_error().data("HTTP 429 RESOURCE_EXHAUSTED: quota exceeded");
+        assert!(matches!(runtime_error(quota), RuntimeError::UsageLimit(_)));
+        let crash = Error::internal_error().data("socket closed");
+        assert!(matches!(runtime_error(crash), RuntimeError::Unexpected(_)));
+    }
 }

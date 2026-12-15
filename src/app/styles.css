@@ -2071,3 +2071,62 @@ dialog.window:not([open]) {
   width: 14px;
   height: 14px;
 }
+
+/* Above the room and the panels, where a stopped task is seen from any page. */
+.work-alerts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100% - 40px));
+}
+
+.work-alert {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--window);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+}
+
+.work-alert p {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cycle-report {
+  width: min(720px, 100%);
+  max-height: min(80vh, 100%);
+  margin: auto;
+  color: inherit;
+}
+
+.cycle-report::backdrop {
+  background: rgb(12 16 30 / 60%);
+}
+
+.reported-task {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 3px solid var(--line);
+}
+
+.reported-task[data-delegated="true"] {
+  margin-left: 24px;
+}
+
+.reported-task > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.steps-summary {
+  margin: 0;
+}

@@ -736,6 +736,7 @@ impl From<RuntimeError> for TaskFailure {
             RuntimeError::ProgramNotFound(_) => Self::ProgramNotFound,
             RuntimeError::LoginRequired => Self::LoginRequired,
             RuntimeError::ModelUnavailable(choice) => Self::ModelUnavailable(choice),
+            RuntimeError::UsageLimit(_) => Self::LimitReached,
             RuntimeError::Unexpected(detail) => Self::Unexpected(detail),
         }
     }
