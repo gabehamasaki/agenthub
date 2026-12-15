@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",
   agentNotFound: "Esse guaxinim não existe mais.",
   blankDescription: "Escreva o que o guaxinim deve fazer.",
+  blankReport: "O relatório não pode ficar vazio.",
   taskNotFound: "Essa tarefa não existe mais.",
   taskAlreadyFinished: "Essa tarefa já terminou.",
   agentBusy: "O guaxinim está trabalhando. Espere terminar ou pare a tarefa para limpar o chat.",

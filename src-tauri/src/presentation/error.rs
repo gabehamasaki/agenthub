@@ -227,6 +227,7 @@ impl From<TaskRunnerError> for CommandError {
     fn from(error: TaskRunnerError) -> Self {
         let code = match error {
             TaskRunnerError::Invalid(TaskError::BlankDescription) => "blankDescription",
+            TaskRunnerError::Invalid(TaskError::BlankReport) => "blankReport",
             TaskRunnerError::Invalid(TaskError::InvalidTransition) => "taskAlreadyFinished",
             TaskRunnerError::AgentNotFound => "agentNotFound",
             TaskRunnerError::ProjectNotFound => "projectNotFound",

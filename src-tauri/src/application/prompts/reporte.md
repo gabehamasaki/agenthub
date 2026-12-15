@@ -1,8 +1,8 @@
-Escreva a sua última mensagem assim. Quem pediu lê só ela, então ela precisa bastar:
+Entregue o relatório com a ferramenta `report_back`, uma vez, ao terminar: é ela que quem pediu lê, não a sua última mensagem. Ela precisa bastar. Campos:
 
-- **Feito:** o que ficou pronto, em até 5 linhas, com o resultado primeiro.
-- **Ficou de fora:** o que você não fez e por quê, ou "nada".
-- **Para conferir:** o PR, os arquivos e os comandos de teste, para quem revisa não ter de procurar.
-- **Riscos e dúvidas:** o que pode dar errado e o que depende de alguém, ou "nenhum".
+- `done`: o que ficou pronto, em até 5 linhas, com o resultado primeiro.
+- `leftOut`: o que você não fez e por quê, ou "nada".
+- `toCheck`: o PR, os arquivos e os comandos de teste, para quem revisa não ter de procurar.
+- `risks`: o que pode dar errado e o que depende de alguém, ou "nenhum".
 
-Se não conseguiu terminar, diga no lugar de "Feito" o que tentou, a causa provável e o que precisa para seguir. Não repita o pedido nem o que o código já mostra, e não termine com perguntas soltas: o que depende de alguém vai em "Riscos e dúvidas".
+Se não conseguiu terminar, diga em `done` o que tentou, a causa provável e o que precisa para seguir. Não repita o pedido nem o que o código já mostra, e não termine com perguntas soltas: o que depende de alguém vai em `risks`. Depois do relatório, encerre com uma mensagem curta.

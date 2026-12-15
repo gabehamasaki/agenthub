@@ -1113,7 +1113,7 @@ async fn the_card_follows_the_task_that_carries_it_out() {
         envelope.contains("Card #1 (task): Passes\n\ntest it"),
         "{envelope}"
     );
-    assert!(envelope.ends_with("no formato dela."));
+    assert!(envelope.ends_with("com `report_back`."));
     drop(requests);
 
     let status = |item: &WorkItem| {

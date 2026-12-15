@@ -387,6 +387,23 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(delegated)
     }
 
+    fn report_back(&self, seat: Seat, report: &str) -> Result<(), TaskRunnerError> {
+        let working_on = self
+            .floor()
+            .desks
+            .get(&seat)
+            .filter(|desk| !desk.cancel.is_cancelled())
+            .map(|desk| desk.task_id)
+            .ok_or(TaskRunnerError::NotWorking)?;
+        let mut task = self
+            .store
+            .find_task(working_on)?
+            .ok_or(TaskRunnerError::TaskNotFound)?;
+        task.write_report(report)?;
+        self.store.save_task(&task)?;
+        Ok(())
+    }
+
     fn delegations_before(&self, task: &Task) -> Result<usize, TaskRunnerError> {
         let mut count = 0;
         let mut origin = task.origin();
@@ -827,21 +844,23 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let mut results = Vec::new();
         for delegated in answered {
             let entries = self.store.entries_of(delegated.seat())?;
-            let answer = entries
-                .into_iter()
-                .rev()
-                .filter(|entry| entry.task_id == delegated.id())
-                .find_map(|entry| match entry.content {
-                    EntryContent::Text(text) => Some(text),
-                    _ => None,
-                });
+            let answer = delegated.report().map(str::to_owned).or_else(|| {
+                entries
+                    .into_iter()
+                    .rev()
+                    .filter(|entry| entry.task_id == delegated.id())
+                    .find_map(|entry| match entry.content {
+                        EntryContent::Text(text) => Some(text),
+                        _ => None,
+                    })
+            });
             let outcome = match delegated.status() {
                 TaskStatus::Done => "terminou",
                 TaskStatus::Cancelled => "teve a tarefa cancelada pelo dono",
                 _ => "não conseguiu terminar",
             };
             results.push(format!(
-                "## {} {outcome}\n\nTarefa: {}\n\nÚltima mensagem:\n{}",
+                "## {} {outcome}\n\nTarefa: {}\n\nRelatório:\n{}",
                 self.describe_agent(delegated.seat().agent_id)?,
                 delegated.description(),
                 answer.as_deref().unwrap_or("(nenhuma)"),
@@ -1032,6 +1051,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
         card: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError> {
         self.pass_on(seat, to, description, card).map(|_| ())
+    }
+
+    fn report_back(&self, seat: Seat, report: &str) -> Result<(), TaskRunnerError> {
+        TaskRunner::report_back(self, seat, report)
     }
 }
 
