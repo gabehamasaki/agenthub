@@ -3,13 +3,14 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::{SqliteDatabase, parse_uuid};
 use crate::domain::{
     agent::AgentId,
-    memory::{Memory, MemoryId},
+    memory::{Memory, MemoryId, MemoryUsage},
     project::ProjectId,
     repositories::{MemoryRepository, RepositoryError},
 };
 
 const SELECT_MEMORIES: &str = "
-    SELECT id, project_id, title, body, author_id FROM project_memories";
+    SELECT id, project_id, title, body, author_id, recall_count, last_recalled_at, updated_at
+    FROM project_memories";
 
 impl MemoryRepository for SqliteDatabase {
     fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError> {
@@ -58,6 +59,17 @@ impl MemoryRepository for SqliteDatabase {
         Ok(memories)
     }
 
+    fn record_recall(&self, project_id: ProjectId, title: &str) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "UPDATE project_memories SET
+                 recall_count = recall_count + 1,
+                 last_recalled_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE project_id = ?1 AND title = ?2",
+            params![project_id.0.to_string(), title],
+        )?;
+        Ok(())
+    }
+
     fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError> {
         let deleted = self.connection().execute(
             "DELETE FROM project_memories WHERE project_id = ?1 AND title = ?2",
@@ -79,5 +91,10 @@ fn read_memory(row: &Row) -> rusqlite::Result<Memory> {
         author_id
             .map(|author| parse_uuid(4, &author).map(AgentId))
             .transpose()?,
+        MemoryUsage {
+            recall_count: row.get(5)?,
+            last_recalled_at: row.get(6)?,
+            updated_at: row.get(7)?,
+        },
     ))
 }

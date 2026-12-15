@@ -49,6 +49,7 @@ const FORGET: &str = "forget";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const DELEGATE_TASK: &str = "delegate_task";
+const REPORT_BACK: &str = "report_back";
 const UPDATE_TEAM_MEMBER: &str = "update_team_member";
 const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
@@ -73,6 +74,7 @@ pub const TOOL_NAMES: &[&str] = &[
     CREATE_SKILL,
     DELETE_SKILL,
     DELEGATE_TASK,
+    REPORT_BACK,
     UPDATE_TEAM_MEMBER,
 ];
 
@@ -132,6 +134,9 @@ pub trait Delegation: Send + Sync {
         description: &str,
         card: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError>;
+
+    /// Saves what the agent reports about the task it is working on.
+    fn report_back(&self, seat: Seat, report: &str) -> Result<(), TaskRunnerError>;
 }
 
 pub struct Hub<S, A, M, E> {
@@ -240,6 +245,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 delete_skill_tool(),
             ]);
         }
+        if !is_ceo {
+            tools.push(report_back_tool());
+        }
         if !reports.is_empty() {
             tools.push(delegate_task_tool(&reports));
             tools.push(update_team_member_tool(is_ceo));
@@ -265,6 +273,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             RECALL => self.recall(&project, read_arguments(arguments)?),
             FORGET => self.forget(&project, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
+            REPORT_BACK if !agent.is_ceo() => {
+                self.report_back(&agent, &project, &read_arguments(arguments)?)
+            }
             UPDATE_TEAM_MEMBER => {
                 self.update_team_member(&agent, &project, read_arguments(arguments)?)
                     .await
@@ -299,6 +310,34 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         let mut team = self.store.list_by_team(project.team_id())?;
         team.retain(|member| member.answers_to(agent));
         Ok(team)
+    }
+
+    fn report_back(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: &ReportInput,
+    ) -> Result<String, HubError> {
+        if input.done.trim().is_empty() {
+            return Err(HubError::Refused("say what was done in done".into()));
+        }
+        let mut report = format!("**Feito:** {}", input.done.trim());
+        let sections = [
+            ("Ficou de fora", &input.left_out),
+            ("Para conferir", &input.to_check),
+            ("Riscos e dúvidas", &input.risks),
+        ];
+        for (label, text) in sections {
+            let text = text
+                .as_deref()
+                .map(str::trim)
+                .filter(|text| !text.is_empty());
+            report.push_str(&format!("\n\n**{label}:** {}", text.unwrap_or("nada")));
+        }
+        self.delegation
+            .report_back(Seat::of(agent, project), &report)
+            .map_err(|error| HubError::Refused(error.to_string()))?;
+        Ok("Report saved. Now end your turn with a short closing message.".into())
     }
 
     fn delegate_task(
@@ -819,9 +858,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     fn recall(&self, project: &Project, input: RecallInput) -> Result<String, HubError> {
         if let Some(title) = input.title {
             let memory = self.store.find_memory(project.id(), title.trim())?;
-            return memory
-                .map(|memory| memory.body().to_owned())
-                .ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")));
+            let memory =
+                memory.ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")))?;
+            self.store.record_recall(project.id(), memory.title())?;
+            return Ok(memory.body().to_owned());
         }
         let memories = self.store.memories_of(project.id())?;
         if memories.is_empty() {
@@ -1115,6 +1155,36 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
                 },
             },
             "required": ["to", "task", "item"],
+        }),
+    }
+}
+
+fn report_back_tool() -> HubTool {
+    HubTool {
+        name: REPORT_BACK,
+        description:
+            "Hands in the report of the task someone passed to you: it is what they read, \
+                      not your last message. Call it once, when you finish, then end your turn."
+                .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "done": {
+                    "type": "string",
+                    "description": "What is ready, result first, in up to 5 lines. If you could \
+                                    not finish: what you tried, the likely cause, what you need",
+                },
+                "leftOut": { "type": "string", "description": "What you did not do, and why" },
+                "toCheck": {
+                    "type": "string",
+                    "description": "PR, files and test commands for the reviewer",
+                },
+                "risks": {
+                    "type": "string",
+                    "description": "What may go wrong and what depends on someone",
+                },
+            },
+            "required": ["done"],
         }),
     }
 }
@@ -1428,6 +1498,15 @@ struct ForgetInput {
 #[derive(Deserialize)]
 struct SkillInput {
     name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportInput {
+    done: String,
+    left_out: Option<String>,
+    to_check: Option<String>,
+    risks: Option<String>,
 }
 
 #[derive(Deserialize)]

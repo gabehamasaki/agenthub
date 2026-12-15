@@ -12,9 +12,30 @@ const FEMALE_NAMES: &[&str] = &[
 ];
 
 const MALE_NAMES: &[&str] = &[
-    "michael", "dwight", "jim", "kevin", "oscar", "stanley", "creed", "ryan", "toby", "andy",
-    "darryl", "joey", "chandler", "ross", "gunther", "ted", "barney", "marshall", "jake", "holt",
-    "terry", "charles", "hitchcock", "scully",
+    "michael",
+    "dwight",
+    "jim",
+    "kevin",
+    "oscar",
+    "stanley",
+    "creed",
+    "ryan",
+    "toby",
+    "andy",
+    "darryl",
+    "joey",
+    "chandler",
+    "ross",
+    "gunther",
+    "ted",
+    "barney",
+    "marshall",
+    "jake",
+    "holt",
+    "terry",
+    "charles",
+    "hitchcock",
+    "scully",
 ];
 
 /// Portuguese and English names that end in "a" but are masculine.
@@ -37,8 +58,8 @@ impl Gender {
         if MALE_NAMES.contains(&first_name.as_str()) {
             return Gender::Male;
         }
-        let ends_feminine = first_name.ends_with('a')
-            && !MALE_NAMES_ENDING_IN_A.contains(&first_name.as_str());
+        let ends_feminine =
+            first_name.ends_with('a') && !MALE_NAMES_ENDING_IN_A.contains(&first_name.as_str());
         if ends_feminine || first_name.ends_with("ine") || first_name.ends_with("elle") {
             return Gender::Female;
         }

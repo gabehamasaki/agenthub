@@ -23,7 +23,10 @@ use agenthub_lib::{
         conversation::Entry,
         hiring::{Candidate, NewMember},
         project::{Project, ProjectId},
-        repositories::{AgentRepository, ProjectRepository, ProposalRepository, TaskRepository},
+        repositories::{
+            AgentRepository, MemoryRepository, ProjectRepository, ProposalRepository,
+            TaskRepository,
+        },
         seat::Seat,
         task::Task,
         work_item::{WorkItem, WorkItemId},
@@ -105,6 +108,10 @@ impl Delegation for RecordedEvents {
         _: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError> {
         self.0.lock().unwrap().push("delegation");
+        Ok(())
+    }
+
+    fn report_back(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
         Ok(())
     }
 }
@@ -212,7 +219,11 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
         let tools = office.hub.tools(seat).unwrap();
         tools.into_iter().map(|tool| tool.name).collect()
     };
-    assert_eq!(names(&office.ceo), TOOL_NAMES);
+    let for_the_ceo: Vec<_> = TOOL_NAMES
+        .iter()
+        .filter(|name| **name != "report_back")
+        .collect();
+    assert_eq!(names(&office.ceo).iter().collect::<Vec<_>>(), for_the_ceo);
     assert!(names(&office.ceo).contains(&"update_team_member"));
     assert_eq!(
         names(&office.zeca),
@@ -227,7 +238,8 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "list_work_items",
             "create_work_item",
             "attach_document",
-            "update_work_item"
+            "update_work_item",
+            "report_back"
         ]
     );
 
@@ -269,6 +281,27 @@ async fn work_is_passed_only_to_who_reports_to_the_agent() {
     assert_eq!(
         *office.events.0.lock().unwrap(),
         ["work item", "work item", "delegation"]
+    );
+}
+
+#[tokio::test]
+async fn whoever_is_not_the_ceo_reports_back_in_a_fixed_format() {
+    let office = Office::open(true);
+    let names = |agent| {
+        let seat = office.seat_of(agent);
+        let tools = office.hub.tools(seat).unwrap();
+        tools.iter().map(|tool| tool.name).collect::<Vec<_>>()
+    };
+    assert!(names(&office.zeca).contains(&"report_back"));
+    assert!(!names(&office.ceo).contains(&"report_back"));
+
+    let report = json!({ "done": "Testes passam.", "risks": "Nenhum" });
+    let saved = office.call(&office.zeca, "report_back", report).await;
+    assert!(saved.unwrap().starts_with("Report saved."));
+    refusal(
+        office
+            .call(&office.zeca, "report_back", json!({ "done": " " }))
+            .await,
     );
 }
 
@@ -382,6 +415,15 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
         "Rode pnpm ship."
     );
 
+    office
+        .call(&office.zeca, "recall", text.clone())
+        .await
+        .unwrap();
+    let memories = office.db.memories_of(office.project.id()).unwrap();
+    assert_eq!(memories[0].usage().recall_count, 2);
+    assert!(memories[0].usage().last_recalled_at.is_some());
+    assert_eq!(memories[0].author_id(), Some(office.zeca.id()));
+
     let blank = json!({ "title": " ", "text": "x" });
     refusal(office.call(&office.zeca, "remember", blank).await);
     office
@@ -469,7 +511,10 @@ async fn a_proposal_hires_only_after_the_approval() {
     assert!(profiles.iter().all(|profile| profile.gender.is_some()));
     let without_gender: Vec<_> = profiles
         .iter()
-        .map(|profile| AgentProfile { gender: None, ..profile.clone() })
+        .map(|profile| AgentProfile {
+            gender: None,
+            ..profile.clone()
+        })
         .collect();
     assert_eq!(without_gender, proposed);
     assert_eq!(profiles[0].provider, Provider::Antigravity);
