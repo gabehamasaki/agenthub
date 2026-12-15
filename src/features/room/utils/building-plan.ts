@@ -78,6 +78,8 @@ export interface BuildingPlan {
   floors: (Block & { sprite: FloorSprite })[];
   /** What is not here is a bare wall. */
   walls: { side: Side; along: number; sprite: WallSprite }[];
+  /** Where whoever is in a meeting sits. */
+  meetingSeats: Spot[];
   /** Where whoever has nothing to do spends time. */
   leisure: Spot[];
 }
@@ -136,15 +138,17 @@ const besides = ({ x, y, width, depth }: Block): Divider[] =>
 
 const CEO_SEAT = seatAt(1, 1, RIGHT);
 const CAFE_CHAIRS = [seatAt(12, 2, DOWN), seatAt(12, 4, UP)];
+/** Around the meeting table, the CEO's side first. */
+const MEETING_CHAIRS = [
+  ...[5, 6, 7].map((x) => seatAt(x, 1, DOWN)),
+  ...[5, 6, 7].map((x) => seatAt(x, 4, UP)),
+];
 const CHAIRS = [
   CEO_SEAT,
   // Whoever comes to talk to the CEO.
   seatAt(3, 1, LEFT),
   seatAt(3, 2, LEFT),
-  ...[5, 6, 7].map((x) => seatAt(x, 1, DOWN)),
-  ...[5, 6, 7].map((x) => seatAt(x, 4, UP)),
-  seatAt(4, 2, RIGHT),
-  seatAt(8, 2, LEFT),
+  ...MEETING_CHAIRS,
   ...CAFE_CHAIRS,
   // At the reception.
   seatAt(3, 5, DOWN),
@@ -278,7 +282,8 @@ export function planBuilding(teams: TeamSize[]): BuildingPlan {
     dividers: [
       ...[CEO_OFFICE, MEETING_ROOM, CAFETERIA].flatMap(besides),
       ...frontOf(CEO_OFFICE, 2),
-      ...frontOf(MEETING_ROOM, 0),
+      // Open in front of the chairs, so that all of them can be reached from the hall.
+      ...frontOf(MEETING_ROOM, 0).filter(({ x }) => x === MEETING_ROOM.x + MEETING_ROOM.width - 1),
       ...separators,
       ...areas.flatMap(({ dividers }) => dividers),
     ],
@@ -296,6 +301,7 @@ export function planBuilding(teams: TeamSize[]): BuildingPlan {
       ...[2, ...windowsOnTheLeft].map((along) => ({ side: "left", along, sprite: "window" }) as const),
       { side: "left", along: AREAS_START - 1, sprite: "door" },
     ],
+    meetingSeats: MEETING_CHAIRS,
     leisure: [...SHARED_LEISURE, ...(nook?.leisure ?? [])],
   };
 }

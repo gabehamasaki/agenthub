@@ -34,6 +34,8 @@ export interface RoomMember {
   isAsking: boolean;
   /** Left the desk for a break because its chat got full. */
   isResting: boolean;
+  /** Sits at the meeting table: the owner is in a meeting with them. */
+  isInMeeting?: boolean;
   /** What the member is doing now, in the words shown to the user. */
   status: string;
   /** Picks the picture of the balloon over the head while working. */

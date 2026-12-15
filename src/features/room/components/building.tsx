@@ -243,10 +243,11 @@ function useScene(
 ) {
   const step = useEffectEvent((actors: Actor[], seconds: number) =>
     actors.forEach((actor, index) => {
-      const { isWorking, isAsking, isResting } = members[index];
+      const { isWorking, isAsking, isResting, isInMeeting } = members[index];
+      const meetingSeat = isInMeeting ? plan.meetingSeats[members.slice(0, index).filter((member) => member.isInMeeting).length] : undefined;
       const taken = actors.filter((other) => other !== actor).map(({ spot }) => spot);
       const mayStroll = actors.filter(({ path }) => path.length > 0).length < MOST_STROLLING;
-      const surroundings = { plan, seat: plan.seats[index], taken, mayStroll, isResting, random: Math.random };
+      const surroundings = { plan, seat: plan.seats[index], taken, mayStroll, isResting, meetingSeat, random: Math.random };
       const moved = stepActor(actor, isWorking, seconds, surroundings);
       // Waiting for an answer, the hands leave the keyboard.
       actors[index] = isAsking && moved.motion === "work" ? { ...moved, motion: "sit" } : moved;
