@@ -245,7 +245,7 @@ impl VoiceKit {
             beam_size: 5,
             patience: -1.0,
         };
-        self.run_whisper(audio, beam_search).await
+        self.run_whisper(audio, beam_search, threads()).await
     }
 
     /// A quick guess at the recording so far, shown while the user is still speaking. Only the
@@ -253,7 +253,7 @@ impl VoiceKit {
     /// talks.
     pub async fn transcribe_draft(&self, mut audio: Vec<f32>) -> Result<String, VoiceError> {
         audio.drain(..audio.len().saturating_sub(DRAFT_SAMPLES));
-        self.run_whisper(audio, SamplingStrategy::Greedy { best_of: 1 })
+        self.run_whisper(audio, SamplingStrategy::Greedy { best_of: 1 }, draft_threads())
             .await
     }
 
@@ -261,6 +261,7 @@ impl VoiceKit {
         &self,
         mut audio: Vec<f32>,
         strategy: SamplingStrategy,
+        threads: i32,
     ) -> Result<String, VoiceError> {
         let context = self.whisper()?;
         // Whisper skips anything under a second, so a quick "sim" would come back as nothing heard.
@@ -272,7 +273,7 @@ impl VoiceKit {
             let mut params = FullParams::new(strategy);
             params.set_language(Some("pt"));
             params.set_initial_prompt(DICTATION_PROMPT);
-            params.set_n_threads(threads());
+            params.set_n_threads(threads);
             params.set_print_progress(false);
             params.set_print_realtime(false);
             params.set_print_timestamps(false);
@@ -381,6 +382,12 @@ fn remove_if_present(file: &Path) -> io::Result<()> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
+}
+
+/// A draft is only a guess, repeated every couple of seconds: half the processor, so that the
+/// app and the user's other programs keep running smoothly while they talk.
+fn draft_threads() -> i32 {
+    (threads() / 2).clamp(1, 4)
 }
 
 fn threads() -> i32 {

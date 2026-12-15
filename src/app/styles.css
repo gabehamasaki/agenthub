@@ -1312,6 +1312,29 @@ pre {
   min-width: 0;
 }
 
+.zoom-controls {
+  position: absolute;
+  top: 16px;
+  /* The panel on the right covers the last 28px of the room. */
+  right: 44px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  background: var(--window);
+  box-shadow:
+    0 -3px var(--line),
+    0 3px var(--line),
+    -3px 0 var(--line),
+    3px 0 var(--line);
+}
+
+.zoom-controls .button {
+  min-width: 40px;
+  padding: 2px 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
 .room-canvas {
   position: absolute;
   inset: 0;
@@ -1706,6 +1729,17 @@ pre {
 
 .context-ring .over {
   stroke: var(--danger);
+}
+
+.nameplate .engine {
+  font-size: 13px;
+}
+
+.nameplate .engine .provider-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
 }
 
 .nameplate .activity {
@@ -2266,6 +2300,12 @@ dialog.window:not([open]) {
   padding: 72px 24px 124px;
   overflow: auto;
   scrollbar-width: none;
+  cursor: grab;
+}
+
+.room[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .room-floor {
@@ -2994,7 +3034,7 @@ dialog.window:not([open]) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(360px, calc(100% - 40px));
+  width: min(420px, calc(100% - 40px));
 }
 
 .work-alert {
@@ -3003,6 +3043,12 @@ dialog.window:not([open]) {
   gap: 6px;
   background: var(--window);
   box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+}
+
+.work-alert-message {
+  max-height: 40vh;
+  overflow-y: auto;
+  color: var(--text);
 }
 
 .work-alert p {
