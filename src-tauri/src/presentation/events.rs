@@ -1,7 +1,9 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::dto::{ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, ProviderDto, TaskDto};
+use super::dto::{
+    ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, ProviderDto, TaskDto, WorkItemDto,
+};
 use crate::{
     application::ports::{LiveAgent, OfficeEvents},
     domain::{
@@ -11,6 +13,7 @@ use crate::{
         project::{Project, ProjectId},
         seat::Seat,
         task::Task,
+        work_item::WorkItem,
     },
     infrastructure::models::CachedModels,
 };
@@ -50,6 +53,10 @@ impl OfficeEvents for TauriEvents {
 
     fn proposal_changed(&self, project_id: ProjectId) {
         self.emit("proposal-changed", project_id.0);
+    }
+
+    fn work_item_changed(&self, item: &WorkItem) {
+        self.emit("work-item-changed", WorkItemDto::from(item));
     }
 }
 
