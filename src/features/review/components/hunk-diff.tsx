@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 import { showContextMenu } from "../../../lib/context-menu";
 import { type ReviewComment, useAddComment } from "../api/review";
 import { isOutdated, numberOf, quoteLines, rowsOf, type Side, sideOf } from "../utils/comment-anchor";
@@ -23,6 +23,7 @@ interface HunkDiffProps {
 
 export function HunkDiff({ projectId, path, text, truncated, comments }: HunkDiffProps) {
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [anchor, setAnchor] = useState<number | null>(null);
   const add = useAddComment(projectId);
   const diff = parseUnifiedDiff(text);
   if (diff.kind === "binary") return <p className="review-note">Arquivo binário: não há o que mostrar linha a linha.</p>;
@@ -31,6 +32,19 @@ export function HunkDiff({ projectId, path, text, truncated, comments }: HunkDif
   const rows = rowsOf(diff.hunks);
   const lost = comments.filter((comment) => isOutdated(comment, rows));
   const located = comments.filter((comment) => !lost.includes(comment));
+
+  function startDrag(row: DiffRow, event: MouseEvent) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    choose(row, event.shiftKey);
+    setAnchor(event.shiftKey && selection?.side === sideOf(row) ? null : numberOf(row));
+  }
+
+  function dragOver(row: DiffRow) {
+    if (anchor === null || selection?.side !== sideOf(row)) return;
+    const line = numberOf(row);
+    setSelection({ side: selection.side, first: Math.min(anchor, line), last: Math.max(anchor, line) });
+  }
 
   function choose(row: DiffRow, extend: boolean) {
     const side = sideOf(row);
@@ -57,7 +71,7 @@ export function HunkDiff({ projectId, path, text, truncated, comments }: HunkDif
   }
 
   return (
-    <div className="hunk-diff">
+    <div className="hunk-diff" onMouseUp={() => setAnchor(null)} onMouseLeave={() => setAnchor(null)}>
       {diff.hunks.map((hunk, index) => (
         <table key={index}>
           <caption>{hunk.header}</caption>
@@ -72,8 +86,9 @@ export function HunkDiff({ projectId, path, text, truncated, comments }: HunkDif
                   key={rowIndex}
                   data-line={row.type}
                   data-selected={isSelected(row)}
-                  title="Clique para comentar. Shift+clique estende a seleção."
-                  onClick={(event) => choose(row, event.shiftKey)}
+                  title="Clique para comentar. Arraste ou Shift+clique para selecionar várias linhas."
+                  onMouseDown={(event) => startDrag(row, event)}
+                  onMouseEnter={() => dragOver(row)}
                   onContextMenu={(event) =>
                     showContextMenu(event, [
                       { label: "Comentar esta linha", onSelect: () => choose(row, false) },

@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Na aba Revisão, arraste o mouse sobre várias linhas do diff para comentar um trecho de uma vez (Shift+clique continua estendendo a seleção).
+
 ## [1.12.0] - 2026-12-15
 
 ### Adicionado
