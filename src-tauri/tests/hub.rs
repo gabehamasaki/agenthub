@@ -24,6 +24,7 @@ use agenthub_lib::{
         repositories::{AgentRepository, ProjectRepository, ProposalRepository, TaskRepository},
         seat::Seat,
         task::Task,
+        work_item::WorkItem,
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -83,6 +84,9 @@ impl OfficeEvents for RecordedEvents {
     }
     fn proposal_changed(&self, _: ProjectId) {
         self.0.lock().unwrap().push("proposal");
+    }
+    fn work_item_changed(&self, _: &WorkItem) {
+        self.0.lock().unwrap().push("work item");
     }
 }
 
@@ -197,7 +201,14 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
     assert_eq!(names(&office.ceo), TOOL_NAMES);
     assert_eq!(
         names(&office.zeca),
-        ["view_project", "list_files", "use_skill"]
+        [
+            "view_project",
+            "list_files",
+            "use_skill",
+            "list_work_items",
+            "create_work_item",
+            "update_work_item"
+        ]
     );
 
     let hire = json!({ "agents": [person("qa", None)] });
@@ -510,4 +521,75 @@ async fn an_edited_skill_reaches_the_agent_until_it_is_reset() {
         save_prompt(&*office.db, "ghost", "x"),
         Err(PromptError::NotFound(_))
     ));
+}
+
+#[tokio::test]
+async fn managers_plan_on_the_board_and_pass_cards_on() {
+    let office = Office::open(true);
+    let epic = json!({ "kind": "epic", "title": "Checkout" });
+    assert_eq!(
+        office
+            .call(&office.ceo, "create_work_item", epic)
+            .await
+            .unwrap(),
+        "Created card #1."
+    );
+    let story = json!({
+        "kind": "story",
+        "title": "Pagar com Pix",
+        "description": "QR code na tela.",
+        "parent": 1,
+        "assignee": "Zeca",
+    });
+    office
+        .call(&office.ceo, "create_work_item", story)
+        .await
+        .unwrap();
+    let to_the_ceo = json!({ "kind": "task", "title": "Revisar", "assignee": "Bento" });
+    refusal(
+        office
+            .call(&office.zeca, "create_work_item", to_the_ceo)
+            .await,
+    );
+    let orphan = json!({ "kind": "subtask", "title": "Testes" });
+    refusal(office.call(&office.zeca, "create_work_item", orphan).await);
+
+    let task = json!({ "to": "Zeca", "task": "Implemente o Pix.", "item": 2 });
+    office
+        .call(&office.ceo, "delegate_task", task)
+        .await
+        .unwrap();
+    let card = office
+        .call(&office.zeca, "list_work_items", json!({ "number": 2 }))
+        .await
+        .unwrap();
+    assert!(card.contains("\"status\": \"in_progress\""), "{card}");
+    assert!(card.contains("\"reporter\": \"Bento\""), "{card}");
+
+    let finished = json!({ "number": 2, "status": "done" });
+    office
+        .call(&office.zeca, "update_work_item", finished)
+        .await
+        .unwrap();
+    let epic_of_the_ceo = json!({ "number": 1, "status": "done" });
+    refusal(
+        office
+            .call(&office.zeca, "update_work_item", epic_of_the_ceo)
+            .await,
+    );
+    let board = office
+        .call(&office.zeca, "list_work_items", json!({}))
+        .await
+        .unwrap();
+    assert!(board.contains("\"status\": \"done\""), "{board}");
+    assert_eq!(
+        *office.events.0.lock().unwrap(),
+        [
+            "work item",
+            "work item",
+            "work item",
+            "delegation",
+            "work item"
+        ]
+    );
 }
