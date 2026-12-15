@@ -24,6 +24,7 @@ Testado em 2026-12-14 com `claude-agent-acp` 0.117.1 (Claude Code 2.1.346) e `ag
 - **Títulos de ferramenta** podem faltar em `tool_call_update`. Guardar o último título por `toolCallId`.
 - **Notificações extras** (`quota/status_update`, `auth/status_update`) devem ser ignoradas sem erro.
 - **Uso de contexto.** Os dois mandam `usage_update` com `used` e `size`. O Antigravity envia `used: 0` primeiro; ignorar.
+- **Tokens gastos.** O Claude (adaptador 0.117.1) manda, na resposta de cada `session/prompt`, `_meta.quota.model_usage`: tokens do turno por modelo (input, output, cache read como `cachedInputTokens`, cache write), subagentes incluídos. O `usage_update` traz também `cost`, o custo acumulado da sessão em USD. O Antigravity não foi conferido; o app lê o `usage` do protocolo, se vier, e o põe no modelo do agente.
 - **Um processo por turno.** Abrir o processo e retomar a sessão leva de 1 a 1,5 s. Como o processo morre no fim do turno, comandos em segundo plano morreriam junto: o Claude roda com `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, e aí executa em primeiro plano.
 - **Pasta do processo.** O Antigravity descreve arquivos relativos à pasta onde o processo nasceu, não ao `cwd` da sessão. Iniciar o processo na pasta do projeto.
 - **Sessão inexistente** ao retomar: erro `-32002` no Claude e `-32603` no Antigravity.

@@ -15,13 +15,16 @@ use crate::{
     domain::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
-        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+        conversation::{
+            Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
+        },
         hiring::{Candidate, NewMember, Proposal},
         outfit::Outfit,
         project::Project,
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
+        usage::DailySpend,
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
@@ -274,6 +277,7 @@ pub struct AgentDto {
     team_id: Option<Uuid>,
     name: String,
     role_title: String,
+    area: Option<String>,
     instructions: String,
     /// Always set, as the voice: an agent without a chosen one has it picked by the app.
     outfit: &'static str,
@@ -291,6 +295,7 @@ impl From<Agent> for AgentDto {
             team_id: agent.team_id().map(|id| id.0),
             name: profile.name,
             role_title: profile.role_title,
+            area: profile.area,
             instructions: profile.instructions,
             outfit: agent.outfit().key(),
             provider: profile.provider.into(),
@@ -324,6 +329,7 @@ pub struct CandidateDto {
     id: String,
     name: String,
     role_title: String,
+    area: Option<String>,
     instructions: String,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
@@ -342,6 +348,7 @@ impl From<Candidate> for CandidateDto {
             id: key,
             name: profile.name,
             role_title: profile.role_title,
+            area: profile.area,
             instructions: profile.instructions,
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
@@ -383,6 +390,8 @@ pub struct AgentInput {
 pub struct ProfileInput {
     name: String,
     role_title: String,
+    #[serde(default)]
+    area: Option<String>,
     instructions: String,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
@@ -396,6 +405,7 @@ impl From<ProfileInput> for AgentProfile {
         Self {
             name: input.name,
             role_title: input.role_title,
+            area: input.area,
             instructions: input.instructions,
             outfit: input.outfit.map(|OutfitDto(outfit)| outfit),
             provider: input.provider.into(),
@@ -528,11 +538,43 @@ enum EntryContentDto {
         tool_kind: ToolKindDto,
         title: String,
         status: ToolStatusDto,
+        changes: Vec<FileChangeDto>,
     },
     ChatLost,
     Handoff {
         note: String,
     },
+    Plan {
+        steps: Vec<PlanStepDto>,
+    },
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlanStepDto {
+    text: String,
+    status: StepStatusDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum StepStatusDto {
+    Pending,
+    InProgress,
+    Completed,
+}
+
+impl From<&PlanStep> for PlanStepDto {
+    fn from(step: &PlanStep) -> Self {
+        Self {
+            text: step.text.clone(),
+            status: match step.status {
+                StepStatus::Pending => StepStatusDto::Pending,
+                StepStatus::InProgress => StepStatusDto::InProgress,
+                StepStatus::Completed => StepStatusDto::Completed,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -584,7 +626,9 @@ impl EntryDto {
                     kind,
                     title,
                     status,
+                    changes,
                 } => EntryContentDto::Tool {
+                    changes: changes.iter().map(Into::into).collect(),
                     tool_kind: (*kind).into(),
                     title: title.clone(),
                     status: match status {
@@ -595,6 +639,9 @@ impl EntryDto {
                 },
                 EntryContent::ChatLost => EntryContentDto::ChatLost,
                 EntryContent::Handoff(note) => EntryContentDto::Handoff { note: note.clone() },
+                EntryContent::Plan(steps) => EntryContentDto::Plan {
+                    steps: steps.iter().map(Into::into).collect(),
+                },
             },
         }
     }
@@ -626,7 +673,26 @@ struct PermissionDto {
     tool_kind: ToolKindDto,
     title: String,
     detail: Option<String>,
+    changes: Vec<FileChangeDto>,
     options: Vec<PermissionOptionDto>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileChangeDto {
+    path: String,
+    old_text: Option<String>,
+    new_text: String,
+}
+
+impl From<&FileChange> for FileChangeDto {
+    fn from(change: &FileChange) -> Self {
+        Self {
+            path: change.path.clone(),
+            old_text: change.old_text.clone(),
+            new_text: change.new_text.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -672,6 +738,7 @@ impl From<&PendingPermission> for PermissionDto {
             tool_kind: permission.question.tool_kind.into(),
             title: permission.question.title.clone(),
             detail: permission.question.detail.clone(),
+            changes: permission.question.changes.iter().map(Into::into).collect(),
             options: permission.question.options.iter().map(Into::into).collect(),
         }
     }
@@ -715,6 +782,41 @@ impl ContextUsageDto {
             agent_id: seat.agent_id.0,
             used_tokens: context.map(|context| context.used_tokens),
             limit_tokens: context.map(ContextUsage::limit_tokens),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailySpendDto {
+    day: String,
+    project_id: Uuid,
+    project_name: String,
+    agent_id: Uuid,
+    agent_name: String,
+    model: String,
+    input_tokens: u64,
+    output_tokens: u64,
+    cache_read_tokens: u64,
+    cache_write_tokens: u64,
+    /// Millionths of a dollar at API prices; `None` for a model without a known price.
+    estimated_cost_micros: Option<u64>,
+}
+
+impl From<DailySpend> for DailySpendDto {
+    fn from(daily: DailySpend) -> Self {
+        Self {
+            estimated_cost_micros: daily.spend.estimated_cost_micros(),
+            day: daily.day,
+            project_id: daily.project_id.0,
+            project_name: daily.project_name,
+            agent_id: daily.agent_id.0,
+            agent_name: daily.agent_name,
+            model: daily.spend.model,
+            input_tokens: daily.spend.input_tokens,
+            output_tokens: daily.spend.output_tokens,
+            cache_read_tokens: daily.spend.cache_read_tokens,
+            cache_write_tokens: daily.spend.cache_write_tokens,
         }
     }
 }
