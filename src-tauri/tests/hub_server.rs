@@ -55,10 +55,6 @@ impl Delegation for Silence {
     fn delegate_task(&self, _: Seat, _: AgentId, _: &str) -> Result<(), TaskRunnerError> {
         Ok(())
     }
-
-    fn start_task(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
-        Ok(())
-    }
 }
 
 impl TurnObserver for Silence {

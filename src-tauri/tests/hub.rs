@@ -101,11 +101,6 @@ impl Delegation for RecordedEvents {
         self.0.lock().unwrap().push("delegation");
         Ok(())
     }
-
-    fn start_task(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
-        self.0.lock().unwrap().push("start");
-        Ok(())
-    }
 }
 
 struct Office {
@@ -861,7 +856,7 @@ async fn a_card_assigned_to_someone_else_puts_them_to_work() {
 
     assert_eq!(
         *office.events.0.lock().unwrap(),
-        ["work item", "work item", "start", "work item"]
+        ["work item", "work item", "delegation", "work item"]
     );
     let list = office
         .call(&office.ceo, "list_work_items", json!({ "number": 2 }))
