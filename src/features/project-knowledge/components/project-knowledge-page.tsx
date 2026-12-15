@@ -1,4 +1,6 @@
 import { useState } from "react";
+import type { Agent } from "../../agents/types/agent";
+import { useAssignTask } from "../../conversation/api/conversation";
 import { MemoryBrain } from "./memory-brain";
 import {
   useDeleteMemory,
@@ -13,12 +15,29 @@ import {
 type Selection = { kind: "memory" | "skill"; key: string | null };
 type View = "list" | "brain";
 
+/**
+ * For a project that is already under way and cannot go through the onboarding again: the CEO
+ * studies it and fills the memory and the skills. It leaves hiring to the onboarding.
+ */
+const STUDY_REQUEST =
+  "Este projeto já está em andamento. Estude o código e atualize a memória do time. Antes, chame " +
+  "recall para ver o que já existe e não duplicar. Grave ou reescreva a nota \"Mapa do projeto\" " +
+  "(stack, pastas principais, como rodar o build e os testes, pontos de entrada) e acrescente uma " +
+  "nota por convenção ou decisão que valha não ser descoberta de novo. Se o projeto tem " +
+  "procedimentos que se repetem, como deploy, release ou testes, crie skills do projeto com " +
+  "create_skill. Não contrate ninguém e não implemente nada. Termine dizendo, em até cinco linhas, " +
+  "o que guardou.";
+
 interface ProjectKnowledgePageProps {
   projectId: string;
+  /** Absent until the CEO exists. */
+  ceo: Agent | null;
+  /** Opens the conversation with the CEO. */
+  onAsked: () => void;
 }
 
 /** What the agents know about this project: the notes they keep and the skills the owner taught. */
-export function ProjectKnowledgePage({ projectId }: ProjectKnowledgePageProps) {
+export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowledgePageProps) {
   const memories = useMemories(projectId);
   const skills = useProjectSkills(projectId);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -32,6 +51,7 @@ export function ProjectKnowledgePage({ projectId }: ProjectKnowledgePageProps) {
       <aside className="window document-list">
         <h2 className="window-title">Memória e skills</h2>
         {error && <p className="error">{error.message}</p>}
+        {ceo && <StudyRequest projectId={projectId} ceo={ceo} onAsked={onAsked} />}
         <div className="view-toggle" role="group" aria-label="Como ver a memória">
           {(["list", "brain"] as const).map((option) => (
             <button
@@ -241,5 +261,28 @@ function SkillForm({ projectId, name: savedName, onClose }: SkillFormProps) {
         )}
       </div>
     </form>
+  );
+}
+
+function StudyRequest({ projectId, ceo, onAsked }: { projectId: string; ceo: Agent; onAsked: () => void }) {
+  const assignTask = useAssignTask(projectId, ceo.id);
+
+  return (
+    <div className="study-request">
+      <button
+        type="button"
+        className="button primary"
+        disabled={assignTask.isPending}
+        onClick={() => assignTask.mutate(STUDY_REQUEST, { onSuccess: onAsked })}
+      >
+        Pedir a {ceo.name} que estude o projeto
+      </button>
+      <small>Ele lê o código e preenche a memória e as skills, sem contratar ninguém.</small>
+      {assignTask.error && (
+        <p className="error" role="alert">
+          {assignTask.error.message}
+        </p>
+      )}
+    </div>
   );
 }
