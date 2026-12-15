@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa (Adicionado, Alterado, Corrigido, Desempenho). Ao lançar, renomeie essa seção para `## [X.Y.Z] - AAAA-MM-DD`: o texto dela vira o corpo da release no GitHub.
 
+### Alterado
+
+- A aba Revisão ficou mais clara: o diff mostra um "+" para comentar ao passar o mouse, os comentários viram cartões, os arquivos ganham letra de status e barra de +/- e a caixa de commit, com Pull e Push, fica fixa embaixo da lista.
+
 ## [Não lançado]
 
 ## [1.14.1] - 2026-12-15

@@ -4023,3 +4023,138 @@ dialog.window:not([open]) {
   overflow: auto;
   white-space: pre-wrap;
 }
+
+.file-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-kind {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  font: 11px/1 var(--display);
+}
+
+.file-kind[data-kind="added"] {
+  color: var(--code-value);
+}
+
+.file-kind[data-kind="modified"] {
+  color: var(--code-name);
+}
+
+.file-kind[data-kind="deleted"] {
+  color: var(--danger-text);
+}
+
+.change-bar {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.change-bar i {
+  width: 12px;
+  height: 6px;
+}
+
+.change-bar i[data-kind="added"] {
+  background: var(--code-value);
+}
+
+.change-bar i[data-kind="removed"] {
+  background: var(--danger);
+}
+
+.git-panel {
+  display: grid;
+  gap: 8px;
+  margin: 0 -14px -8px;
+  padding: 10px 14px 12px;
+  border-top: 3px solid var(--line);
+  background: var(--bar);
+}
+
+.git-panel label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.git-panel textarea {
+  font: 13px/1.4 system-ui, sans-serif;
+  resize: vertical;
+}
+
+.git-sync {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hunk-diff tr[data-line] .number:first-child {
+  position: relative;
+}
+
+.hunk-diff tr[data-line]:hover .code {
+  box-shadow: inset 3px 0 var(--lamp);
+}
+
+.hunk-diff tr[data-line]:hover .number:first-child::before {
+  content: "+";
+  position: absolute;
+  left: 0;
+  padding: 0 5px;
+  background: var(--lamp);
+  color: var(--on-lamp);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.hunk-diff tr[data-line="added"] .number {
+  background: color-mix(in srgb, var(--code-value) 30%, transparent);
+}
+
+.hunk-diff tr[data-line="removed"] .number {
+  background: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.hunk-diff .comment-row td {
+  padding: 8px 12px 8px 20px;
+}
+
+.comment {
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-left: 6px solid var(--lamp);
+  background: var(--well);
+}
+
+.comment-form {
+  padding: 8px 12px;
+  border: 2px solid var(--lamp);
+  background: var(--well);
+}
+
+.document-list:has(.git-panel) {
+  overflow: hidden;
+}
+
+.document-list:has(.git-panel) ul {
+  min-height: 0;
+  overflow: auto;
+}
+
+.git-panel {
+  flex: none;
+}
+
+.hunk-diff tr[data-line] .number:first-child {
+  padding-left: 22px;
+}
