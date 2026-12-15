@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.27.0] - 2026-12-15
+
 ## [1.26.0] - 2026-12-15
 
 ### Adicionado
