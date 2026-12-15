@@ -506,7 +506,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             root.id(),
             EntryContent::Text(format!(
                 "Parei o ciclo: ele já custou cerca de {} (estimado), no limite de {} do projeto. \
-                 Suba o limite nos ajustes do projeto e peça de novo para continuar.",
+                 Continue com o botão abaixo, que sobe o limite em 50%, ou ajuste o limite nos detalhes do projeto.",
                 format_dollars(spent),
                 format_dollars(cap),
             )),

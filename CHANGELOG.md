@@ -10,7 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
 ### Adicionado
 
-- Limite de custo por ciclo, opcional e por projeto (nos detalhes do projeto, desligado por padrão): quando o custo estimado do ciclo chega no limite, o ciclo para e avisa na conversa de quem recebeu o pedido. Para continuar, suba o limite e peça de novo.
+- Limite de custo por ciclo, opcional e por projeto (nos detalhes do projeto, desligado por padrão): quando o custo estimado do ciclo chega no limite, o ciclo para e avisa na conversa de quem recebeu o pedido. A mensagem de parada tem o botão "Continuar com o limite 50% maior", que sobe o limite e reenvia o pedido.
 
 ### Adicionado
 
