@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.31.0] - 2026-12-15
+
 ### Adicionado
 
 - Renovação de contexto sob demanda: o botão "Renovar agora os ociosos" nos detalhes do projeto e o botão de renovar no painel de cada agente trocam o chat por uma nota na hora (só de quem está ocioso). A renovação automática agora é por projeto (desligado, 10%, 25% ou 50% do contexto) e o padrão caiu de 50% para 25%.
