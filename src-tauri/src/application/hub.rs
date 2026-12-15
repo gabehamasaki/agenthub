@@ -226,16 +226,22 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .iter()
             .find(|member| member.profile().name == input.to)
             .ok_or_else(|| HubError::Refused(format!("{} does not report to you", input.to)))?;
-        let mut description = input.task.clone();
-        if let Some(number) = input.item {
-            let item = self.take_work_item(project, number, assignee)?;
-            description = format!(
-                "{description}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com \
-                 update_work_item quando terminar.",
-                item.number(),
-                item.title()
-            );
-        }
+        // Planning comes first: no work is passed on without a card that plans it.
+        let number = input.item.ok_or_else(|| {
+            HubError::Refused(
+                "plan it on the board first: create the card with create_work_item and pass its \
+                 number in item"
+                    .into(),
+            )
+        })?;
+        let item = self.take_work_item(project, number, assignee)?;
+        let description = format!(
+            "{}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com update_work_item quando \
+             terminar.",
+            input.task,
+            item.number(),
+            item.title()
+        );
         self.delegation
             .delegate_task(Seat::of(agent, project), assignee.id(), &description)
             .map_err(|error| match error {
@@ -627,10 +633,10 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
                 "item": {
                     "type": "integer",
                     "description": "Number of the board's card that this task carries out. The \
-                                    card goes to them, in progress",
+                                    card goes to them, in progress. Create the card first",
                 },
             },
-            "required": ["to", "task"],
+            "required": ["to", "task", "item"],
         }),
     }
 }
