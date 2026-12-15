@@ -310,7 +310,10 @@ pub fn summarize_log(log: &str) -> LogSummary {
             } else {
                 &mut summary.warnings
             };
-            if !list.iter().any(|known| known == trimmed) {
+            if !list
+                .iter()
+                .any(|known| known.split(" | at:").next() == Some(trimmed))
+            {
                 list.push(trimmed.to_owned());
             }
             continue;
