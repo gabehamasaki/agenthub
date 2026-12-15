@@ -858,9 +858,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     fn recall(&self, project: &Project, input: RecallInput) -> Result<String, HubError> {
         if let Some(title) = input.title {
             let memory = self.store.find_memory(project.id(), title.trim())?;
-            return memory
-                .map(|memory| memory.body().to_owned())
-                .ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")));
+            let memory =
+                memory.ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")))?;
+            self.store.record_recall(project.id(), memory.title())?;
+            return Ok(memory.body().to_owned());
         }
         let memories = self.store.memories_of(project.id())?;
         if memories.is_empty() {

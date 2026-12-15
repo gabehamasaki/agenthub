@@ -3,10 +3,10 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
+    gender::Gender,
     outfit::Outfit,
     repositories::{AgentRepository, RepositoryError},
     team::TeamId,
-    gender::Gender,
     voice::Voice,
 };
 

@@ -21,6 +21,15 @@ pub struct Memory {
     title: String,
     body: String,
     author_id: Option<AgentId>,
+    usage: MemoryUsage,
+}
+
+/// When the note was last written or consulted, as stored (UTC, ISO 8601).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MemoryUsage {
+    pub recall_count: u32,
+    pub last_recalled_at: Option<String>,
+    pub updated_at: String,
 }
 
 impl Memory {
@@ -37,13 +46,14 @@ impl Memory {
         if body.is_empty() {
             return Err(MemoryError::BlankBody);
         }
-        Ok(Self {
-            id: MemoryId(Uuid::new_v4()),
+        Ok(Self::restore(
+            MemoryId(Uuid::new_v4()),
             project_id,
-            title: title.into(),
-            body: body.into(),
+            title.into(),
+            body.into(),
             author_id,
-        })
+            MemoryUsage::default(),
+        ))
     }
 
     pub fn restore(
@@ -52,6 +62,7 @@ impl Memory {
         title: String,
         body: String,
         author_id: Option<AgentId>,
+        usage: MemoryUsage,
     ) -> Self {
         Self {
             id,
@@ -59,6 +70,7 @@ impl Memory {
             title,
             body,
             author_id,
+            usage,
         }
     }
 
@@ -80,6 +92,10 @@ impl Memory {
 
     pub fn author_id(&self) -> Option<AgentId> {
         self.author_id
+    }
+
+    pub fn usage(&self) -> &MemoryUsage {
+        &self.usage
     }
 }
 

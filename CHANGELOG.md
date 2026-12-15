@@ -12,9 +12,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Ferramenta `report_back`: quem recebe uma tarefa de um colega entrega o relatório em campos fixos (feito, ficou de fora, para conferir, riscos), e quem delegou lê esse relatório, em vez de adivinhar pela última mensagem do chat. Sem relatório, continua valendo a última mensagem.
 
+## [1.16.0] - 2026-12-15
+
 ### Alterado
 
 - O pedido que um agente recebe de um colega agora vem montado pelo app, dizendo quem passou a tarefa, qual card ela carrega e o que fazer, em vez de parecer uma mensagem solta do usuário. Nova skill `reporte` ensina o formato da última mensagem (Feito, Ficou de fora, Para conferir, Riscos e dúvidas), que é a única que quem delegou lê.
+- A memória do projeto passa a contar quantas vezes e quando cada nota foi consultada pelos agentes, e a lista de notas informa quem a escreveu.
 
 ## [1.15.0] - 2026-12-15
 

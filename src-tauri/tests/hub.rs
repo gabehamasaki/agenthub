@@ -23,7 +23,10 @@ use agenthub_lib::{
         conversation::Entry,
         hiring::{Candidate, NewMember},
         project::{Project, ProjectId},
-        repositories::{AgentRepository, ProjectRepository, ProposalRepository, TaskRepository},
+        repositories::{
+            AgentRepository, MemoryRepository, ProjectRepository, ProposalRepository,
+            TaskRepository,
+        },
         seat::Seat,
         task::Task,
         work_item::{WorkItem, WorkItemId},
@@ -411,6 +414,15 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
             .unwrap(),
         "Rode pnpm ship."
     );
+
+    office
+        .call(&office.zeca, "recall", text.clone())
+        .await
+        .unwrap();
+    let memories = office.db.memories_of(office.project.id()).unwrap();
+    assert_eq!(memories[0].usage().recall_count, 2);
+    assert!(memories[0].usage().last_recalled_at.is_some());
+    assert_eq!(memories[0].author_id(), Some(office.zeca.id()));
 
     let blank = json!({ "title": " ", "text": "x" });
     refusal(office.call(&office.zeca, "remember", blank).await);

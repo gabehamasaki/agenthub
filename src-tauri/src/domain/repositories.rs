@@ -106,6 +106,8 @@ pub trait MemoryRepository {
     ) -> Result<Option<Memory>, RepositoryError>;
     /// By title.
     fn memories_of(&self, project_id: ProjectId) -> Result<Vec<Memory>, RepositoryError>;
+    /// Counts a consultation of the memory with this title, if there is one.
+    fn record_recall(&self, project_id: ProjectId, title: &str) -> Result<(), RepositoryError>;
     /// Whether there was one to delete.
     fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError>;
 }
