@@ -383,6 +383,31 @@ textarea {
   padding-top: 6px;
 }
 
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.choices .button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  max-width: 100%;
+  text-align: left;
+}
+
+.choices .button small {
+  font-size: 12px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.choices > small {
+  color: var(--soft);
+}
+
 .steps {
   display: grid;
   gap: 6px;
