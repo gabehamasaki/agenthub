@@ -2,8 +2,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use super::dto::{
-    AttachmentDto, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, ProviderDto, TaskDto,
-    WorkItemDto,
+    AttachmentDto, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, ProviderDto,
+    SessionCostDto, TaskDto, WorkItemDto,
 };
 use crate::{
     application::ports::{LiveAgent, OfficeEvents},
@@ -48,6 +48,13 @@ impl OfficeEvents for TauriEvents {
 
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>) {
         self.emit("context-changed", ContextUsageDto::new(seat, context));
+    }
+
+    fn session_cost_changed(&self, seat: Seat, cost_micros: u64) {
+        self.emit(
+            "session-cost-changed",
+            SessionCostDto::new(seat, cost_micros),
+        );
     }
 
     fn project_changed(&self, project: &Project) {
