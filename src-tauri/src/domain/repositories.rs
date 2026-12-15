@@ -9,7 +9,7 @@ use super::{
     seat::Seat,
     task::{Task, TaskId},
     team::{Team, TeamId},
-    usage::TokenSpend,
+    usage::{DailySpend, TokenSpend},
     work_item::{WorkItem, WorkItemId},
 };
 
@@ -107,4 +107,11 @@ pub trait WorkItemRepository {
 pub trait UsageRepository {
     /// Records what a turn spent, dated now.
     fn record_spend(&self, seat: Seat, spends: &[TokenSpend]) -> Result<(), RepositoryError>;
+    /// Summed by day, project, agent and model. `days` counts back from now; `None` reads
+    /// everything. Days begin at midnight `utc_offset_minutes` away from UTC.
+    fn daily_spends(
+        &self,
+        days: Option<u32>,
+        utc_offset_minutes: i32,
+    ) -> Result<Vec<DailySpend>, RepositoryError>;
 }
