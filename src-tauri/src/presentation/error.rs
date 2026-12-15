@@ -237,6 +237,8 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::NotWorking
             | TaskRunnerError::NotSubordinate
             | TaskRunnerError::TooManyDelegations => "delegationRefused",
+            TaskRunnerError::NoCommitMessage => "noCommitMessage",
+            TaskRunnerError::Runtime(error) => return error.into(),
             TaskRunnerError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)

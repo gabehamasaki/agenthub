@@ -27,6 +27,46 @@ pub fn pull(folder: &Path) -> Result<(), GitError> {
     Ok(())
 }
 
+/// What a commit of everything would hold, for whoever writes its message: the summary, the diff
+/// cut at `MAX_CHANGES_BYTES` and the new files, which `git diff` does not show.
+pub fn describe_changes(folder: &Path) -> Result<String, GitError> {
+    // Before the first commit there is no `HEAD` to compare with, and everything is new.
+    let diff =
+        capture(folder, &["diff", "HEAD", "--stat", "--patch", "--no-color"]).unwrap_or_default();
+    let new_files = capture(folder, &["ls-files", "--others", "--exclude-standard"])?;
+    let mut text = diff;
+    if !new_files.trim().is_empty() {
+        text.push_str("\nNew files:\n");
+        text.push_str(&new_files);
+    }
+    if text.trim().is_empty() {
+        return Err(GitError::SyncFailed("nothing to commit".into()));
+    }
+    let mut end = text.len().min(MAX_CHANGES_BYTES);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+    Ok(text)
+}
+
+const MAX_CHANGES_BYTES: usize = 30_000;
+
+fn capture(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
+    let output = windowless("git")
+        .arg("-C")
+        .arg(folder)
+        .args(arguments)
+        .output()
+        .map_err(GitError::Unavailable)?;
+    if !output.status.success() {
+        return Err(GitError::SyncFailed(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 fn run(folder: &Path, arguments: &[&str]) -> Result<(), GitError> {
     let output = windowless("git")
         .arg("-C")
@@ -87,6 +127,20 @@ mod tests {
         assert_eq!(git(local.path(), &["status", "--porcelain"]), "");
         push(local.path()).unwrap();
         assert!(!git(remote.path(), &["branch", "--list"]).is_empty());
+    }
+
+    #[test]
+    fn describes_edits_and_new_files() {
+        let (_remote, local) = repository_with_remote();
+        std::fs::write(local.path().join("a.txt"), "one").unwrap();
+        commit_all(local.path(), "first").unwrap();
+        std::fs::write(local.path().join("a.txt"), "two").unwrap();
+        std::fs::write(local.path().join("b.txt"), "new").unwrap();
+        let text = describe_changes(local.path()).unwrap();
+        assert!(text.contains("+two"));
+        assert!(text.contains("New files:\nb.txt"));
+        commit_all(local.path(), "second").unwrap();
+        assert!(describe_changes(local.path()).is_err());
     }
 
     #[test]
