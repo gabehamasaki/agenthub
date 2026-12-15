@@ -625,7 +625,7 @@ pub fn set_plugin_enabled(
     enabled: bool,
 ) -> Result<(), CommandError> {
     let plugin = Plugin::from_id(&plugin_id).ok_or_else(CommandError::plugin_not_found)?;
-    database.set_plugin_enabled(ProjectId(project_id), plugin, enabled)?;
+    application::plugins::set_plugin_enabled(&**database, ProjectId(project_id), plugin, enabled)?;
     Ok(())
 }
 
