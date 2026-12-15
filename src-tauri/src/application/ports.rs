@@ -139,6 +139,7 @@ pub enum AgentActivity {
     Idle,
     Thinking,
     UsingTool {
+        kind: ToolKind,
         title: String,
     },
     /// Writing the note that its next chat starts from.

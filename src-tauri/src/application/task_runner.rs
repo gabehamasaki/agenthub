@@ -900,6 +900,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         }
         let activity = match status {
             ToolStatus::Running => AgentActivity::UsingTool {
+                kind: *kind,
                 title: title.clone(),
             },
             ToolStatus::Completed | ToolStatus::Failed => AgentActivity::Thinking,
