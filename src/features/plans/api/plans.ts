@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { useEffect } from "react";
 import { callCommand, hasErrorCode } from "../../../lib/tauri";
-import { useRefetchAfterTask } from "../../../lib/use-refetch-after-task";
 import type { PlanLimit, PlanProvider } from "../types/plan";
 
 const ALL_PLANS = ["plan-limits"];
+const PROVIDERS: PlanProvider[] = ["claude", "antigravity"];
 /** Claude answers from a connection that stays open. Each Antigravity reading starts a process. */
 const READING_INTERVAL: Record<PlanProvider, number> = { claude: 5_000, antigravity: 30_000 };
 
@@ -13,10 +15,14 @@ const NEEDS_THE_USER = ["loginRequired", "programNotFound"];
 
 const planKey = (provider: PlanProvider) => [...ALL_PLANS, provider];
 
+/** `fresh` makes the CLI answer with the current numbers, not the ones it kept for a minute. */
+const readLimits = (provider: PlanProvider, fresh = false) =>
+  callCommand<PlanLimit[]>("list_plan_limits", { provider, fresh });
+
 export function usePlanLimits(provider: PlanProvider) {
   return useQuery({
     queryKey: planKey(provider),
-    queryFn: () => callCommand<PlanLimit[]>("list_plan_limits", { provider }),
+    queryFn: () => readLimits(provider),
     staleTime: Infinity,
     refetchInterval: ({ state }) =>
       !NEEDS_THE_USER.some((code) => hasErrorCode(state.error, code)) && READING_INTERVAL[provider],
@@ -39,9 +45,32 @@ export function useConnectedProviders(): PlanProvider[] {
   return connected.length > 0 ? connected : ["claude", "antigravity"];
 }
 
-/** Reads the limits again whenever a task ends, since it spent some of them. */
+/** Reads the limits again, fresh, whenever a task ends, since it spent some of them. */
 export function usePlanLimitEvents() {
-  useRefetchAfterTask(ALL_PLANS);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const listening = listen<{ status: string }>("task-changed", ({ payload: { status } }) => {
+      if (status === "queued" || status === "running") return;
+      for (const provider of PROVIDERS) {
+        // A reading that fails keeps the numbers on screen; the regular readings try again.
+        queryClient
+          .fetchQuery({ queryKey: planKey(provider), queryFn: () => readLimits(provider, true), staleTime: 0 })
+          .catch(() => undefined);
+      }
+    });
+    return () => {
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [queryClient]);
+}
+
+/** The button of the plan card: also fresh, since the user is asking because the number looks old. */
+export function useReadLimitsFresh(provider: PlanProvider) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => readLimits(provider, true),
+    onSuccess: (limits) => queryClient.setQueryData(planKey(provider), limits),
+  });
 }
 
 /** Takes minutes, since both CLIs are large downloads. */
