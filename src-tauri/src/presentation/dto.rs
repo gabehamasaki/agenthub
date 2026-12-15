@@ -599,7 +599,8 @@ pub struct LiveAgentDto {
 enum ActivityDto {
     Idle,
     Thinking,
-    UsingTool { title: String },
+    #[serde(rename_all = "camelCase")]
+    UsingTool { tool_kind: ToolKindDto, title: String },
     WritingHandoff,
 }
 
@@ -639,7 +640,8 @@ impl From<&LiveAgent> for LiveAgentDto {
             activity: match &agent.activity {
                 AgentActivity::Idle => ActivityDto::Idle,
                 AgentActivity::Thinking => ActivityDto::Thinking,
-                AgentActivity::UsingTool { title } => ActivityDto::UsingTool {
+                AgentActivity::UsingTool { kind, title } => ActivityDto::UsingTool {
+                    tool_kind: (*kind).into(),
                     title: title.clone(),
                 },
                 AgentActivity::WritingHandoff => ActivityDto::WritingHandoff,

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Sprites, useSprites } from "../api/sprites";
 import type { RoomMember, TeamArea } from "../types/room-member";
+import { Balloon } from "./balloon";
 import { type Actor, seatActor, stepActor } from "../utils/actor";
 import {
   type Area,
@@ -166,12 +167,7 @@ function Floor({ ceo, areas, areaId, onAreaChange, selectedId, onSelect, sprites
             onClick={() => onSelect(member.id, home)}
           >
             <span className="labels">
-              {member.isWorking && (
-                <span className="balloon" data-asking={member.isAsking}>
-                  {member.isAsking && <strong>!</strong>}
-                  <span>{member.status}</span>
-                </span>
-              )}
+              {member.isWorking && <Balloon mood={member.mood} status={member.status} />}
               <span className="plate">
                 <span>{member.name}</span>
                 {member.badge}

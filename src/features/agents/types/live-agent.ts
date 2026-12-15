@@ -3,7 +3,7 @@ import type { ToolKind } from "../../../types/tool-kind";
 export type Activity =
   | { type: "idle" }
   | { type: "thinking" }
-  | { type: "usingTool"; title: string }
+  | { type: "usingTool"; toolKind: ToolKind; title: string }
   | { type: "writingHandoff" };
 
 export type PermissionKind = "allowOnce" | "allowAlways" | "rejectOnce" | "rejectAlways";
