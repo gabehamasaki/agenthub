@@ -31,6 +31,9 @@ impl WorkItemKind {
 pub enum WorkItemStatus {
     Todo,
     InProgress,
+    Testing,
+    /// Waiting to be merged, such as an open pull request.
+    ReadyToDeploy,
     Done,
 }
 

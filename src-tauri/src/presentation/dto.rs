@@ -838,6 +838,8 @@ impl From<WorkItemKindDto> for WorkItemKind {
 pub enum WorkItemStatusDto {
     Todo,
     InProgress,
+    Testing,
+    ReadyToDeploy,
     Done,
 }
 
@@ -846,6 +848,8 @@ impl From<WorkItemStatus> for WorkItemStatusDto {
         match status {
             WorkItemStatus::Todo => Self::Todo,
             WorkItemStatus::InProgress => Self::InProgress,
+            WorkItemStatus::Testing => Self::Testing,
+            WorkItemStatus::ReadyToDeploy => Self::ReadyToDeploy,
             WorkItemStatus::Done => Self::Done,
         }
     }
@@ -856,6 +860,8 @@ impl From<WorkItemStatusDto> for WorkItemStatus {
         match status {
             WorkItemStatusDto::Todo => Self::Todo,
             WorkItemStatusDto::InProgress => Self::InProgress,
+            WorkItemStatusDto::Testing => Self::Testing,
+            WorkItemStatusDto::ReadyToDeploy => Self::ReadyToDeploy,
             WorkItemStatusDto::Done => Self::Done,
         }
     }

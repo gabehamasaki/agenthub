@@ -1,5 +1,5 @@
 export type WorkItemKind = "epic" | "story" | "task" | "subtask" | "bug";
-export type WorkItemStatus = "todo" | "inProgress" | "done";
+export type WorkItemStatus = "todo" | "inProgress" | "testing" | "readyToDeploy" | "done";
 
 export interface WorkItem {
   id: string;
