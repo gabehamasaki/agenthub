@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- Pedidos de colegas que chegam enquanto o agente trabalha agora aparecem na fila acima da caixa de mensagem ("Pedido de Fulana: …"), com "Enviar agora" e apagar, em vez de aparecerem soltos no fim da conversa. Quando o agente começa a ler o pedido, ele passa para a conversa.
+
 ### Corrigido
 
 - Ao escolher a pasta de um projeto no Windows, o nome sugerido agora é só o nome da pasta, e não o caminho inteiro (dois projetos em `D:\` viravam "D:" e "D:"). Projetos que já estavam assim são renomeados para o nome da pasta na primeira abertura.
