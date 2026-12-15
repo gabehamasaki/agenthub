@@ -731,10 +731,32 @@ textarea {
   max-height: 220px;
 }
 
-.delegator {
-  align-self: flex-end;
-  margin-bottom: -4px;
+.request {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 4px;
+  max-width: min(88%, 60ch);
+  margin: 3px;
+  padding: 9px 14px;
+  background: var(--bar);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow:
+    0 -3px var(--line),
+    0 3px var(--line),
+    -3px 0 var(--line),
+    3px 0 var(--line);
+}
+
+.request p {
+  margin: 0;
+}
+
+.request-from {
   color: var(--soft);
+  font: 600 14px/1.2 var(--display);
 }
 
 .alert-mark {
@@ -4324,4 +4346,10 @@ dialog.window:not([open]) {
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.study-request {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }

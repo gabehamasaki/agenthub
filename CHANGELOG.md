@@ -10,7 +10,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Botão "Pedir ao CEO que estude o projeto" na aba Memória e skills: para projetos que já estão em andamento, o CEO lê o código e preenche a memória (Mapa do projeto, convenções, decisões) e cria skills do projeto, sem contratar ninguém.
 - O cabeçalho do chat do agente mostra quantos tokens ele gastou hoje no projeto e o custo estimado (pelos preços da API, não é cobrança), atualizado a cada poucos segundos enquanto ele trabalha.
+
+### Corrigido
+
+- No chat, o pedido que um colega passa a um agente deixou de parecer uma mensagem do dono: aparece como um cartão cinza à esquerda, "Pedido de <nome>", enquanto as suas mensagens continuam amarelas à direita.
 
 ## [1.17.0] - 2026-12-15
 

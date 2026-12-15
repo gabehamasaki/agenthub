@@ -224,7 +224,12 @@ export function App() {
         )}
         {project && page === "board" && <BoardPage project={project} />}
         {project && page === "review" && <ReviewScreen project={project} onSent={(agentId) => openConversation(project.id, agentId)} />}
-        {project && page === "knowledge" && <ProjectKnowledgePage key={project.id} projectId={project.id} />}
+        {project && page === "knowledge" && <ProjectKnowledgePage
+            key={project.id}
+            projectId={project.id}
+            ceo={founder ?? null}
+            onAsked={() => founder && talkTo(founder.id)}
+          />}
         {project && page === "extensions" && <CliExtensionsPage key={project.id} projectId={project.id} />}
         {project &&
           page !== "documents" &&
