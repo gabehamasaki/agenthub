@@ -20,10 +20,11 @@ use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
+    memory::Memory,
     project::Project,
     repositories::{
-        AgentRepository, ProjectRepository, PromptRepository, ProposalRepository, RepositoryError,
-        WorkItemRepository,
+        AgentRepository, MemoryRepository, ProjectRepository, PromptRepository, ProposalRepository,
+        RepositoryError, WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -33,6 +34,9 @@ use crate::domain::{
 const VIEW_PROJECT: &str = "view_project";
 const LIST_FILES: &str = "list_files";
 const USE_SKILL: &str = "use_skill";
+const REMEMBER: &str = "remember";
+const RECALL: &str = "recall";
+const FORGET: &str = "forget";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const DELEGATE_TASK: &str = "delegate_task";
@@ -46,6 +50,9 @@ pub const TOOL_NAMES: &[&str] = &[
     VIEW_PROJECT,
     LIST_FILES,
     USE_SKILL,
+    REMEMBER,
+    RECALL,
+    FORGET,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
     UPDATE_WORK_ITEM,
@@ -76,6 +83,7 @@ pub trait HubStore:
     + AgentRepository
     + ProposalRepository
     + PromptRepository
+    + MemoryRepository
     + WorkItemRepository
     + Send
     + Sync
@@ -88,6 +96,7 @@ impl<T> HubStore for T where
         + AgentRepository
         + ProposalRepository
         + PromptRepository
+        + MemoryRepository
         + WorkItemRepository
         + Send
         + Sync
@@ -170,6 +179,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 }),
             },
         ];
+        tools.extend(memory_tools());
         let reports = self.reports_of(&agent, &self.project(seat)?)?;
         tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
@@ -189,6 +199,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             VIEW_PROJECT => self.view_project(&agent, &project).await,
             LIST_FILES => list_files(&project),
             USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
+            REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
+            RECALL => self.recall(&project, read_arguments(arguments)?),
+            FORGET => self.forget(&project, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             UPDATE_TEAM_MEMBER => {
                 self.update_team_member(&agent, &project, read_arguments(arguments)?)
@@ -679,6 +692,46 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         Ok(format!("{view:#}"))
     }
 
+    fn remember(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: RememberInput,
+    ) -> Result<String, HubError> {
+        let memory = Memory::new(project.id(), &input.title, &input.text, Some(agent.id()))
+            .map_err(|error| HubError::Refused(error.to_string()))?;
+        self.store.save_memory(&memory)?;
+        Ok(format!("Remembered \"{}\".", memory.title()))
+    }
+
+    fn recall(&self, project: &Project, input: RecallInput) -> Result<String, HubError> {
+        if let Some(title) = input.title {
+            let memory = self.store.find_memory(project.id(), title.trim())?;
+            return memory
+                .map(|memory| memory.body().to_owned())
+                .ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")));
+        }
+        let memories = self.store.memories_of(project.id())?;
+        if memories.is_empty() {
+            return Ok("Nothing was remembered about this project yet.".into());
+        }
+        let lines: Vec<_> = memories
+            .iter()
+            .map(|memory| format!("- {}", memory.title()))
+            .collect();
+        Ok(lines.join("\n"))
+    }
+
+    fn forget(&self, project: &Project, input: ForgetInput) -> Result<String, HubError> {
+        if !self.store.delete_memory(project.id(), input.title.trim())? {
+            return Err(HubError::Refused(format!(
+                "no memory titled \"{}\"",
+                input.title
+            )));
+        }
+        Ok(format!("Forgot \"{}\".", input.title))
+    }
+
     fn use_skill(&self, agent: &Agent, input: SkillInput) -> Result<String, HubError> {
         let skill = skills_for(agent.is_ceo())
             .find(|skill| skill.id == input.name)
@@ -787,6 +840,48 @@ pub(super) fn describe_skills(is_ceo: bool) -> String {
         .map(|skill| format!("  - {}: {}", skill.id, skill.description))
         .collect();
     lines.join("\n")
+}
+
+fn memory_tools() -> [HubTool; 3] {
+    [
+        HubTool {
+            name: REMEMBER,
+            description: "Saves a note about this project for every future chat of every agent: a \
+                          decision, a convention, where something lives, a mistake not to repeat. \
+                          Short and self-contained. A note with the same title is replaced, so \
+                          use it to correct one. Do not save what the code or the board already \
+                          say."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "text": { "type": "string" },
+                },
+                "required": ["title", "text"],
+            }),
+        },
+        HubTool {
+            name: RECALL,
+            description: "Without a title, lists the titles of what was remembered about this \
+                          project. With a title, returns that note. Check it before looking into \
+                          something that may have been looked into already."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": { "title": { "type": "string" } },
+            }),
+        },
+        HubTool {
+            name: FORGET,
+            description: "Deletes a note that is wrong or out of date.".into(),
+            input: json!({
+                "type": "object",
+                "properties": { "title": { "type": "string" } },
+                "required": ["title"],
+            }),
+        },
+    ]
 }
 
 fn delegate_task_tool(reports: &[Agent]) -> HubTool {
@@ -1078,6 +1173,22 @@ fn request_hire_tool() -> HubTool {
             "required": ["agents"],
         }),
     }
+}
+
+#[derive(Deserialize)]
+struct RememberInput {
+    title: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct RecallInput {
+    title: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ForgetInput {
+    title: String,
 }
 
 #[derive(Deserialize)]
