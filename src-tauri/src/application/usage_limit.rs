@@ -33,14 +33,32 @@ fn reset_in(error: &str, now_unix_seconds: u64) -> Option<Duration> {
 }
 
 fn reset_instant(error: &str, now_unix_seconds: u64) -> Option<Duration> {
+    let reset = reset_in_json_field(error).or_else(|| reset_after_pipe(error))?;
+    Some(Duration::from_secs(reset.saturating_sub(now_unix_seconds)))
+}
+
+/// Claude's JSON error: `"resetsAt":"2026-12-15T18:30:00.000Z"` for the window that ran out, then
+/// `"resetsAt":1797359400` in Unix seconds, then the same for each window, the weekly one too.
+/// The first number is the one of the window that ran out.
+fn reset_in_json_field(error: &str) -> Option<u64> {
+    error
+        .split("\"resetsat\":")
+        .skip(1)
+        .find_map(|after| unix_seconds(after.trim_start()))
+}
+
+fn reset_after_pipe(error: &str) -> Option<u64> {
     let (_, after) = error.split_once('|')?;
-    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    unix_seconds(after)
+}
+
+fn unix_seconds(text: &str) -> Option<u64> {
+    let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
     // Ten digits: seconds from 2001 to 2286. Fewer would be something else.
     if digits.len() != 10 {
         return None;
     }
-    let reset: u64 = digits.parse().ok()?;
-    Some(Duration::from_secs(reset.saturating_sub(now_unix_seconds)))
+    digits.parse().ok()
 }
 
 const MARKERS: [&str; 6] = [
@@ -129,6 +147,12 @@ mod tests {
             at("quota resets in 4.5 seconds"),
             Duration::from_millis(4500) + MARGIN
         );
+    }
+
+    #[test]
+    fn waits_for_the_window_that_claude_says_ran_out() {
+        let error = r#"You've hit your 5-hour limit · resets 3:30pm (America/Sao_Paulo): {"poolId":"plan","meterId":"five_hour","resetsAt":"2026-12-15T18:30:00.000Z","errorKind":"rate_limit","rateLimit":{"status":"rejected","resetsAt":1760003600,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":1,"resetsAt":1760003600,"status":"rejected"},"seven_day":{"utilization":0.8,"resetsAt":1760250000,"status":"allowed_warning"}}}}"#;
+        assert_eq!(wait_time(error, NOW, 0), minutes(60) + MARGIN);
     }
 
     #[test]
