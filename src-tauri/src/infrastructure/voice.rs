@@ -47,9 +47,9 @@ impl VoicePart {
     fn downloads(self) -> Vec<Download> {
         match self {
             VoicePart::Dictation => vec![Download {
-                url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
-                file: "ggml-base.bin",
-                bytes: 147_951_465,
+                url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
+                file: "ggml-small.bin",
+                bytes: 487_601_967,
             }],
             VoicePart::Engine if cfg!(windows) => vec![Download {
                 url: "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip",
@@ -82,7 +82,7 @@ impl VoicePart {
     /// The file that exists only once the part is ready.
     fn marker(self) -> &'static str {
         match self {
-            VoicePart::Dictation => "ggml-base.bin",
+            VoicePart::Dictation => "ggml-small.bin",
             VoicePart::Engine if cfg!(windows) => "piper/piper.exe",
             VoicePart::Engine => "piper/piper",
             VoicePart::Speaker(speaker) => speaker_model(speaker).0.config_file,
@@ -229,6 +229,9 @@ impl VoiceKit {
                 if part == VoicePart::Engine {
                     unpack(VoicePart::Engine.downloads()[0].file, &folder)?;
                 }
+                if part == VoicePart::Dictation {
+                    remove_if_present(&folder.join(OLD_DICTATION_MODEL))?;
+                }
             }
             Ok(())
         })
@@ -237,14 +240,20 @@ impl VoiceKit {
     }
 
     /// `audio` is mono, at 16 kHz.
-    pub async fn transcribe(&self, audio: Vec<f32>) -> Result<String, VoiceError> {
+    pub async fn transcribe(&self, mut audio: Vec<f32>) -> Result<String, VoiceError> {
         let context = self.whisper()?;
+        // Whisper skips anything under a second, so a quick "sim" would come back as nothing heard.
+        audio.resize(audio.len().max(MIN_DICTATION_SAMPLES), 0.0);
         let text = tokio::task::spawn_blocking(move || {
             let mut state = context
                 .create_state()
                 .map_err(|error| VoiceError::Engine(error.to_string()))?;
-            let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+            let mut params = FullParams::new(SamplingStrategy::BeamSearch {
+                beam_size: 5,
+                patience: -1.0,
+            });
             params.set_language(Some("pt"));
+            params.set_initial_prompt(DICTATION_PROMPT);
             params.set_n_threads(threads());
             params.set_print_progress(false);
             params.set_print_realtime(false);
@@ -333,6 +342,23 @@ impl Speech for VoiceKit {
                 VoiceError::NotInstalled => SpeechError::NotInstalled,
                 error => SpeechError::Failed(error.to_string()),
             })
+    }
+}
+
+/// Earlier versions dictated with the base model, which made too many mistakes in Portuguese.
+const OLD_DICTATION_MODEL: &str = "ggml-base.bin";
+
+const MIN_DICTATION_SAMPLES: usize = 16_000 + 1_600;
+
+/// Whisper copies the style of what came before: punctuated Portuguese, and the words of the app
+/// spelled the way the team writes them.
+const DICTATION_PROMPT: &str = "Olá! Crie uma tarefa no board para o agente revisar o PR, \
+    rodar os testes e fazer o deploy. O CEO vai planejar o projeto no Git.";
+
+fn remove_if_present(file: &Path) -> io::Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 
