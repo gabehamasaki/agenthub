@@ -1366,18 +1366,23 @@ pub struct MemoryDto {
     text: String,
     /// Null when the owner wrote it, or when the agent no longer exists.
     author: Option<String>,
+    /// The agent whose note it is. Null for a note of the whole project.
+    owner_id: Option<Uuid>,
+    owner: Option<String>,
     recall_count: u32,
     last_recalled_at: Option<String>,
     updated_at: String,
 }
 
 impl MemoryDto {
-    pub fn new(memory: &Memory, author: Option<String>) -> Self {
+    pub fn new(memory: &Memory, author: Option<String>, owner: Option<String>) -> Self {
         let usage = memory.usage();
         Self {
             title: memory.title().to_owned(),
             text: memory.body().to_owned(),
             author,
+            owner_id: memory.owner_id().map(|id| id.0),
+            owner,
             recall_count: usage.recall_count,
             last_recalled_at: usage.last_recalled_at.clone(),
             updated_at: usage.updated_at.clone(),

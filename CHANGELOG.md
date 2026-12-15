@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Memória individual: cada guaxinim pode guardar notas só dele (`remember` com `scope` "me"), ao lado das do projeto. `recall` mostra as dele primeiro e a aba Memória e skills lista as notas de cada agente, que o dono também pode editar e apagar. No Cérebro, as individuais aparecem redondas.
 - Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
 
 ### Alterado

@@ -9,15 +9,23 @@ use crate::domain::{
 };
 
 const SELECT_MEMORIES: &str = "
-    SELECT id, project_id, title, body, author_id, recall_count, last_recalled_at, updated_at
+    SELECT id, project_id, owner_id, title, body, author_id, recall_count, last_recalled_at,
+           updated_at
     FROM project_memories";
+
+/// Matches the owner of a note, where NULL means the project and equals only itself.
+const OWNED_BY: &str = "ifnull(owner_id, '') = ifnull(?2, '')";
+
+fn text_of(id: Option<AgentId>) -> Option<String> {
+    id.map(|id| id.0.to_string())
+}
 
 impl MemoryRepository for SqliteDatabase {
     fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError> {
         self.connection().execute(
-            "INSERT INTO project_memories (id, project_id, title, body, author_id)
-             VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (project_id, title) DO UPDATE SET
+            "INSERT INTO project_memories (id, project_id, owner_id, title, body, author_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (project_id, ifnull(owner_id, ''), title) DO UPDATE SET
                  title = excluded.title,
                  body = excluded.body,
                  author_id = excluded.author_id,
@@ -25,9 +33,10 @@ impl MemoryRepository for SqliteDatabase {
             params![
                 memory.id().0.to_string(),
                 memory.project_id().0.to_string(),
+                text_of(memory.owner_id()),
                 memory.title(),
                 memory.body(),
-                memory.author_id().map(|id| id.0.to_string()),
+                text_of(memory.author_id()),
             ],
         )?;
         Ok(())
@@ -36,13 +45,14 @@ impl MemoryRepository for SqliteDatabase {
     fn find_memory(
         &self,
         project_id: ProjectId,
+        owner: Option<AgentId>,
         title: &str,
     ) -> Result<Option<Memory>, RepositoryError> {
         Ok(self
             .connection()
             .query_row(
-                &format!("{SELECT_MEMORIES} WHERE project_id = ?1 AND title = ?2"),
-                params![project_id.0.to_string(), title],
+                &format!("{SELECT_MEMORIES} WHERE project_id = ?1 AND {OWNED_BY} AND title = ?3"),
+                params![project_id.0.to_string(), text_of(owner), title],
                 read_memory,
             )
             .optional()?)
@@ -59,42 +69,60 @@ impl MemoryRepository for SqliteDatabase {
         Ok(memories)
     }
 
-    fn record_recall(&self, project_id: ProjectId, title: &str) -> Result<(), RepositoryError> {
+    fn record_recall(
+        &self,
+        project_id: ProjectId,
+        owner: Option<AgentId>,
+        title: &str,
+    ) -> Result<(), RepositoryError> {
         self.connection().execute(
-            "UPDATE project_memories SET
-                 recall_count = recall_count + 1,
-                 last_recalled_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE project_id = ?1 AND title = ?2",
-            params![project_id.0.to_string(), title],
+            &format!(
+                "UPDATE project_memories SET
+                     recall_count = recall_count + 1,
+                     last_recalled_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                 WHERE project_id = ?1 AND {OWNED_BY} AND title = ?3"
+            ),
+            params![project_id.0.to_string(), text_of(owner), title],
         )?;
         Ok(())
     }
 
-    fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError> {
+    fn delete_memory(
+        &self,
+        project_id: ProjectId,
+        owner: Option<AgentId>,
+        title: &str,
+    ) -> Result<bool, RepositoryError> {
         let deleted = self.connection().execute(
-            "DELETE FROM project_memories WHERE project_id = ?1 AND title = ?2",
-            params![project_id.0.to_string(), title],
+            &format!(
+                "DELETE FROM project_memories WHERE project_id = ?1 AND {OWNED_BY} AND title = ?3"
+            ),
+            params![project_id.0.to_string(), text_of(owner), title],
         )?;
         Ok(deleted > 0)
     }
 }
 
+fn read_agent_id(row: &Row, column: usize) -> rusqlite::Result<Option<AgentId>> {
+    let text: Option<String> = row.get(column)?;
+    text.map(|text| parse_uuid(column, &text).map(AgentId))
+        .transpose()
+}
+
 fn read_memory(row: &Row) -> rusqlite::Result<Memory> {
     let id: String = row.get(0)?;
     let project_id: String = row.get(1)?;
-    let author_id: Option<String> = row.get(4)?;
     Ok(Memory::restore(
         MemoryId(parse_uuid(0, &id)?),
         ProjectId(parse_uuid(1, &project_id)?),
-        row.get(2)?,
+        read_agent_id(row, 2)?,
         row.get(3)?,
-        author_id
-            .map(|author| parse_uuid(4, &author).map(AgentId))
-            .transpose()?,
+        row.get(4)?,
+        read_agent_id(row, 5)?,
         MemoryUsage {
-            recall_count: row.get(5)?,
-            last_recalled_at: row.get(6)?,
-            updated_at: row.get(7)?,
+            recall_count: row.get(6)?,
+            last_recalled_at: row.get(7)?,
+            updated_at: row.get(8)?,
         },
     ))
 }

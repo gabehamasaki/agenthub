@@ -278,8 +278,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 self.delete_skill(&project, read_arguments(arguments)?)
             }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
-            RECALL => self.recall(&project, read_arguments(arguments)?),
-            FORGET => self.forget(&project, read_arguments(arguments)?),
+            RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
+            FORGET => self.forget(&agent, &project, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             REPORT_BACK if !agent.is_ceo() => {
                 self.report_back(&agent, &project, &read_arguments(arguments)?)
@@ -973,33 +973,97 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         project: &Project,
         input: RememberInput,
     ) -> Result<String, HubError> {
-        let memory = Memory::new(project.id(), &input.title, &input.text, Some(agent.id()))
-            .map_err(|error| HubError::Refused(error.to_string()))?;
+        let memory = match input.scope.unwrap_or_default() {
+            MemoryScope::Project => {
+                Memory::new(project.id(), &input.title, &input.text, Some(agent.id()))
+            }
+            MemoryScope::Me => {
+                Memory::personal(project.id(), agent.id(), &input.title, &input.text)
+            }
+        }
+        .map_err(|error| HubError::Refused(error.to_string()))?;
         self.store.save_memory(&memory)?;
         Ok(format!("Remembered \"{}\".", memory.title()))
     }
 
-    fn recall(&self, project: &Project, input: RecallInput) -> Result<String, HubError> {
+    /// The agent's own note wins over the project's with the same title, unless `scope` says which.
+    fn find_note(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        title: &str,
+        scope: Option<MemoryScope>,
+    ) -> Result<Option<Memory>, HubError> {
+        let title = title.trim();
+        let own = || {
+            self.store
+                .find_memory(project.id(), Some(agent.id()), title)
+        };
+        let shared = || self.store.find_memory(project.id(), None, title);
+        Ok(match scope {
+            Some(MemoryScope::Me) => own()?,
+            Some(MemoryScope::Project) => shared()?,
+            None => match own()? {
+                Some(memory) => Some(memory),
+                None => shared()?,
+            },
+        })
+    }
+
+    fn recall(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: RecallInput,
+    ) -> Result<String, HubError> {
         if let Some(title) = input.title {
-            let memory = self.store.find_memory(project.id(), title.trim())?;
+            let memory = self.find_note(agent, project, &title, input.scope)?;
             let memory =
                 memory.ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")))?;
-            self.store.record_recall(project.id(), memory.title())?;
+            self.store
+                .record_recall(project.id(), memory.owner_id(), memory.title())?;
             return Ok(memory.body().to_owned());
         }
         let memories = self.store.memories_of(project.id())?;
-        if memories.is_empty() {
+        let titles = |own: bool| -> Vec<String> {
+            memories
+                .iter()
+                .filter(|memory| match memory.owner_id() {
+                    None => !own,
+                    Some(owner) => own && owner == agent.id(),
+                })
+                .map(|memory| format!("- {}", memory.title()))
+                .collect()
+        };
+        let (shared, own) = (titles(false), titles(true));
+        if shared.is_empty() && own.is_empty() {
             return Ok("Nothing was remembered about this project yet.".into());
         }
-        let lines: Vec<_> = memories
-            .iter()
-            .map(|memory| format!("- {}", memory.title()))
-            .collect();
-        Ok(lines.join("\n"))
+        let mut sections = Vec::new();
+        if !shared.is_empty() {
+            sections.push(format!("Project:\n{}", shared.join("\n")));
+        }
+        if !own.is_empty() {
+            sections.push(format!("Yours:\n{}", own.join("\n")));
+        }
+        Ok(sections.join("\n\n"))
     }
 
-    fn forget(&self, project: &Project, input: ForgetInput) -> Result<String, HubError> {
-        if !self.store.delete_memory(project.id(), input.title.trim())? {
+    fn forget(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: ForgetInput,
+    ) -> Result<String, HubError> {
+        let memory = self.find_note(agent, project, &input.title, input.scope)?;
+        let deleted = match memory {
+            Some(memory) => {
+                self.store
+                    .delete_memory(project.id(), memory.owner_id(), memory.title())?
+            }
+            None => false,
+        };
+        if !deleted {
             return Err(HubError::Refused(format!(
                 "no memory titled \"{}\"",
                 input.title
@@ -1200,42 +1264,63 @@ fn delete_skill_tool() -> HubTool {
     }
 }
 
+fn scope_property(what: &str) -> Value {
+    json!({
+        "type": "string",
+        "enum": ["project", "me"],
+        "description": what,
+    })
+}
+
 fn memory_tools() -> [HubTool; 3] {
     [
         HubTool {
             name: REMEMBER,
-            description: "Saves a note about this project for every future chat of every agent: a \
-                          decision, a convention, where something lives, a mistake not to repeat. \
-                          Short and self-contained. A note with the same title is replaced, so \
-                          use it to correct one. Do not save what the board already says. A map \
-                          of the code that saves the others from reading it is welcome."
+            description: "Saves a note for every future chat. By default it is a note of the \
+                          project, which every agent reads: a decision, a convention, where \
+                          something lives, a mistake not to repeat. With scope \"me\" it is only \
+                          yours: what you are doing, what you learned about your own work, how \
+                          you prefer to proceed. Short and self-contained. A note with the same \
+                          title and scope is replaced, so use it to correct one. Do not save what \
+                          the board already says. A map of the code that saves the others from \
+                          reading it is welcome."
                 .into(),
             input: json!({
                 "type": "object",
                 "properties": {
                     "title": { "type": "string" },
                     "text": { "type": "string" },
+                    "scope": scope_property("project (default): everyone reads it. me: only you."),
                 },
                 "required": ["title", "text"],
             }),
         },
         HubTool {
             name: RECALL,
-            description: "Without a title, lists the titles of what was remembered about this \
-                          project. With a title, returns that note. Check it before looking into \
-                          something that may have been looked into already."
+            description: "Without a title, lists the titles of the project's notes and of your \
+                          own. With a title, returns that note: yours first, then the project's, \
+                          unless you give a scope. Check it before looking into something that \
+                          may have been looked into already."
                 .into(),
             input: json!({
                 "type": "object",
-                "properties": { "title": { "type": "string" } },
+                "properties": {
+                    "title": { "type": "string" },
+                    "scope": scope_property("Only look among the project's notes or only among yours."),
+                },
             }),
         },
         HubTool {
             name: FORGET,
-            description: "Deletes a note that is wrong or out of date.".into(),
+            description: "Deletes a note that is wrong or out of date: yours first, then the \
+                          project's, unless you give a scope."
+                .into(),
             input: json!({
                 "type": "object",
-                "properties": { "title": { "type": "string" } },
+                "properties": {
+                    "title": { "type": "string" },
+                    "scope": scope_property("Which notes to delete from: project or me."),
+                },
                 "required": ["title"],
             }),
         },
@@ -1640,16 +1725,28 @@ struct DeleteSkillInput {
 struct RememberInput {
     title: String,
     text: String,
+    scope: Option<MemoryScope>,
 }
 
 #[derive(Deserialize)]
 struct RecallInput {
     title: Option<String>,
+    scope: Option<MemoryScope>,
 }
 
 #[derive(Deserialize)]
 struct ForgetInput {
     title: String,
+    scope: Option<MemoryScope>,
+}
+
+/// Whose a note is: the whole project's, or only the agent's own.
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum MemoryScope {
+    #[default]
+    Project,
+    Me,
 }
 
 #[derive(Deserialize)]

@@ -97,19 +97,31 @@ pub trait PromptRepository {
 
 /// What the agents keep about each project.
 pub trait MemoryRepository {
-    /// A memory with the same title in the project (ignoring case) is replaced.
+    /// A memory with the same owner and title in the project (ignoring case) is replaced.
     fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError>;
+    /// `owner` is the agent whose note it is, or `None` for the project's.
     fn find_memory(
         &self,
         project_id: ProjectId,
+        owner: Option<AgentId>,
         title: &str,
     ) -> Result<Option<Memory>, RepositoryError>;
-    /// By title.
+    /// Everyone's, the project's and each agent's, by title.
     fn memories_of(&self, project_id: ProjectId) -> Result<Vec<Memory>, RepositoryError>;
-    /// Counts a consultation of the memory with this title, if there is one.
-    fn record_recall(&self, project_id: ProjectId, title: &str) -> Result<(), RepositoryError>;
+    /// Counts a consultation of the memory with this owner and title, if there is one.
+    fn record_recall(
+        &self,
+        project_id: ProjectId,
+        owner: Option<AgentId>,
+        title: &str,
+    ) -> Result<(), RepositoryError>;
     /// Whether there was one to delete.
-    fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError>;
+    fn delete_memory(
+        &self,
+        project_id: ProjectId,
+        owner: Option<AgentId>,
+        title: &str,
+    ) -> Result<bool, RepositoryError>;
 }
 
 /// The skills that the owner taught to each project.

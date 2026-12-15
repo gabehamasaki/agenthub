@@ -4338,6 +4338,11 @@ dialog.window:not([open]) {
   background: var(--node-color);
 }
 
+/* Round for what an agent keeps for themselves, square for what the whole project reads. */
+.brain-node[data-personal="true"] .brain-dot {
+  border-radius: 50%;
+}
+
 .brain-node[data-unused="true"] .brain-dot {
   border-style: dashed;
   opacity: 0.6;
