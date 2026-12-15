@@ -111,7 +111,7 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     }
 
     let log = fs::read_to_string(log).unwrap();
-    let answers = "hub 1 -32601\nhub 2 2025-11-25\nhub 3 11\nhub 4 \
+    let answers = "hub 1 -32601\nhub 2 2025-11-25\nhub 3 13\nhub 4 \
                    {\"content\":[{\"type\":\"text\",\"text\":\"index.ts\"}],\"isError\":false}";
     assert_eq!(log.matches(answers).count(), 2, "{log}");
 

@@ -6,6 +6,7 @@ pub mod hiring;
 pub mod memory;
 pub mod outfit;
 pub mod project;
+pub mod project_skill;
 pub mod repositories;
 pub mod review_comment;
 pub mod seat;
