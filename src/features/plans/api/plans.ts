@@ -32,6 +32,13 @@ export function usePlanAccess(): Record<PlanProvider, boolean> {
   return { claude: hasAccess(claude), antigravity: hasAccess(antigravity) };
 }
 
+/** The CLIs the user can work with. Until one is connected, all of them, so there is something to choose. */
+export function useConnectedProviders(): PlanProvider[] {
+  const access = usePlanAccess();
+  const connected = (Object.keys(access) as PlanProvider[]).filter((provider) => access[provider]);
+  return connected.length > 0 ? connected : ["claude", "antigravity"];
+}
+
 /** Reads the limits again whenever a task ends, since it spent some of them. */
 export function usePlanLimitEvents() {
   useRefetchAfterTask(ALL_PLANS);

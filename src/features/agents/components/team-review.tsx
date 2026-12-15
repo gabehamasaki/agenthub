@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useDiscardProposal, useEditProposal, useHireTeam } from "../api/team-proposal";
-import { type Agent, type AgentInput, PROVIDER_LABELS } from "../types/agent";
+import { type Agent, type AgentInput, PROVIDER_LABELS, type Provider } from "../types/agent";
 import type { Candidate, Proposal } from "../types/candidate";
 import { AgentFields } from "./agent-fields";
 
@@ -10,6 +10,7 @@ interface TeamReviewProps {
   ceo: Agent;
   team: Agent[];
   proposal: Proposal;
+  providers: Provider[];
   /** What the CEO understood of the project. */
   brief: ReactNode;
   /** The CEO is at work, so another proposal may be on its way. */
@@ -25,6 +26,7 @@ export function TeamReview({
   ceo,
   team: currentTeam,
   proposal,
+  providers,
   brief,
   isCeoWorking,
   onAskForChanges,
@@ -94,6 +96,7 @@ export function TeamReview({
                     agentId={candidate.id}
                     value={candidate}
                     team={everyone}
+                    providers={providers}
                     onChange={(values) => change(candidate.id, values)}
                   />
                   <button type="button" className="button" onClick={() => remove(candidate)}>

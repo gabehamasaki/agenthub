@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useCeo } from "../api/ceo";
-import { type AgentInput, CAST, VOICE_LABELS, type Voice } from "../types/agent";
+import { type AgentInput, CAST, type Provider, VOICE_LABELS, type Voice } from "../types/agent";
 import { RunnerPicker } from "./runner-picker";
 
 interface Member {
@@ -15,6 +15,7 @@ interface AgentFieldsProps {
   agentId?: string;
   value: AgentInput;
   team: Member[];
+  providers: Provider[];
   /** Takes the place of the plain name field. */
   nameField?: ReactNode;
   /** The role and who the CEO reports to never change. */
@@ -29,7 +30,7 @@ function reportsToAgent(candidate: Member, agentId: string, team: Member[]): boo
   return manager !== undefined && reportsToAgent(manager, agentId, team);
 }
 
-export function AgentFields({ agentId, value, team, nameField, isCeo, onChange }: AgentFieldsProps) {
+export function AgentFields({ agentId, value, team, providers, nameField, isCeo, onChange }: AgentFieldsProps) {
   const ceo = useCeo();
   const managers = agentId
     ? team.filter((member) => member.id !== agentId && !reportsToAgent(member, agentId, team))
@@ -69,7 +70,7 @@ export function AgentFields({ agentId, value, team, nameField, isCeo, onChange }
           </label>
         </>
       )}
-      <RunnerPicker value={value} onChange={onChange} />
+      <RunnerPicker value={value} providers={providers} onChange={onChange} />
       <label>
         Roupa
         <select

@@ -6,12 +6,13 @@ import { NameField } from "./name-field";
 import { RunnerPicker } from "./runner-picker";
 
 /** The first screen of the app: the user creates who will run the company. */
-export function CeoCreation({ provider }: { provider: Provider }) {
+/** Starts with the first CLI the user is logged in to. */
+export function CeoCreation({ providers }: { providers: Provider[] }) {
   const createCeo = useCreateCeo();
   const suggestedName = useSuggestedName(null, true);
   const [typedName, setTypedName] = useState<string>();
   const [runner, setRunner] = useState<Pick<AgentInput, "provider" | "model">>({
-    provider,
+    provider: providers[0],
     model: null,
   });
   const name = typedName ?? suggestedName.data ?? "";
@@ -43,7 +44,7 @@ export function CeoCreation({ provider }: { provider: Provider }) {
             setTypedName(typed);
           }}
         />
-        <RunnerPicker value={runner} onChange={setRunner} />
+        <RunnerPicker value={runner} providers={providers} onChange={setRunner} />
         {createCeo.error && (
           <p className="error" role="alert">
             {createCeo.error.message}
