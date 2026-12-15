@@ -5,6 +5,7 @@ mod model_cache;
 mod project_repository;
 mod prompt_repository;
 mod proposal_repository;
+mod review_repository;
 mod task_repository;
 mod team_repository;
 mod usage_repository;
@@ -41,6 +42,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0018_token_usage.sql"),
     include_str!("migrations/0019_file_changes.sql"),
     include_str!("migrations/0020_plan_entries.sql"),
+    include_str!("migrations/0021_review_comments.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

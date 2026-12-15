@@ -25,7 +25,7 @@ use presentation::{
     events::TauriEvents,
 };
 use tauri::{
-    AppHandle, Manager, RunEvent, WindowEvent,
+    AppHandle, Emitter, Manager, RunEvent, WindowEvent,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -33,6 +33,8 @@ use tauri::{
 /// Without a tray icon there is no way back to a hidden window, so closing must really close.
 static TRAY_READY: AtomicBool = AtomicBool::new(false);
 const MAIN_WINDOW: &str = "main";
+/// Tells the page when the tray hides or shows the window, so it can stop drawing while nobody looks.
+const WINDOW_SHOWN_EVENT: &str = "window-shown";
 const OPEN_ITEM: &str = "open";
 const QUIT_ITEM: &str = "quit";
 
@@ -98,6 +100,7 @@ pub fn run() {
             {
                 api.prevent_close();
                 let _ = window.hide();
+                let _ = window.emit(WINDOW_SHOWN_EVENT, false);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -123,6 +126,11 @@ pub fn run() {
             commands::read_project_git,
             commands::list_project_changes,
             commands::read_project_diff,
+            commands::list_review_comments,
+            commands::add_review_comment,
+            commands::reword_review_comment,
+            commands::resolve_review_comment,
+            commands::delete_review_comment,
             commands::list_documents,
             commands::read_document,
             commands::find_project_files,
@@ -188,6 +196,7 @@ fn show_main_window(app: &AppHandle) {
         return;
     };
     let _ = window.show();
+    let _ = window.emit(WINDOW_SHOWN_EVENT, true);
     let _ = window.unminimize();
     let _ = window.set_focus();
 }
