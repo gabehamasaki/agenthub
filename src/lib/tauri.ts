@@ -31,6 +31,7 @@ const MESSAGES: Record<string, string> = {
   blankDescription: "Escreva o que o guaxinim deve fazer.",
   taskNotFound: "Essa tarefa não existe mais.",
   taskAlreadyFinished: "Essa tarefa já terminou.",
+  agentBusy: "O guaxinim está trabalhando. Espere terminar ou pare a tarefa para limpar o chat.",
   permissionNotFound: "Esse pedido já foi respondido ou cancelado.",
   delegationRefused: "Essa tarefa não pôde ser repassada.",
   programNotFound: "A CLI não está instalada.",

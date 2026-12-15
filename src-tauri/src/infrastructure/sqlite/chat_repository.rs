@@ -71,6 +71,23 @@ impl ChatRepository for SqliteDatabase {
         )?;
         Ok(())
     }
+
+    fn clear_history(&self, seat: Seat) -> Result<(), RepositoryError> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "DELETE FROM agent_chats WHERE project_id = ?1 AND agent_id = ?2",
+            seat_params(seat),
+        )?;
+        transaction.execute(
+            "INSERT INTO chat_clears (project_id, agent_id, cleared_at)
+             VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+             ON CONFLICT (project_id, agent_id) DO UPDATE SET cleared_at = excluded.cleared_at",
+            seat_params(seat),
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
 }
 
 fn read_chat(row: &Row) -> rusqlite::Result<Chat> {
