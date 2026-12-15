@@ -459,6 +459,77 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.wake(agent_id)
     }
 
+    pub fn set_cycle_cost_cap(
+        &self,
+        project_id: ProjectId,
+        micros: Option<u64>,
+    ) -> Result<Project, TaskRunnerError> {
+        let mut project = ProjectRepository::find(&*self.store, project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        project.set_cycle_cost_cap(micros);
+        ProjectRepository::save(&*self.store, &project)?;
+        self.events.project_changed(&project);
+        Ok(project)
+    }
+
+    /// A cycle that spent its limit stops, and says so where the user reads it, before going over.
+    /// The user raises the limit and asks again to go on.
+    fn stop_cycle_over_budget(
+        self: &Arc<Self>,
+        seat: Seat,
+        task_id: TaskId,
+    ) -> Result<(), TaskRunnerError> {
+        let Some(cap) = ProjectRepository::find(&*self.store, seat.project_id)?
+            .and_then(|project| project.cycle_cost_cap())
+        else {
+            return Ok(());
+        };
+        let Some(mut root) = self.store.find_task(task_id)? else {
+            return Ok(());
+        };
+        while let Some(delegator) = root
+            .origin()
+            .map(|origin| self.store.find_task(origin.task_id))
+            .transpose()?
+            .flatten()
+        {
+            root = delegator;
+        }
+        if !root.is_open() {
+            return Ok(());
+        }
+        let spent = self.cycle_cost(&root)?;
+        if spent < cap {
+            return Ok(());
+        }
+        let notice = Entry::new(
+            root.id(),
+            EntryContent::Text(format!(
+                "Parei o ciclo: ele já custou cerca de {} (estimado), no limite de {} do projeto. \
+                 Suba o limite nos ajustes do projeto e peça de novo para continuar.",
+                format_dollars(spent),
+                format_dollars(cap),
+            )),
+        );
+        self.store.save_entry(&notice)?;
+        self.events.entry_changed(root.seat(), &notice);
+        self.cancel_task(root.id())
+    }
+
+    /// What the task and everything passed on from it spent, estimated.
+    fn cycle_cost(&self, task: &Task) -> Result<u64, RepositoryError> {
+        let mut micros: u64 = self
+            .store
+            .spends_of_task(task.id())?
+            .iter()
+            .filter_map(TokenSpend::estimated_cost_micros)
+            .sum();
+        for child in self.store.tasks_delegated_from(task.id())? {
+            micros += self.cycle_cost(&child)?;
+        }
+        Ok(micros)
+    }
+
     /// Also answers what is being asked right now, when the new permissions let it go ahead.
     pub fn set_permissions(
         &self,
@@ -1160,6 +1231,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
     }
 }
 
+/// `US$ 1,20`, as the user reads it.
+fn format_dollars(micros: u64) -> String {
+    format!("US$ {:.2}", micros as f64 / 1_000_000.0).replace('.', ",")
+}
+
 fn describe_brief(brief: &ProjectBrief) -> String {
     let tags = brief.tags().join(", ");
     let lines = [
@@ -1263,7 +1339,13 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             TurnUpdate::TokensSpent(spends) => {
                 self.runner
                     .store
-                    .record_spend(self.seat, self.task_id, &spends)
+                    .record_spend(self.seat, self.task_id, &spends)?;
+                self.runner
+                    .stop_cycle_over_budget(self.seat, self.task_id)
+                    .map_err(|error| match error {
+                        TaskRunnerError::Repository(error) => error,
+                        other => RepositoryError(Box::new(other)),
+                    })
             }
             TurnUpdate::SessionCost(micros) => {
                 self.runner.events.session_cost_changed(self.seat, micros);

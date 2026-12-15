@@ -12,7 +12,7 @@ use crate::domain::{
 /// The tags come as a JSON list, in order.
 const SELECT_PROJECTS: &str = "
     SELECT project.id, project.team_id, project.name, project.path, project.kind, project.scope,
-           project.permissions,
+           project.permissions, project.cycle_cost_cap_micros,
            (SELECT json_group_array(tag) FROM
                (SELECT tag FROM project_tags WHERE project_id = project.id ORDER BY position))
     FROM projects AS project";
@@ -24,12 +24,14 @@ impl ProjectRepository for SqliteDatabase {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
         transaction.execute(
-            "INSERT INTO projects (id, team_id, name, path, kind, scope, permissions)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO projects (id, team_id, name, path, kind, scope, permissions,
+                                  cycle_cost_cap_micros)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT (id) DO UPDATE SET
                  team_id = excluded.team_id, name = excluded.name, path = excluded.path,
                  kind = excluded.kind, scope = excluded.scope,
-                 permissions = excluded.permissions",
+                 permissions = excluded.permissions,
+                 cycle_cost_cap_micros = excluded.cycle_cost_cap_micros",
             params![
                 id,
                 project.team_id().0.to_string(),
@@ -38,6 +40,7 @@ impl ProjectRepository for SqliteDatabase {
                 brief.map(ProjectBrief::kind),
                 brief.map_or("", ProjectBrief::scope),
                 permissions_key(project.permissions()),
+                project.cycle_cost_cap().map(u64::cast_signed),
             ],
         )?;
         transaction.execute("DELETE FROM project_tags WHERE project_id = ?1", [&id])?;
@@ -96,9 +99,9 @@ fn read_project(row: &Row) -> rusqlite::Result<Project> {
     let path: String = row.get(3)?;
     let kind: Option<String> = row.get(4)?;
     let scope: String = row.get(5)?;
-    let tags: String = row.get(7)?;
+    let tags: String = row.get(8)?;
     let tags: Vec<String> =
-        serde_json::from_str(&tags).map_err(|error| invalid_column(7, error))?;
+        serde_json::from_str(&tags).map_err(|error| invalid_column(8, error))?;
     let brief = kind
         .map(|kind| ProjectBrief::new(&kind, &scope, &tags))
         .transpose()
@@ -113,7 +116,8 @@ fn read_project(row: &Row) -> rusqlite::Result<Project> {
         PathBuf::from(path),
         brief,
         permissions,
-    ))
+    )
+    .with_cycle_cost_cap(row.get::<_, Option<i64>>(7)?.map(i64::cast_unsigned)))
 }
 
 fn permissions_key(permissions: Permissions) -> &'static str {

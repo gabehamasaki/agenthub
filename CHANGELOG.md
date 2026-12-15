@@ -10,6 +10,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
 ### Adicionado
 
+- Limite de custo por ciclo, opcional e por projeto (nos detalhes do projeto, desligado por padrão): quando o custo estimado do ciclo chega no limite, o ciclo para e avisa na conversa de quem recebeu o pedido. Para continuar, suba o limite e peça de novo.
+
+### Adicionado
+
 - Campo "testado por" nos cards: é preenchido quando o QA (ou quem testa) realmente pega a tarefa do card em teste, não enquanto ela espera na fila. O card em teste mostra "esperando quem teste" ou "sendo testado por X", e o nome fica depois que o card passa. Se o card volta para ser corrigido, o campo zera.
 - Quando um card entra em "Em teste", o app cria sozinho a tarefa de QA para alguém do time com cargo QA (o que estiver livre), sem esperar o líder lembrar. O QA só confere e devolve o relatório; quem entregou o card decide aprovar ou rejeitar com o motivo. Se o QA está ocupado, a tarefa espera na fila dele. Sem QA no time, o card fica em teste para o líder.
 

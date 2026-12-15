@@ -706,6 +706,18 @@ pub fn set_permissions(
         .into())
 }
 
+/// `None` takes the limit off.
+#[tauri::command(async)]
+pub fn set_cycle_cost_cap(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    micros: Option<u64>,
+) -> Result<ProjectDto, CommandError> {
+    Ok(runner
+        .set_cycle_cost_cap(ProjectId(project_id), micros)?
+        .into())
+}
+
 #[tauri::command]
 pub async fn list_models(
     models: State<'_, CachedModels>,

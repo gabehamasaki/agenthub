@@ -116,6 +116,8 @@ pub struct ProjectDto {
     path: String,
     brief: Option<ProjectBriefDto>,
     permissions: PermissionsDto,
+    /// Estimated, in millionths of a dollar. Absent: no limit.
+    cycle_cost_cap_micros: Option<u64>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -166,6 +168,7 @@ impl From<Project> for ProjectDto {
                 tags: brief.tags().to_vec(),
             }),
             permissions: project.permissions().into(),
+            cycle_cost_cap_micros: project.cycle_cost_cap(),
         }
     }
 }

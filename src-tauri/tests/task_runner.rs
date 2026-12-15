@@ -22,6 +22,7 @@ use agenthub_lib::{
         work_items::{WorkItemDraft, create_work_item},
     },
     domain::team::TeamId,
+    domain::usage::TokenSpend,
     domain::{
         agent::{Agent, AgentProfile, Provider},
         attachment::Attachment,
@@ -188,6 +189,18 @@ impl AgentRuntime for ScriptedRuntime {
                 Ok(TurnOutcome::Completed)
             }
             "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
+            // Spends a lot, then waits to be stopped.
+            "spend" => {
+                observer.on_update(TurnUpdate::TokensSpent(vec![TokenSpend {
+                    model: "claude-opus-5-5".into(),
+                    input_tokens: 1_000_000,
+                    output_tokens: 0,
+                    cache_read_tokens: 0,
+                    cache_write_tokens: 0,
+                }]));
+                cancel.cancelled().await;
+                Ok(TurnOutcome::Cancelled)
+            }
             // The plan runs out until the agent is told that the limit came back.
             "limit" if !resumed => Err(RuntimeError::UsageLimit(
                 "HTTP 429 RESOURCE_EXHAUSTED".into(),
@@ -1233,6 +1246,27 @@ async fn the_tester_is_linked_to_the_card_only_when_they_take_it() {
         .await;
 
     assert_eq!(tested_by(), Some(office.duda.id()));
+}
+
+#[tokio::test]
+async fn a_cycle_that_reaches_its_cost_limit_stops_and_says_so() {
+    let office = Office::open();
+    office
+        .runner
+        .set_cycle_cost_cap(office.project.id(), Some(1_000))
+        .unwrap();
+    let request = office.assign(&office.zeca, "spend");
+    office
+        .until("the cycle stops", || {
+            office.status(request) == TaskStatus::Cancelled
+        })
+        .await;
+
+    let entries = office.db.entries_of(office.seat(&office.zeca)).unwrap();
+    let said = entries.iter().any(|entry| {
+        matches!(&entry.content, EntryContent::Text(text) if text.contains("Parei o ciclo"))
+    });
+    assert!(said);
 }
 
 #[tokio::test]
