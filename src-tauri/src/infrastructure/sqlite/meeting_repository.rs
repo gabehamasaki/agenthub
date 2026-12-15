@@ -3,7 +3,10 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::domain::{
     agent::AgentId,
-    meeting::{Meeting, MeetingId, MeetingMessage, MeetingStatus, RestoredMeeting, Speaker},
+    meeting::{
+        Meeting, MeetingId, MeetingMessage, MeetingStatus, MeetingTaskKind, RestoredMeeting,
+        Speaker,
+    },
     project::ProjectId,
     repositories::{MeetingRepository, RepositoryError},
     task::TaskId,
@@ -89,27 +92,41 @@ impl MeetingRepository for SqliteDatabase {
         Ok(())
     }
 
-    fn link_round_task(&self, id: MeetingId, task_id: TaskId) -> Result<(), RepositoryError> {
+    fn link_meeting_task(
+        &self,
+        id: MeetingId,
+        task_id: TaskId,
+        kind: MeetingTaskKind,
+    ) -> Result<(), RepositoryError> {
         self.connection().execute(
-            "INSERT OR IGNORE INTO meeting_round_tasks (task_id, meeting_id) VALUES (?1, ?2)",
-            params![task_id.0.to_string(), id.0.to_string()],
+            "INSERT OR IGNORE INTO meeting_round_tasks (task_id, meeting_id, kind)
+             VALUES (?1, ?2, ?3)",
+            params![task_id.0.to_string(), id.0.to_string(), kind_key(kind)],
         )?;
         Ok(())
     }
 
-    fn meeting_of_round_task(&self, task_id: TaskId) -> Result<Option<MeetingId>, RepositoryError> {
-        let found: Option<String> = self
+    fn meeting_of_task(
+        &self,
+        task_id: TaskId,
+    ) -> Result<Option<(MeetingId, MeetingTaskKind)>, RepositoryError> {
+        Ok(self
             .connection()
             .query_row(
-                "SELECT meeting_id FROM meeting_round_tasks WHERE task_id = ?1",
+                "SELECT meeting_id, kind FROM meeting_round_tasks WHERE task_id = ?1",
                 [task_id.0.to_string()],
-                |row| row.get(0),
+                |row| {
+                    let id: String = row.get(0)?;
+                    let kind: String = row.get(1)?;
+                    let kind = match kind.as_str() {
+                        "round" => MeetingTaskKind::Round,
+                        "minutes" => MeetingTaskKind::Minutes,
+                        _ => return Err(invalid_column(1, format!("unknown kind: {kind}"))),
+                    };
+                    Ok((MeetingId(parse_uuid(0, &id)?), kind))
+                },
             )
-            .optional()?;
-        found
-            .map(|value| parse_uuid(0, &value).map(MeetingId))
-            .transpose()
-            .map_err(Into::into)
+            .optional()?)
     }
 
     fn meeting_messages_of(&self, id: MeetingId) -> Result<Vec<MeetingMessage>, RepositoryError> {
@@ -174,6 +191,13 @@ fn with_participants(
     Ok(Meeting::restore(parts))
 }
 
+fn kind_key(kind: MeetingTaskKind) -> &'static str {
+    match kind {
+        MeetingTaskKind::Round => "round",
+        MeetingTaskKind::Minutes => "minutes",
+    }
+}
+
 fn status_key(status: MeetingStatus) -> &'static str {
     match status {
         MeetingStatus::Open => "open",
@@ -202,7 +226,8 @@ mod tests {
         let mut meeting = Meeting::open(project_id, "Combate", vec![ceo, director]).unwrap();
         database.save_meeting(&meeting).unwrap();
         meeting.start_next_round().unwrap();
-        meeting.close_with_minutes("Decidido: turnos").unwrap();
+        meeting.propose_minutes("Decidido: turnos").unwrap();
+        meeting.approve_minutes().unwrap();
         database.save_meeting(&meeting).unwrap();
         for (speaker, round, body) in [
             (Speaker::Owner, 1, "Vamos falar de combate"),
@@ -224,11 +249,13 @@ mod tests {
             vec![meeting.clone()]
         );
         let round_task = TaskId(Uuid::new_v4());
-        assert_eq!(database.meeting_of_round_task(round_task).unwrap(), None);
-        database.link_round_task(meeting.id(), round_task).unwrap();
+        assert_eq!(database.meeting_of_task(round_task).unwrap(), None);
+        database
+            .link_meeting_task(meeting.id(), round_task, MeetingTaskKind::Minutes)
+            .unwrap();
         assert_eq!(
-            database.meeting_of_round_task(round_task).unwrap(),
-            Some(meeting.id())
+            database.meeting_of_task(round_task).unwrap(),
+            Some((meeting.id(), MeetingTaskKind::Minutes))
         );
         let said = database.meeting_messages_of(meeting.id()).unwrap();
         assert_eq!(

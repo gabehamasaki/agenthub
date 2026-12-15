@@ -2,12 +2,15 @@
 
 use crate::{
     application::{
-        prompts::{self, MEETING_ROUND},
+        prompts::{self, MEETING_HANDOFF, MEETING_MINUTES, MEETING_ROUND},
         task_runner::TaskRunnerError,
     },
     domain::{
         agent::AgentId,
-        meeting::{Meeting, MeetingError, MeetingId, MeetingMessage, Speaker},
+        meeting::{
+            Meeting, MeetingError, MeetingId, MeetingMessage, MeetingStatus, MeetingTaskKind,
+            Speaker,
+        },
         project::ProjectId,
         repositories::{
             AgentRepository, MeetingRepository, ProjectRepository, PromptRepository,
@@ -69,16 +72,11 @@ where
         if text.is_empty() {
             return Err(MeetingsError::BlankMessage);
         }
-        let meeting = self
-            .store
-            .find_meeting(id)?
-            .ok_or(MeetingsError::MeetingNotFound)?;
-        if meeting.status() == crate::domain::meeting::MeetingStatus::Closed {
-            return Err(MeetingError::Closed.into());
-        }
-        let ceo = self.store.find_ceo()?.ok_or(MeetingsError::NoCeo)?;
-        let project = ProjectRepository::find(self.store, meeting.project_id())?
-            .ok_or(MeetingsError::ProjectNotFound)?;
+        let mut meeting = self.find_open(id)?;
+        let seat = self.ceo_seat(&meeting)?;
+        // Talking again puts the draft of the minutes back in question.
+        meeting.discard_minutes();
+        self.store.save_meeting(&meeting)?;
 
         let said = MeetingMessage {
             meeting_id: id,
@@ -89,8 +87,8 @@ where
         self.store.append_meeting_message(&said)?;
 
         let messages = self.store.meeting_messages_of(id)?;
-        let summary = previous_summary(&messages, ceo.id(), meeting.round());
-        let directors = self.describe_directors(&meeting, ceo.id())?;
+        let summary = previous_summary(&messages, seat.agent_id, meeting.round());
+        let directors = self.describe_directors(&meeting, seat.agent_id)?;
         let round = meeting.round().to_string();
         let request = prompts::render(
             self.store,
@@ -103,8 +101,56 @@ where
                 ("owner_message", text),
             ],
         )?;
-        self.tasks.assign_task(Seat::of(&ceo, &project), &request)?;
+        let task_id = self.tasks.assign_task(seat, &request)?;
+        self.store
+            .link_meeting_task(id, task_id, MeetingTaskKind::Round)?;
         Ok(())
+    }
+
+    /// The owner wants to end: the CEO writes the minutes for him to approve.
+    pub fn request_minutes(&self, id: MeetingId) -> Result<(), MeetingsError> {
+        let meeting = self.find_open(id)?;
+        let seat = self.ceo_seat(&meeting)?;
+        let request = prompts::render(self.store, MEETING_MINUTES, &[("topic", meeting.topic())])?;
+        let task_id = self.tasks.assign_task(seat, &request)?;
+        self.store
+            .link_meeting_task(id, task_id, MeetingTaskKind::Minutes)?;
+        Ok(())
+    }
+
+    /// The owner approved the minutes: the meeting ends and the CEO turns them into cards for the
+    /// team.
+    pub fn approve_minutes(&self, id: MeetingId) -> Result<(), MeetingsError> {
+        let mut meeting = self.find_open(id)?;
+        let seat = self.ceo_seat(&meeting)?;
+        meeting.approve_minutes()?;
+        self.store.save_meeting(&meeting)?;
+        let minutes = meeting.minutes().unwrap_or_default();
+        let request = prompts::render(
+            self.store,
+            MEETING_HANDOFF,
+            &[("topic", meeting.topic()), ("minutes", minutes)],
+        )?;
+        self.tasks.assign_task(seat, &request)?;
+        Ok(())
+    }
+
+    fn find_open(&self, id: MeetingId) -> Result<Meeting, MeetingsError> {
+        let meeting = self
+            .store
+            .find_meeting(id)?
+            .ok_or(MeetingsError::MeetingNotFound)?;
+        match meeting.status() {
+            MeetingStatus::Open => Ok(meeting),
+            MeetingStatus::Closed => Err(MeetingError::Closed.into()),
+        }
+    }
+
+    fn ceo_seat(&self, meeting: &Meeting) -> Result<Seat, MeetingsError> {
+        let ceo = self.store.find_ceo()?.ok_or(MeetingsError::NoCeo)?;
+        let project = ProjectRepository::find(self.store, meeting.project_id())?
+            .ok_or(MeetingsError::ProjectNotFound)?;
+        Ok(Seat::of(&ceo, &project))
     }
 
     fn describe_directors(
