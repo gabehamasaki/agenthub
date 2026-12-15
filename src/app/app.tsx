@@ -26,6 +26,7 @@ import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
 import { BoardPage } from "./board-page";
+import { MeetingPage } from "./meeting-page";
 import { ReviewScreen } from "./review-screen";
 import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
@@ -35,7 +36,7 @@ import { RecoveryNotice } from "./recovery-notice";
 import { ApprovalRequests } from "./approval-requests";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions" | "knowledge";
+type ProjectPage = TeamPage | "board" | "meeting" | "review" | "documents" | "extensions" | "knowledge";
 type Page = ProjectPage | "settings";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
@@ -48,6 +49,7 @@ const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
   { id: "board", label: "Quadro" },
+  { id: "meeting", label: "Reunião" },
   { id: "review", label: "Revisão" },
   { id: "documents", label: "Documentos" },
   { id: "knowledge", label: "Memória e skills" },
@@ -224,6 +226,7 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
+        {project && page === "meeting" && <MeetingPage project={project} onOpenDocument={openDocument} />}
         {project && page === "review" && <ReviewScreen project={project} onSent={(agentId) => openConversation(project.id, agentId)} />}
         {project && page === "knowledge" && <ProjectKnowledgePage
             key={project.id}
@@ -235,6 +238,7 @@ export function App() {
         {project &&
           page !== "documents" &&
           page !== "board" &&
+          page !== "meeting" &&
           page !== "review" &&
           page !== "extensions" &&
           page !== "knowledge" &&
