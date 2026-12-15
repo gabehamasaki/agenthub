@@ -90,6 +90,11 @@ export function useTranscribe() {
   });
 }
 
+/** A quick guess at what was said so far, while the user is still speaking. */
+export function transcribeDraft(audio: Float32Array) {
+  return callCommand<string>("transcribe_draft", new Float32Array(audio).buffer);
+}
+
 /** Returns a WAV file in the agent's voice. */
 export function readAloud(agentId: string, text: string) {
   return callCommand<ArrayBuffer>("read_aloud", { agentId, text });

@@ -39,8 +39,8 @@ impl ProposalRepository for SqliteDatabase {
             transaction.execute(
                 "INSERT INTO hire_candidates
                      (project_id, key, position, name, role_title, instructions, provider,
-                      manager, reason, model, effort)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                      manager, reason, model, effort, area)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     project_id,
                     member.key,
@@ -57,6 +57,7 @@ impl ProposalRepository for SqliteDatabase {
                         .model
                         .as_ref()
                         .and_then(|choice| choice.effort.as_ref()),
+                    member.profile.area,
                 ],
             )?;
         }
@@ -74,7 +75,7 @@ impl ProposalRepository for SqliteDatabase {
             .optional()?;
         let mut statement = connection.prepare(
             "SELECT key, name, role_title, instructions, provider, manager, reason, model,
-                    effort
+                    effort, area
              FROM hire_candidates WHERE project_id = ?1 ORDER BY position",
         )?;
         let candidates = statement
@@ -94,6 +95,7 @@ fn read_candidate(row: &Row) -> rusqlite::Result<Candidate> {
             profile: AgentProfile {
                 name: row.get(1)?,
                 role_title: row.get(2)?,
+                area: row.get(9)?,
                 instructions: row.get(3)?,
                 outfit: None,
                 provider: read_provider(row, 4)?,

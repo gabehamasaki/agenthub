@@ -17,7 +17,7 @@ interface ConversationProps {
   /** The name of whoever delegated a task to this agent. */
   nameOf: (agentId: string) => string;
   /** A control that puts spoken words in the message. */
-  Dictation?: ComponentType<{ onText: (text: string) => void }>;
+  Dictation?: ComponentType<{ onText: (text: string) => void; onDraft: (text: string | null) => void }>;
   /** A control that reads an answer aloud. */
   listen?: (text: string) => ReactNode;
   /** Shown right above the composer, e.g. permission requests. */
@@ -78,6 +78,7 @@ export function Conversation({
             avatar={avatar}
             onOpenDocument={onOpenDocument}
             listen={listen}
+            isLatest={task.id === tasks.data.at(-1)?.id}
           />
         ))}
       </div>

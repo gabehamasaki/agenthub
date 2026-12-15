@@ -34,6 +34,12 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 - No chat, `/` abre a lista de skills que aquele guaxinim pode usar e `@` busca arquivos do projeto pelo caminho (até 30, os mais curtos primeiro). As CLIs tomam uma mensagem que começa com `/` por um comando delas, então o app manda antes da mensagem uma linha com as skills pedidas.
 - As instruções de cada guaxinim listam as skills que ele pode usar. Ele lê o passo a passo pela ferramenta `use_skill`, então a versão editada vale na próxima vez que ele a pedir. Onboarding e contratação são só do CEO.
 
+### Skills, plugins e MCP das CLIs
+- As CLIs já carregam o que o usuário instalou nelas: o adaptador do Claude lê as configurações de usuário, projeto e local. O app só lê os mesmos arquivos para mostrar o que cada guaxinim tem, com `list_cli_extensions`.
+- **Claude:** skills em `~/.claude/skills` e `.claude/skills`, comandos em `commands/` (contam como skills), plugins de `~/.claude/plugins/installed_plugins.json` ligados em `enabledPlugins` (usuário < projeto < local), e MCP de `~/.claude.json` (usuário e do projeto), `.mcp.json` e dos plugins.
+- **Antigravity:** skills em `.agents/skills`, `~/.gemini/config/skills`, `~/.agents/skills`, `~/.gemini/antigravity-cli/skills` e `~/.gemini/skills`, plugins em `~/.gemini/config/plugins` (com as skills deles) e MCP em `~/.gemini/config/mcp_config.json`.
+- Com o mesmo nome, vale o primeiro, na ordem acima. Um arquivo que existe mas não abre (JSON quebrado, sem permissão) é listado como ilegível, e o resto continua aparecendo.
+
 ### Harness de contexto (ciclo de sessões)
 Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 
@@ -101,6 +107,10 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 - A escolha é aplicada em todo turno, inclusive no da nota de passagem, e não troca o chat.
 - Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
 
+### Em segundo plano
+- Fechar a janela só a esconde: os agentes seguem trabalhando e os avisos do sistema continuam saindo, porque a tela continua carregada. O app fica na bandeja do sistema; clicar no ícone reabre a janela, e **Sair** no menu do ícone encerra os agentes e fecha de verdade.
+- Se o ícone da bandeja não puder ser criado (por exemplo, Linux sem `libayatana-appindicator`), fechar a janela fecha o app, para o usuário nunca ficar com um app escondido sem saída.
+
 ### Avisos e relatório do ciclo
 - **Ciclo** é o pedido do usuário: a tarefa que ele deu e tudo o que foi delegado a partir dela.
 - **Parou:** qualquer tarefa que falha (limite de uso, login, CLI ausente, erro) mostra um aviso no canto da tela e uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
@@ -151,7 +161,9 @@ agenthub/
 - **Estrutura:** faixa de projetos à esquerda, páginas e planos no topo, sala no centro, time embaixo e painel do guaxinim à direita. Uma página só entra no menu quando funciona. Textos em pt-BR.
 - **Temas:** claro (dia fora do escritório) e escuro (noite). Segue o sistema até o usuário escolher.
 - **Planos:** os medidores mostram quanto **resta**, nas duas CLIs. O do topo usa a janela mais apertada e, quando a CLI separa limites por grupo de modelos, o grupo mais livre.
-- **Chat:** respostas em Markdown com código colorido. As ações entre duas mensagens ficam num resumo ("Leu 3 arquivos e fez 2 buscas"), contadas pelo tipo que a CLI informa; o que falhou é contado à parte. O pedido de permissão fica fixo acima da caixa de texto.
+- **Chat:** respostas em Markdown com código colorido. As ações entre duas mensagens ficam num resumo ("Leu 3 arquivos e fez 2 buscas"), contadas pelo tipo que a CLI informa; o que falhou é contado à parte. O pedido de permissão fica fixo acima da caixa de texto. Cada edição de arquivo abre o diff (linhas iguais longas ficam recolhidas), e o pedido para mudar um arquivo mostra o diff no lugar dos argumentos crus. A lista de passos que o agente mantém (`plan` do ACP) aparece no chat como uma checklist que se atualiza no mesmo lugar.
+- **Anexos:** o clipe da caixa de texto abre o seletor de arquivos; também dá para arrastar arquivos para a conversa ou colar uma imagem. Imagens coladas são gravadas em `attachments/`, na pasta de dados. A mensagem leva uma lista "Anexos:" com os caminhos, e o agente abre cada arquivo pelas próprias ferramentas, o que funciona igual nas duas CLIs. Não vão como blocos de imagem do protocolo.
+- **Tela cheia:** o botão no canto do painel faz o chat ocupar toda a área de trabalho, com as linhas limitadas a 110 caracteres e centralizadas; Esc ou o mesmo botão voltam. A escolha vale para todos os guaxinins e fica guardada. Em janelas com até 900 px de largura o painel já ocupa tudo sozinho.
 - **Documentos:** lista os arquivos `.md` da pasta do projeto e os mostra para leitura, até 1 MB. O caminho pode vir de um link escrito por um agente, então o núcleo só abre Markdown que esteja mesmo dentro da pasta.
 - **Links e HTML:** nada que um agente escreve navega a janela do app. Páginas abrem no navegador, `.md` abre no leitor e o resto vira texto. HTML e imagens não são exibidos.
 - **Comportamento:** ocioso passeia; trabalhando fica na mesa digitando; com permissão pendente mostra `!` e aceita clique; ao delegar, anda até o colega; visitante fica na entrada. O balão mostra a ação atual.

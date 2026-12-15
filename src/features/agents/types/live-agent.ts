@@ -1,3 +1,4 @@
+import type { FileChange } from "../../../types/file-change";
 import type { ToolKind } from "../../../types/tool-kind";
 
 export type Activity =
@@ -19,6 +20,8 @@ export interface Permission {
   toolKind: ToolKind;
   title: string;
   detail: string | null;
+  /** What the files would look like, when the agent wants to change them. */
+  changes: FileChange[];
   options: PermissionOption[];
 }
 

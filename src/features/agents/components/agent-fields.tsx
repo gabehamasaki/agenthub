@@ -7,6 +7,7 @@ interface Member {
   id: string;
   name: string;
   roleTitle: string;
+  area: string | null;
   reportsTo: string | null;
 }
 
@@ -32,6 +33,7 @@ function reportsToAgent(candidate: Member, agentId: string, team: Member[]): boo
 
 export function AgentFields({ agentId, value, team, providers, nameField, isCeo, onChange }: AgentFieldsProps) {
   const ceo = useCeo();
+  const areas = [...new Set(team.flatMap((member) => (member.area ? [member.area] : [])))];
   const managers = agentId
     ? team.filter((member) => member.id !== agentId && !reportsToAgent(member, agentId, team))
     : team;
@@ -53,6 +55,20 @@ export function AgentFields({ agentId, value, team, providers, nameField, isCeo,
               onChange={(event) => onChange({ roleTitle: event.target.value })}
               placeholder="Desenvolvedor backend"
             />
+          </label>
+          <label>
+            Área
+            <input
+              list="team-areas"
+              value={value.area ?? ""}
+              onChange={(event) => onChange({ area: event.target.value || null })}
+              placeholder="Engenharia"
+            />
+            <datalist id="team-areas">
+              {areas.map((area) => (
+                <option key={area} value={area} />
+              ))}
+            </datalist>
           </label>
           <label>
             Responde a

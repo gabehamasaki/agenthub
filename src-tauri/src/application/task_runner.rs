@@ -21,14 +21,15 @@ use super::{
 use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
-    conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+    conversation::{Entry, EntryContent, FileChange, PlanStep, ToolKind, ToolStatus},
     project::{Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-        PromptRepository, RepositoryError, TaskRepository,
+        PromptRepository, RepositoryError, TaskRepository, UsageRepository,
     },
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
+    usage::TokenSpend,
 };
 
 pub trait WorkStore:
@@ -38,6 +39,7 @@ pub trait WorkStore:
     + ConversationRepository
     + ChatRepository
     + PromptRepository
+    + UsageRepository
     + Send
     + Sync
     + 'static
@@ -51,6 +53,7 @@ impl<T> WorkStore for T where
         + ConversationRepository
         + ChatRepository
         + PromptRepository
+        + UsageRepository
         + Send
         + Sync
         + 'static
@@ -594,11 +597,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             session_id: chat.session_id,
             cancel: cancel.clone(),
             note: Mutex::default(),
+            spends: Mutex::default(),
         });
         let outcome = self
             .runtime
             .run_turn(request, cancel.clone(), Arc::clone(&listener))
             .await;
+        let spends =
+            std::mem::take(&mut *listener.spends.lock().expect("a handoff update panicked"));
+        self.store.record_spend(seat, &spends)?;
         let note = listener.note().trim().to_owned();
         if !matches!(outcome, Ok(TurnOutcome::Completed))
             || cancel.is_cancelled()
@@ -648,12 +655,16 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             false => prompts::ROLE,
         };
         let brief = project.brief().map(describe_brief).unwrap_or_default();
+        let role_title = match &profile.area {
+            Some(area) => format!("{}, da área {area},", profile.role_title),
+            None => profile.role_title.clone(),
+        };
         let role = render(
             &*self.store,
             prompt,
             &[
                 ("name", &profile.name),
-                ("role", &profile.role_title),
+                ("role", &role_title),
                 ("project", project.name()),
                 ("brief", &brief),
                 ("skills", &describe_skills(agent.is_ceo())),
@@ -752,12 +763,22 @@ struct TurnRecorder<S, R, E> {
     notes: Mutex<Notes>,
 }
 
+/// One update of a tool call. Absent fields keep their value.
+struct ToolFields {
+    kind: Option<ToolKind>,
+    title: Option<String>,
+    status: Option<ToolStatus>,
+    changes: Option<Vec<FileChange>>,
+}
+
 #[derive(Default)]
 struct Notes {
     chat: Option<Chat>,
     /// Text still being streamed. A tool call closes it, so later text starts a new entry.
     open_text: Option<Entry>,
     tools: HashMap<String, Entry>,
+    /// The list of steps of this turn: updates change it where it first appeared.
+    plan: Option<Entry>,
     storage_error: Option<RepositoryError>,
 }
 
@@ -771,7 +792,18 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 kind,
                 title,
                 status,
-            } => self.update_tool(notes, call_id, kind, title, status),
+                changes,
+            } => self.update_tool(
+                notes,
+                call_id,
+                ToolFields {
+                    kind,
+                    title,
+                    status,
+                    changes,
+                },
+            ),
+            TurnUpdate::Plan(steps) => self.update_plan(notes, steps),
             TurnUpdate::ContextMeasured(usage) => {
                 let Some(chat) = &mut notes.chat else {
                     return Ok(());
@@ -781,6 +813,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 self.runner.events.context_changed(self.seat, chat.context);
                 Ok(())
             }
+            TurnUpdate::TokensSpent(spends) => self.runner.store.record_spend(self.seat, &spends),
         }
     }
 
@@ -819,13 +852,20 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         Ok(())
     }
 
+    fn update_plan(&self, notes: &mut Notes, steps: Vec<PlanStep>) -> Result<(), RepositoryError> {
+        let entry = notes
+            .plan
+            .get_or_insert_with(|| Entry::new(self.task_id, EntryContent::Plan(Vec::new())));
+        entry.content = EntryContent::Plan(steps);
+        notes.open_text = None;
+        self.save_entry(entry)
+    }
+
     fn update_tool(
         &self,
         notes: &mut Notes,
         call_id: String,
-        new_kind: Option<ToolKind>,
-        new_title: Option<String>,
-        new_status: Option<ToolStatus>,
+        update: ToolFields,
     ) -> Result<(), RepositoryError> {
         notes.open_text = None;
         let entry = notes.tools.entry(call_id).or_insert_with(|| {
@@ -833,6 +873,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 kind: ToolKind::Other,
                 title: String::new(),
                 status: ToolStatus::Running,
+                changes: Vec::new(),
             };
             Entry::new(self.task_id, content)
         });
@@ -840,18 +881,22 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             kind,
             title,
             status,
+            changes,
         } = &mut entry.content
         else {
             return Ok(());
         };
-        if let Some(new_kind) = new_kind {
+        if let Some(new_kind) = update.kind {
             *kind = new_kind;
         }
-        if let Some(new_title) = new_title {
+        if let Some(new_title) = update.title {
             *title = new_title;
         }
-        if let Some(new_status) = new_status {
+        if let Some(new_status) = update.status {
             *status = new_status;
+        }
+        if let Some(new_changes) = update.changes {
+            *changes = new_changes;
         }
         let activity = match status {
             ToolStatus::Running => AgentActivity::UsingTool {
@@ -952,6 +997,7 @@ struct HandoffListener {
     session_id: String,
     cancel: CancellationToken,
     note: Mutex<String>,
+    spends: Mutex<Vec<TokenSpend>>,
 }
 
 impl HandoffListener {
@@ -970,7 +1016,12 @@ impl TurnObserver for HandoffListener {
             TurnUpdate::Text(chunk) => self.note().push_str(&chunk),
             // Whatever came before a tool call was not the final note.
             TurnUpdate::Tool { .. } => self.note().clear(),
-            TurnUpdate::ChatOpened { .. } | TurnUpdate::ContextMeasured(_) => {}
+            TurnUpdate::TokensSpent(spends) => {
+                *self.spends.lock().expect("a handoff update panicked") = spends;
+            }
+            TurnUpdate::ChatOpened { .. }
+            | TurnUpdate::ContextMeasured(_)
+            | TurnUpdate::Plan(_) => {}
         }
     }
 
