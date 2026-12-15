@@ -89,6 +89,7 @@ pub fn run() {
             commands::save_prompt,
             commands::reset_prompt,
             commands::list_cli_extensions,
+            commands::read_project_git,
             commands::list_documents,
             commands::read_document,
             commands::find_project_files,
