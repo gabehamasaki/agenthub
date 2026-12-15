@@ -4357,6 +4357,11 @@ dialog.window:not([open]) {
   background: var(--node-color);
 }
 
+/* Round for what an agent keeps for themselves, square for what the whole project reads. */
+.brain-node[data-personal="true"] .brain-dot {
+  border-radius: 50%;
+}
+
 .brain-node[data-unused="true"] .brain-dot {
   border-style: dashed;
   opacity: 0.6;
@@ -4379,6 +4384,36 @@ dialog.window:not([open]) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.note-links {
+  display: grid;
+  gap: 6px;
+}
+
+.note-links p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-link {
+  padding: 1px 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+button.note-link {
+  cursor: pointer;
+}
+
+.note-link[data-missing="true"] {
+  border-style: dashed;
+  color: var(--soft);
 }
 
 .approval-from {

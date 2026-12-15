@@ -7,6 +7,11 @@ export interface Memory {
   text: string;
   /** The agent that wrote it, or null when the owner did. */
   author: string | null;
+  /** The agent that keeps it for themselves. Null for a note of the whole project. */
+  ownerId: string | null;
+  owner: string | null;
+  /** The titles written as [[Title]] in the text. */
+  links: string[];
   recallCount: number;
   /** ISO 8601, UTC. */
   lastRecalledAt: string | null;
@@ -14,7 +19,12 @@ export interface Memory {
 }
 
 /** What the owner sends: the rest is kept by the app. */
-export type MemoryInput = Pick<Memory, "title" | "text">;
+export type MemoryInput = Pick<Memory, "title" | "text" | "ownerId">;
+
+/** Titles repeat: the project and each agent may have a note with the same one. */
+export function memoryKey({ ownerId, title }: Pick<Memory, "ownerId" | "title">): string {
+  return `${ownerId ?? "project"}|${title}`;
+}
 
 /** A procedure of this project that every agent can follow. */
 export interface ProjectSkill {
@@ -44,7 +54,8 @@ export function useSaveMemory(projectId: string) {
 export function useDeleteMemory(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (title: string) => callCommand<null>("delete_memory", { projectId, title }),
+    mutationFn: (memory: Pick<Memory, "title" | "ownerId">) =>
+      callCommand<null>("delete_memory", { projectId, ...memory }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: memoriesKey(projectId) }),
   });
 }

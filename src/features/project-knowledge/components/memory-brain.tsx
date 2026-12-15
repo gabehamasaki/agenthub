@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { Whiteboard } from "../../../components/whiteboard";
-import type { Memory } from "../api/project-knowledge";
+import { type Memory, memoryKey } from "../api/project-knowledge";
 import { BRAIN_HEIGHT, BRAIN_WIDTH, RECENT_DAYS, authorsOf, colorOfAuthor, placesOf, sizeOf, statsOf } from "../utils/brain";
 
 interface MemoryBrainProps {
   memories: Memory[];
-  openTitle: string | null;
-  onOpen: (title: string) => void;
+  openKey: string | null;
+  onOpen: (key: string) => void;
 }
 
 /** The notes of the project as points in a cloud that the owner can move around and zoom into. */
-export function MemoryBrain({ memories, openTitle, onOpen }: MemoryBrainProps) {
+export function MemoryBrain({ memories, openKey, onOpen }: MemoryBrainProps) {
   const [now] = useState(() => Date.now());
   const stats = statsOf(memories, now);
   const authors = authorsOf(memories);
-  const places = placesOf(memories.map(({ title }) => title));
+  const places = placesOf(memories.map(memoryKey));
 
   return (
     <div className="brain-panel">
@@ -51,18 +51,20 @@ export function MemoryBrain({ memories, openTitle, onOpen }: MemoryBrainProps) {
       <Whiteboard label="Zoom da memória" fitZoom={1}>
         <div className="brain" style={{ width: BRAIN_WIDTH, height: BRAIN_HEIGHT }}>
           {memories.map((memory) => {
-            const { x, y } = places.get(memory.title) ?? { x: 0, y: 0 };
+            const key = memoryKey(memory);
+            const { x, y } = places.get(key) ?? { x: 0, y: 0 };
             const size = sizeOf(memory);
             return (
               <button
-                key={memory.title}
+                key={key}
                 type="button"
                 className="brain-node"
                 data-unused={memory.recallCount === 0}
-                aria-current={memory.title === openTitle ? "true" : undefined}
+                data-personal={memory.ownerId !== null}
+                aria-current={key === openKey ? "true" : undefined}
                 style={{ left: x, top: y, "--node-color": colorOfAuthor(memory.author, authors), "--node-size": `${size}px` } as React.CSSProperties}
-                title={`${memory.author ?? "Você"} · consultada ${memory.recallCount} ${memory.recallCount === 1 ? "vez" : "vezes"}`}
-                onClick={() => onOpen(memory.title)}
+                title={`${memory.owner ? `Individual de ${memory.owner}` : (memory.author ?? "Você")} · consultada ${memory.recallCount} ${memory.recallCount === 1 ? "vez" : "vezes"}`}
+                onClick={() => onOpen(key)}
               >
                 <span className="brain-dot" />
                 <span className="brain-label">{memory.title}</span>

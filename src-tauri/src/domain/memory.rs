@@ -14,10 +14,12 @@ pub enum MemoryError {
 }
 
 /// A note about a project that the agents keep between chats, so they do not find it out again.
+/// It belongs to the whole project, or to one agent who keeps it for themselves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memory {
     id: MemoryId,
     project_id: ProjectId,
+    owner_id: Option<AgentId>,
     title: String,
     body: String,
     author_id: Option<AgentId>,
@@ -33,8 +35,29 @@ pub struct MemoryUsage {
 }
 
 impl Memory {
+    /// A note of the whole project.
     pub fn new(
         project_id: ProjectId,
+        title: &str,
+        body: &str,
+        author_id: Option<AgentId>,
+    ) -> Result<Self, MemoryError> {
+        Self::write(project_id, None, title, body, author_id)
+    }
+
+    /// A note that one agent keeps for themselves.
+    pub fn personal(
+        project_id: ProjectId,
+        owner_id: AgentId,
+        title: &str,
+        body: &str,
+    ) -> Result<Self, MemoryError> {
+        Self::write(project_id, Some(owner_id), title, body, Some(owner_id))
+    }
+
+    fn write(
+        project_id: ProjectId,
+        owner_id: Option<AgentId>,
         title: &str,
         body: &str,
         author_id: Option<AgentId>,
@@ -49,6 +72,7 @@ impl Memory {
         Ok(Self::restore(
             MemoryId(Uuid::new_v4()),
             project_id,
+            owner_id,
             title.into(),
             body.into(),
             author_id,
@@ -59,6 +83,7 @@ impl Memory {
     pub fn restore(
         id: MemoryId,
         project_id: ProjectId,
+        owner_id: Option<AgentId>,
         title: String,
         body: String,
         author_id: Option<AgentId>,
@@ -67,6 +92,7 @@ impl Memory {
         Self {
             id,
             project_id,
+            owner_id,
             title,
             body,
             author_id,
@@ -80,6 +106,11 @@ impl Memory {
 
     pub fn project_id(&self) -> ProjectId {
         self.project_id
+    }
+
+    /// `None` for a note of the whole project.
+    pub fn owner_id(&self) -> Option<AgentId> {
+        self.owner_id
     }
 
     pub fn title(&self) -> &str {
@@ -97,11 +128,106 @@ impl Memory {
     pub fn usage(&self) -> &MemoryUsage {
         &self.usage
     }
+
+    /// The titles written as `[[Title]]` in the text, in order and without repeats.
+    pub fn links(&self) -> Vec<String> {
+        let mut titles: Vec<String> = Vec::new();
+        let mut rest = self.body.as_str();
+        while let Some(start) = rest.find("[[") {
+            let after = &rest[start + 2..];
+            let Some(end) = after.find("]]") else {
+                break;
+            };
+            let title = after[..end].trim();
+            let is_title = !title.is_empty() && !title.contains(['\n', '[']);
+            let is_new = !titles.iter().any(|known| known.eq_ignore_ascii_case(title));
+            if is_title && is_new {
+                titles.push(title.to_owned());
+            }
+            rest = &after[end + 2..];
+        }
+        titles
+    }
+}
+
+/// The note that `[[title]]` points to when it is written in a note of `from`: that agent's own
+/// note first, then the project's. A project note only reaches project notes.
+pub fn resolve_link<'a>(
+    memories: &'a [Memory],
+    from: Option<AgentId>,
+    title: &str,
+) -> Option<&'a Memory> {
+    let named = |owner: Option<AgentId>| {
+        memories
+            .iter()
+            .find(|memory| memory.owner_id == owner && memory.title.eq_ignore_ascii_case(title))
+    };
+    from.and_then(|agent| named(Some(agent)))
+        .or_else(|| named(None))
+}
+
+/// The notes whose links lead to `target`.
+pub fn cited_by<'a>(memories: &'a [Memory], target: &Memory) -> Vec<&'a Memory> {
+    memories
+        .iter()
+        .filter(|note| note.id != target.id)
+        .filter(|note| {
+            note.links().iter().any(|title| {
+                resolve_link(memories, note.owner_id, title)
+                    .is_some_and(|found| found.id == target.id)
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn note(owner: Option<AgentId>, title: &str, body: &str) -> Memory {
+        let project = ProjectId(Uuid::nil());
+        match owner {
+            Some(agent) => Memory::personal(project, agent, title, body),
+            None => Memory::new(project, title, body, None),
+        }
+        .unwrap()
+    }
+
+    #[test]
+    fn reads_the_titles_between_double_brackets() {
+        let memory = note(
+            None,
+            "Mapa",
+            "Veja [[Deploy]] e [[ Build do Rust ]], de novo [[deploy]]. [[]] [[aberto",
+        );
+        assert_eq!(memory.links(), ["Deploy", "Build do Rust"]);
+    }
+
+    #[test]
+    fn a_link_reaches_the_own_note_before_the_projects_and_never_another_agents() {
+        let zeca = AgentId(Uuid::new_v4());
+        let bento = AgentId(Uuid::new_v4());
+        let memories = vec![
+            note(None, "Deploy", "do projeto"),
+            note(Some(zeca), "Deploy", "do Zeca"),
+            note(Some(bento), "Segredo", "do Bento"),
+            note(Some(zeca), "Estado", "Veja [[Deploy]] e [[Segredo]]"),
+            note(None, "Mapa", "Veja [[deploy]]"),
+        ];
+        let of = |from, title| resolve_link(&memories, from, title).map(|found| found.body());
+        assert_eq!(of(Some(zeca), "Deploy"), Some("do Zeca"));
+        assert_eq!(of(None, "Deploy"), Some("do projeto"));
+        assert_eq!(of(Some(zeca), "Segredo"), None);
+
+        let titles = |target: &Memory| -> Vec<String> {
+            cited_by(&memories, target)
+                .iter()
+                .map(|note| note.title().to_owned())
+                .collect()
+        };
+        assert_eq!(titles(&memories[0]), ["Mapa"]);
+        assert_eq!(titles(&memories[1]), ["Estado"]);
+    }
 
     #[test]
     fn refuses_a_blank_title_or_text() {
