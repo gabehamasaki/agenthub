@@ -4442,6 +4442,7 @@ button.note-link {
 
 .brain-panel .view-toggle .button {
   flex: none;
+}
 
 .approval-from {
   color: var(--soft);
