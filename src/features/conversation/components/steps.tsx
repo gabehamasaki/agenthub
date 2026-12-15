@@ -1,3 +1,4 @@
+import { FileDiff } from "../../../components/file-diff";
 import { describeSteps, type ToolEntry } from "../utils/steps";
 
 interface StepsProps {
@@ -15,9 +16,20 @@ export function Steps({ tools, taskIsOpen }: StepsProps) {
         <details>
           <summary>{describeSteps(finished)}</summary>
           <ul>
-            {finished.map(({ id, title, status }) => (
+            {finished.map(({ id, title, status, changes }) => (
               <li key={id} data-failed={status !== "completed"}>
-                <code>{title || "Ferramenta"}</code>
+                {changes.length > 0 ? (
+                  <details>
+                    <summary>
+                      <code>{title || "Ferramenta"}</code>
+                    </summary>
+                    {changes.map((change, index) => (
+                      <FileDiff key={index} change={change} />
+                    ))}
+                  </details>
+                ) : (
+                  <code>{title || "Ferramenta"}</code>
+                )}
                 {status !== "completed" && <span>{status === "running" ? "interrompida" : "falhou"}</span>}
               </li>
             ))}

@@ -14,6 +14,8 @@ export const KIND_LABELS: Record<WorkItemKind, string> = {
 const STATUS_LABELS: Record<WorkItemStatus, string> = {
   todo: "A fazer",
   inProgress: "Em andamento",
+  testing: "Em teste",
+  readyToDeploy: "Pronto p/ deploy",
   done: "Concluído",
 };
 

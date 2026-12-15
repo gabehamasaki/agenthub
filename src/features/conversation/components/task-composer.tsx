@@ -1,6 +1,17 @@
-import { type ComponentType, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import {
+  type ClipboardEvent,
+  type ComponentType,
+  type KeyboardEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { PixelIcon } from "../../../components/pixel-icon";
-import { useAssignTask, useProjectFiles } from "../api/conversation";
+import { useAssignTask, useProjectFiles, useSavePastedImage } from "../api/conversation";
+import { addAttachments, baseName, withAttachments } from "../utils/attachments";
+import { useDroppedFiles } from "../utils/use-dropped-files";
 import { completeMention, findMention, type Mention } from "../utils/mention";
 
 export interface Skill {
@@ -32,6 +43,9 @@ export function TaskComposer({
   onAssigned,
 }: TaskComposerProps) {
   const assignTask = useAssignTask(projectId, agentId);
+  const savePastedImage = useSavePastedImage();
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const form = useRef<HTMLFormElement>(null);
   const [description, setDescription] = useState("");
   const [caret, setCaret] = useState(0);
   const [highlighted, setHighlighted] = useState(0);
@@ -78,11 +92,27 @@ export function TaskComposer({
     textarea.current?.focus();
   }
 
+  const attach = (paths: string[]) => setAttachments((current) => addAttachments(current, paths));
+  useDroppedFiles(form, attach);
+
+  async function chooseFiles() {
+    const chosen = await open({ multiple: true, title: "Anexar arquivos" });
+    if (chosen) attach(chosen);
+  }
+
+  function pasteImages(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const images = [...event.clipboardData.files].filter(({ type }) => type.startsWith("image/"));
+    if (images.length === 0) return;
+    event.preventDefault();
+    for (const image of images) savePastedImage.mutate(image, { onSuccess: (path) => attach([path]) });
+  }
+
   function submit() {
     if (assignTask.isPending || isDictating) return;
-    assignTask.mutate(description, {
+    assignTask.mutate(withAttachments(description, attachments), {
       onSuccess: () => {
         write("", 0);
+        setAttachments([]);
         onAssigned();
       },
     });
@@ -121,6 +151,7 @@ export function TaskComposer({
   return (
     <form
       className="composer"
+      ref={form}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -153,10 +184,26 @@ export function TaskComposer({
           )}
         </ul>
       )}
-      {assignTask.error && (
+      {(assignTask.error ?? savePastedImage.error) && (
         <p className="error" role="alert">
-          {assignTask.error.message}
+          {(assignTask.error ?? savePastedImage.error)?.message}
         </p>
+      )}
+      {attachments.length > 0 && (
+        <ul className="attachments" aria-label="Anexos">
+          {attachments.map((path) => (
+            <li key={path} title={path}>
+              <span>{baseName(path)}</span>
+              <button
+                type="button"
+                aria-label={`Remover ${baseName(path)}`}
+                onClick={() => setAttachments((current) => current.filter((other) => other !== path))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {files.error && isOpen && <p className="error">{files.error.message}</p>}
       <textarea
@@ -178,7 +225,17 @@ export function TaskComposer({
         onFocus={() => setHasFocus(true)}
         onBlur={() => setHasFocus(false)}
         onKeyDown={onKeyDown}
+        onPaste={pasteImages}
       />
+      <button
+        type="button"
+        className="button"
+        aria-label="Anexar arquivos"
+        title="Anexar arquivos, ou arraste para cá"
+        onClick={() => void chooseFiles()}
+      >
+        <PixelIcon name="attach" />
+      </button>
       {Dictation && <Dictation onText={insert} onDraft={setSpokenDraft} />}
       <button
         type="submit"

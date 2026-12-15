@@ -26,7 +26,10 @@ use crate::{
         team::TeamError,
         work_item::WorkItemError,
     },
-    infrastructure::{cli_installer::InstallError, voice::VoiceError},
+    infrastructure::{
+        attachments::PastedImageError, cli_installer::InstallError, git::GitError,
+        voice::VoiceError,
+    },
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -34,6 +37,17 @@ use crate::{
 pub struct CommandError {
     code: &'static str,
     detail: String,
+}
+
+impl From<PastedImageError> for CommandError {
+    fn from(error: PastedImageError) -> Self {
+        let code = match error {
+            PastedImageError::UnsupportedType(_) => "unsupportedImage",
+            PastedImageError::Empty => "emptyImage",
+            PastedImageError::Io(_) => "attachmentNotSaved",
+        };
+        Self::new(code, &error)
+    }
 }
 
 impl CommandError {
@@ -48,6 +62,10 @@ impl CommandError {
 impl CommandError {
     pub fn invalid_audio() -> Self {
         Self::new("invalidAudio", &"the recording is not 32-bit floats")
+    }
+
+    pub fn project_not_found() -> Self {
+        Self::new("projectNotFound", &"project not found")
     }
 
     pub fn agent_not_found() -> Self {
@@ -93,6 +111,17 @@ impl From<ReadAloudError> for CommandError {
             ReadAloudError::Speech(SpeechError::Failed(_)) => Self::new("voiceFailed", &error),
             ReadAloudError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<GitError> for CommandError {
+    fn from(error: GitError) -> Self {
+        let code = match error {
+            GitError::InvalidUrl(_) => "invalidRepositoryUrl",
+            GitError::CloneFailed(_) => "cloneFailed",
+            GitError::Unavailable(_) | GitError::Failed(_) => "gitFailure",
+        };
+        Self::new(code, &error)
     }
 }
 
