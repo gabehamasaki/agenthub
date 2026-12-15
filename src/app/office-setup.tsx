@@ -34,6 +34,10 @@ export function OfficeSetup({ onDone }: { onDone: () => void }) {
         <PlanConnection provider="claude" name="Claude Code" />
         <PlanConnection provider="antigravity" name="Antigravity" />
         <p>
+          Para não parar o trabalho, eles rodam comandos e mudam ou apagam arquivos sem perguntar a você. Dá
+          para desligar em cada projeto, em "Permitir tudo neste projeto".
+        </p>
+        <p>
           Eles também podem ouvir você e falar com você. Tudo roda nesta máquina, e o download continua
           enquanto você cria o CEO.
         </p>
