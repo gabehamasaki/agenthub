@@ -16,6 +16,14 @@ export interface Memory {
   /** ISO 8601, UTC. */
   lastRecalledAt: string | null;
   updatedAt: string;
+  /** How many of the recalls were the app handing the note over, not the agent asking for it. */
+  injectedCount: number;
+  /** Globs of the files the note is about: whoever works on them is handed the note. */
+  scopePaths: string[];
+  alwaysInject: boolean;
+  /** Its files changed since it was written, or it expired: it is no longer handed over. */
+  stale: boolean;
+  expiresAt: string | null;
 }
 
 /** What the owner sends: the rest is kept by the app. */
@@ -37,6 +45,22 @@ export function useMemories(projectId: string) {
   return useQuery({
     queryKey: memoriesKey(projectId),
     queryFn: () => callCommand<Memory[]>("list_memories", { projectId }),
+  });
+}
+
+/** What the notes handed over to an agent may take of its prompt, in bytes. */
+export function useMemoryBudget(projectId: string) {
+  return useQuery({
+    queryKey: ["memory-budget", projectId],
+    queryFn: () => callCommand<number>("read_memory_budget", { projectId }),
+  });
+}
+
+export function useSaveMemoryBudget(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bytes: number) => callCommand<null>("save_memory_budget", { projectId, bytes }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["memory-budget", projectId] }),
   });
 }
 

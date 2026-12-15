@@ -24,6 +24,24 @@ pub struct Memory {
     body: String,
     author_id: Option<AgentId>,
     usage: MemoryUsage,
+    push: MemoryPush,
+}
+
+/// What lets a note reach an agent without being asked for, and when it stops being true.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MemoryPush {
+    /// Globs of the files the note is about: it is put in front of an agent that works on them.
+    pub scope_paths: Vec<String>,
+    /// Put in front of every turn that starts a task, whatever the files.
+    pub always_inject: bool,
+    /// The commit that the note was written at. Files of the scope that changed since then make it
+    /// `stale`.
+    pub source_commit_sha: Option<String>,
+    pub stale: bool,
+    pub expires_at: Option<String>,
+    /// How many times it was put in front of an agent. Each one also counts as a recall, so
+    /// `recall_count - injected_count` is how often an agent asked for it.
+    pub injected_count: u32,
 }
 
 /// When the note was last written or consulted, as stored (UTC, ISO 8601).
@@ -97,7 +115,18 @@ impl Memory {
             body,
             author_id,
             usage,
+            push: MemoryPush::default(),
         }
+    }
+
+    #[must_use]
+    pub fn with_push(mut self, push: MemoryPush) -> Self {
+        self.push = push;
+        self
+    }
+
+    pub fn push(&self) -> &MemoryPush {
+        &self.push
     }
 
     pub fn id(&self) -> MemoryId {

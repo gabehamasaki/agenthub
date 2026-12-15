@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Agent } from "../../agents/types/agent";
 import { useAssignTask } from "../../conversation/api/conversation";
 import { citedBy, resolveLink } from "../utils/links";
+import { ContextHealth } from "./context-health";
 import { MemoryBrain } from "./memory-brain";
 import {
   type Memory,
@@ -63,6 +64,11 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
             </button>
           ))}
         </div>
+        <ContextHealth
+          projectId={projectId}
+          memories={memories.data ?? []}
+          onOpen={(key) => setSelection({ kind: "memory", key })}
+        />
         <section className="prompt-group">
           <h3>Memória do projeto</h3>
           <MemoryList

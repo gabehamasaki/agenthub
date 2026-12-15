@@ -32,7 +32,7 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
-        memory::Memory,
+        memory::{Memory, MemoryPush},
         project::{Permissions, Project, ProjectId},
         repositories::{
             ChatRepository, ConversationRepository, MemoryRepository, TaskRepository,
@@ -1402,6 +1402,32 @@ async fn a_force_push_is_refused_even_where_the_user_allowed_everything() {
             .iter()
             .all(|live| live.permissions.is_empty())
     );
+}
+
+#[tokio::test]
+async fn a_task_starts_with_the_notes_that_matter_to_it() {
+    let office = Office::open();
+    let rule = Memory::new(office.project.id(), "Regra", "Responda em português.", None)
+        .unwrap()
+        .with_push(MemoryPush {
+            always_inject: true,
+            ..Default::default()
+        });
+    office.db.save_memory(&rule).unwrap();
+    office.assign(&office.zeca, "ask");
+    office.until_idle().await;
+
+    let requests = office.runtime.requests.lock().unwrap().clone();
+    let prompt = &requests[0].0;
+    assert!(prompt.starts_with("Notas do projeto"), "{prompt}");
+    assert!(prompt.contains("### Regra\nResponda em português."));
+    assert!(prompt.ends_with("ask"));
+    let saved = office
+        .db
+        .find_memory(office.project.id(), None, "Regra")
+        .unwrap()
+        .unwrap();
+    assert_eq!(saved.push().injected_count, 1);
 }
 
 #[tokio::test]

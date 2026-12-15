@@ -21,6 +21,7 @@ use super::{
     prompts::{self, name_requested_skills, render},
     usage_limit,
 };
+use crate::context::memory_hygiene::{MemoryPushRepository, memory_block};
 use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
@@ -37,6 +38,7 @@ use crate::domain::{
     usage::TokenSpend,
     work_item::{WorkItemId, WorkItemKind, WorkItemStatus},
 };
+use crate::infrastructure::git_changes::read_changed_files;
 use crate::orchestration::sandbox::{SandboxPolicy, SandboxRepository, cap_effort};
 
 /// The individual note where each agent keeps what they are doing, so a new chat can pick it up.
@@ -55,6 +57,7 @@ pub trait WorkStore:
     + WorkItemRepository
     + MeetingRepository
     + SandboxRepository
+    + MemoryPushRepository
     + Send
     + Sync
     + 'static
@@ -74,6 +77,7 @@ impl<T> WorkStore for T where
         + WorkItemRepository
         + MeetingRepository
         + SandboxRepository
+        + MemoryPushRepository
         + Send
         + Sync
         + 'static
@@ -999,7 +1003,43 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(self.store.tasks_delegated_from(task.id())?.len() > before)
     }
 
+    /// What the agent starts the task with: the notes that matter to it, then the task.
     fn first_prompt(&self, task: &Task, agent: &Agent) -> Result<String, RepositoryError> {
+        let prompt = self.task_prompt(task, agent)?;
+        let notes = self
+            .pushed_notes(task, agent, &prompt)
+            .unwrap_or_else(|error| {
+                eprintln!("could not read the notes for the task: {error}");
+                String::new()
+            });
+        if notes.is_empty() {
+            return Ok(prompt);
+        }
+        Ok(format!("{notes}\n\n{prompt}"))
+    }
+
+    /// Notes about the files of the task, handed over without the agent having to ask. A failure
+    /// to read them costs the agent only the notes, never the task.
+    fn pushed_notes(
+        &self,
+        task: &Task,
+        agent: &Agent,
+        prompt: &str,
+    ) -> Result<String, RepositoryError> {
+        let Some(project) = ProjectRepository::find(&*self.store, task.seat().project_id)? else {
+            return Ok(String::new());
+        };
+        let changed: Vec<String> = read_changed_files(project.path())
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|file| file.path)
+            .collect();
+        memory_block(&*self.store, &project, agent.id(), prompt, &changed)
+    }
+
+    fn task_prompt(&self, task: &Task, agent: &Agent) -> Result<String, RepositoryError> {
         let project_skills = self.store.project_skills_of(task.seat().project_id)?;
         let mut prompt = name_requested_skills(task.description(), agent.is_ceo(), &project_skills);
         if self

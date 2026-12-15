@@ -29,6 +29,10 @@ use crate::{
         ports::{ModelCatalog, PlanAccounts},
         task_runner::TaskRunner,
     },
+    context::memory_hygiene::{
+        DEFAULT_BUDGET_BYTES, MAX_BUDGET_BYTES, MIN_BUDGET_BYTES, MemoryPushRepository,
+        ScopeChange, save_note,
+    },
     domain::{
         agent::AgentId,
         agent_name,
@@ -514,12 +518,44 @@ pub fn save_memory(
     title: String,
     text: String,
 ) -> Result<(), CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
     let project_id = ProjectId(project_id);
     let memory = match owner_id {
         Some(owner) => Memory::personal(project_id, AgentId(owner), &title, &text)?,
         None => Memory::new(project_id, &title, &text, None)?,
     };
-    Ok(database.save_memory(&memory)?)
+    // Editing the text keeps the files the note is about.
+    Ok(save_note(
+        &**database,
+        project.path(),
+        memory,
+        ScopeChange::default(),
+    )?)
+}
+
+/// What the notes pushed to an agent may take of its prompt, in bytes.
+#[tauri::command(async)]
+pub fn read_memory_budget(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<usize, CommandError> {
+    let chosen = MemoryPushRepository::inject_budget(&**database, ProjectId(project_id))?;
+    Ok(chosen.unwrap_or(DEFAULT_BUDGET_BYTES))
+}
+
+#[tauri::command(async)]
+pub fn save_memory_budget(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    bytes: usize,
+) -> Result<(), CommandError> {
+    let bytes = bytes.clamp(MIN_BUDGET_BYTES, MAX_BUDGET_BYTES);
+    Ok(MemoryPushRepository::set_inject_budget(
+        &**database,
+        ProjectId(project_id),
+        Some(bytes),
+    )?)
 }
 
 #[tauri::command(async)]
