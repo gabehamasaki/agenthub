@@ -249,6 +249,23 @@ pub trait PluginRepository {
         plugin: Plugin,
         enabled: bool,
     ) -> Result<(), RepositoryError>;
+    /// Remembers that the plugin was found in the project. `false` if it already was, so that
+    /// a plugin that the owner turned off is not turned on again.
+    fn record_detection(
+        &self,
+        project_id: ProjectId,
+        plugin: Plugin,
+    ) -> Result<bool, RepositoryError>;
+    /// Found plugins that the owner has not been told about yet.
+    fn unacknowledged_detections_of(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Vec<Plugin>, RepositoryError>;
+    fn acknowledge_detection(
+        &self,
+        project_id: ProjectId,
+        plugin: Plugin,
+    ) -> Result<(), RepositoryError>;
 }
 
 /// The settings of the Godot plugin, for each project.

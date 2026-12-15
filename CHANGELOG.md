@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Plugin do Godot: ao abrir um projeto com `project.godot` na pasta (ou numa subpasta direta), o app liga o plugin do Godot sozinho, uma única vez, e avisa na tela. Se você desligar, ele não liga de novo.
+
 ## [1.26.0] - 2026-12-15
 
 ### Adicionado
