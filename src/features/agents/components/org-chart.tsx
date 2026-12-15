@@ -14,9 +14,11 @@ interface OrgChartProps {
   selectedId: string | null;
   onSelect: (agentId: string) => void;
   managerId?: string | null;
+  /** The area of the manager, so that only who starts an area shows its name. */
+  managerArea?: string | null;
 }
 
-export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
+export function OrgChart({ managerId = null, managerArea = null, ...props }: OrgChartProps) {
   const { agents, liveAgents, awayIn, contextUsage, selectedId, onSelect } = props;
   const reports = agents.filter((agent) => agent.reportsTo === managerId);
   if (reports.length === 0) return null;
@@ -37,11 +39,12 @@ export function OrgChart({ managerId = null, ...props }: OrgChartProps) {
               onClick={() => onSelect(agent.id)}
             >
               <ContextRing usage={contextUsage.find(({ agentId }) => agentId === agent.id)} />
+              {agent.area && agent.area !== managerArea && <span className="area-tag">{agent.area}</span>}
               <strong>{agent.name}</strong>
               <span>{agent.roleTitle}</span>
               <span className="activity">{describeActivity(live, awayIn.get(agent.id))}</span>
             </button>
-            <OrgChart {...props} managerId={agent.id} />
+            <OrgChart {...props} managerId={agent.id} managerArea={agent.area} />
           </li>
         );
       })}

@@ -18,6 +18,8 @@ export interface ModelChoice {
 export interface AgentInput {
   name: string;
   roleTitle: string;
+  /** The part of the team, such as "Engenharia". `null` outside any area. */
+  area: string | null;
   instructions: string;
   provider: Provider;
   /** `null` uses the model that the CLI is set to. */

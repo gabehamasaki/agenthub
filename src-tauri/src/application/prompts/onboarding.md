@@ -17,9 +17,12 @@ Conheça o projeto e proponha o primeiro time.
    - tipo: o que o projeto é, em poucas palavras (ex.: jogo de plataforma, loja online, API interna);
    - escopo: de uma a três frases sobre para quem é, o que faz e o que fica de fora;
    - tags: de 3 a 8 termos curtos que ajudem a escolher o time.
-6. Monte o time a partir do tipo, do escopo e da fase do projeto. Cada tipo pede cargos e ritmos diferentes: um jogo precisa de quem cuide de jogabilidade e arte, não de um time de software empresarial. Um projeto que ainda não tem código precisa primeiro de quem decida a base, não de QA.
-   - Proponha de 2 a 5 guaxinins, com responsabilidades que não se sobreponham. Prefira menos.
-   - Um lidera e responde a você. Os outros respondem a quem lidera.
+6. Monte o time a partir do tipo, do escopo, do tamanho e da fase do projeto. Cada tipo pede cargos diferentes: um jogo precisa de quem cuide de jogabilidade e arte, não de um time de software empresarial. Um projeto que ainda não tem código precisa primeiro de quem decida a base, não de QA.
+   - Divida o time em áreas, como Produto, Engenharia, Design e Qualidade. Crie só as áreas que o projeto usa agora.
+   - Cada área tem um líder que responde a você. Na Engenharia, o líder é o tech lead, que decide a arquitetura e revisa o trabalho. Se o projeto tem usuários, inclua um PM em Produto para cuidar do quadro e das prioridades.
+   - Quem trabalha na área responde ao líder dela. Separe as pessoas por frente real do projeto (ex.: front-end, back-end, dados, mobile, conteúdo), com responsabilidades que não se sobreponham.
+   - Tamanho de referência: um protótipo ou script pede de 3 a 4 guaxinins; um produto com front-end e back-end, de 5 a 8; um sistema grande, com várias frentes, de 8 a 12. Ajuste ao que você leu e diga por quê.
+   - No cargo, deixe a área clara (ex.: "Tech lead", "Dev back-end", "Líder de design").
    - Nas instruções de cada um, diga pelo que responde, como trabalhar neste projeto (comandos, pastas e convenções reais) e o que evitar, em até 120 palavras.
 7. Escolha a CLI, o modelo e o esforço de cada um. `view_project` lista, em `availableClis`, as CLIs que o dono pode usar e os modelos de cada uma, com os esforços que cada modelo aceita.
    - Pese o trabalho: decisões de arquitetura, código difícil e revisão pedem um modelo forte e esforço alto; tarefas repetitivas, textos e testes simples vão bem com um modelo leve e esforço baixo, que gastam menos do plano do dono.
