@@ -34,7 +34,7 @@ use crate::domain::{
     },
     seat::Seat,
     team::Team,
-    work_item::{WorkItem, WorkItemKind, WorkItemStatus},
+    work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
 };
 
 const VIEW_PROJECT: &str = "view_project";
@@ -123,12 +123,14 @@ impl<T> HubStore for T where
 }
 
 /// Passes work to someone who answers to the agent of the seat.
+/// `card` is the one that the task carries out, which follows it.
 pub trait Delegation: Send + Sync {
     fn delegate_task(
         &self,
         seat: Seat,
         to: AgentId,
         description: &str,
+        card: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError>;
 }
 
@@ -326,7 +328,12 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             item.title()
         );
         self.delegation
-            .delegate_task(Seat::of(agent, project), assignee.id(), &description)
+            .delegate_task(
+                Seat::of(agent, project),
+                assignee.id(),
+                &description,
+                Some(item.id()),
+            )
             .map_err(|error| match error {
                 TaskRunnerError::Repository(error) => HubError::Repository(error),
                 error => HubError::Refused(error.to_string()),
@@ -702,7 +709,12 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         );
         // A delegation, so the results come back to whoever gave the card.
         self.delegation
-            .delegate_task(Seat::of(agent, project), assignee_id, description.trim())
+            .delegate_task(
+                Seat::of(agent, project),
+                assignee_id,
+                description.trim(),
+                Some(item.id()),
+            )
             .map_err(|error| match error {
                 TaskRunnerError::Repository(error) => HubError::Repository(error),
                 error => HubError::Refused(error.to_string()),

@@ -26,7 +26,7 @@ use agenthub_lib::{
         repositories::{AgentRepository, ProjectRepository, ProposalRepository, TaskRepository},
         seat::Seat,
         task::Task,
-        work_item::WorkItem,
+        work_item::{WorkItem, WorkItemId},
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -97,7 +97,13 @@ impl OfficeEvents for RecordedEvents {
 }
 
 impl Delegation for RecordedEvents {
-    fn delegate_task(&self, _: Seat, _: AgentId, _: &str) -> Result<(), TaskRunnerError> {
+    fn delegate_task(
+        &self,
+        _: Seat,
+        _: AgentId,
+        _: &str,
+        _: Option<WorkItemId>,
+    ) -> Result<(), TaskRunnerError> {
         self.0.lock().unwrap().push("delegation");
         Ok(())
     }

@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::{agent::AgentId, seat::Seat};
+use super::{agent::AgentId, seat::Seat, work_item::WorkItemId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TaskId(pub Uuid);
@@ -46,6 +46,8 @@ pub struct Task {
     origin: Option<Origin>,
     description: String,
     status: TaskStatus,
+    /// The card of the board that this task carries out.
+    work_item: Option<WorkItemId>,
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -102,7 +104,19 @@ impl Task {
             origin,
             description,
             status,
+            work_item: None,
         }
+    }
+
+    /// The task carries out this card, which follows it from now on.
+    #[must_use]
+    pub fn for_work_item(mut self, work_item: Option<WorkItemId>) -> Self {
+        self.work_item = work_item;
+        self
+    }
+
+    pub fn work_item(&self) -> Option<WorkItemId> {
+        self.work_item
     }
 
     pub fn start(&mut self) -> Result<(), TaskError> {

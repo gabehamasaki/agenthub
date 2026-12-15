@@ -7,6 +7,7 @@ use crate::domain::{
     repositories::{RepositoryError, TaskRepository},
     seat::Seat,
     task::{Origin, Task, TaskFailure, TaskId, TaskStatus},
+    work_item::WorkItemId,
 };
 
 /// Tasks the user can still see: those after the last time the chat was cleared, or still open.
@@ -14,7 +15,8 @@ pub(super) const VISIBLE_SINCE_CLEAR: &str = "(task.created_at >= COALESCE((SELE
 
 const SELECT_TASKS: &str = "
     SELECT task.id, task.project_id, task.assignee_id, task.description, task.status,
-           task.failure_code, task.failure_detail, origin.id, origin.assignee_id
+           task.failure_code, task.failure_detail, origin.id, origin.assignee_id,
+           task.work_item_id
     FROM tasks AS task
     LEFT JOIN tasks AS origin ON origin.id = task.delegated_from";
 
@@ -31,8 +33,8 @@ impl TaskRepository for SqliteDatabase {
         self.connection().execute(
             "INSERT INTO tasks
                  (id, project_id, assignee_id, description, status, failure_code, failure_detail,
-                  delegated_from)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                  delegated_from, work_item_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT (id) DO UPDATE SET
                  status = excluded.status,
                  failure_code = excluded.failure_code,
@@ -46,6 +48,7 @@ impl TaskRepository for SqliteDatabase {
                 failure.map(failure_code),
                 failure.and_then(failure_detail),
                 task.origin().map(|origin| origin.task_id.0.to_string()),
+                task.work_item().map(|id| id.0.to_string()),
             ],
         )?;
         Ok(())
@@ -125,6 +128,10 @@ fn read_task(row: &Row) -> rusqlite::Result<Task> {
             })
         })
         .transpose()?;
+    let work_item: Option<String> = row.get(9)?;
+    let work_item = work_item
+        .map(|id| parse_uuid(9, &id).map(WorkItemId))
+        .transpose()?;
     Ok(Task::restore(
         TaskId(parse_uuid(0, &id)?),
         Seat {
@@ -134,7 +141,8 @@ fn read_task(row: &Row) -> rusqlite::Result<Task> {
         origin,
         row.get(3)?,
         status,
-    ))
+    )
+    .for_work_item(work_item))
 }
 
 fn read_failure(row: &Row) -> rusqlite::Result<TaskFailure> {

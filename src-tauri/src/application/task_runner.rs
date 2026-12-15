@@ -28,10 +28,12 @@ use crate::domain::{
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
         ProjectSkillRepository, PromptRepository, RepositoryError, TaskRepository, UsageRepository,
+        WorkItemRepository,
     },
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
     usage::TokenSpend,
+    work_item::{WorkItemId, WorkItemStatus},
 };
 
 pub trait WorkStore:
@@ -43,6 +45,7 @@ pub trait WorkStore:
     + PromptRepository
     + ProjectSkillRepository
     + UsageRepository
+    + WorkItemRepository
     + Send
     + Sync
     + 'static
@@ -58,6 +61,7 @@ impl<T> WorkStore for T where
         + PromptRepository
         + ProjectSkillRepository
         + UsageRepository
+        + WorkItemRepository
         + Send
         + Sync
         + 'static
@@ -307,7 +311,8 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .find_task(task_id)?
             .ok_or(TaskRunnerError::TaskNotFound)?;
         task.cancel()?;
-        self.save_task(&task)
+        self.save_task(&task)?;
+        Ok(self.move_card_with(&task)?)
     }
 
     /// Queues part of the task that the agent is working on for someone who answers to them.
@@ -316,6 +321,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         seat: Seat,
         to: AgentId,
         description: &str,
+        card: Option<WorkItemId>,
     ) -> Result<Task, TaskRunnerError> {
         let working_on = self
             .floor()
@@ -336,7 +342,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         if !find(to)?.answers_to(&find(seat.agent_id)?) {
             return Err(TaskRunnerError::NotSubordinate);
         }
-        let delegated = task.delegate(to, description)?;
+        let delegated = task.delegate(to, description)?.for_work_item(card);
         self.save_task(&delegated)?;
         self.wake(to)?;
         Ok(delegated)
@@ -652,6 +658,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             Err(error) => task.fail(error.into())?,
         }
         self.save_task(&task)?;
+        self.move_card_with(&task)?;
         match task.origin() {
             // Everyone may have answered before this turn ended.
             _ if task.is_open() => self.resume_if_answered(task.id())?,
@@ -664,6 +671,33 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.renew_chat_if_full(&agent, &project, task.id(), cancel)
             .await
             .map(|_| ())
+    }
+
+    /// The card follows its task: done work goes to be checked by whoever gave it, and work that
+    /// did not get done goes back to the start, since nobody is on it. A task that is waiting
+    /// for the people it passed work to leaves the card where it is.
+    fn move_card_with(&self, task: &Task) -> Result<(), RepositoryError> {
+        let status = match task.status() {
+            TaskStatus::Done => WorkItemStatus::Testing,
+            TaskStatus::Failed(_) | TaskStatus::Cancelled => WorkItemStatus::Todo,
+            _ => return Ok(()),
+        };
+        let Some(mut card) = task
+            .work_item()
+            .map(|id| self.store.find_work_item(id))
+            .transpose()?
+            .flatten()
+        else {
+            return Ok(());
+        };
+        // Whoever gave the card may have moved it on already.
+        if card.status() != WorkItemStatus::InProgress {
+            return Ok(());
+        }
+        card.move_to(status);
+        self.store.save_work_item(&card)?;
+        self.events.work_item_changed(&card);
+        Ok(())
     }
 
     /// The plan has no usage left, which comes back by itself: the task keeps its desk and asks
@@ -925,8 +959,9 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
         seat: Seat,
         to: AgentId,
         description: &str,
+        card: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError> {
-        self.pass_on(seat, to, description).map(|_| ())
+        self.pass_on(seat, to, description, card).map(|_| ())
     }
 }
 

@@ -24,7 +24,7 @@ use agenthub_lib::{
         project::{Project, ProjectId},
         seat::Seat,
         task::Task,
-        work_item::WorkItem,
+        work_item::{WorkItem, WorkItemId},
     },
     infrastructure::{
         acp::AcpRuntime,
@@ -52,7 +52,13 @@ impl OfficeEvents for Silence {
 }
 
 impl Delegation for Silence {
-    fn delegate_task(&self, _: Seat, _: AgentId, _: &str) -> Result<(), TaskRunnerError> {
+    fn delegate_task(
+        &self,
+        _: Seat,
+        _: AgentId,
+        _: &str,
+        _: Option<WorkItemId>,
+    ) -> Result<(), TaskRunnerError> {
         Ok(())
     }
 }
