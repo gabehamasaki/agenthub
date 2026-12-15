@@ -724,6 +724,10 @@ enum ActivityDto {
         title: String,
     },
     WritingHandoff,
+    #[serde(rename_all = "camelCase")]
+    WaitingForLimit {
+        retry_at_ms: u64,
+    },
 }
 
 #[derive(Clone, Serialize)]
@@ -786,6 +790,9 @@ impl From<&LiveAgent> for LiveAgentDto {
                     title: title.clone(),
                 },
                 AgentActivity::WritingHandoff => ActivityDto::WritingHandoff,
+                AgentActivity::WaitingForLimit { retry_at_ms } => ActivityDto::WaitingForLimit {
+                    retry_at_ms: *retry_at_ms,
+                },
             },
             permissions: agent.permissions.iter().map(Into::into).collect(),
         }

@@ -4,7 +4,7 @@ use std::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use tokio::sync::oneshot;
@@ -17,6 +17,7 @@ use super::{
         PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
     },
     prompts::{self, name_requested_skills, render},
+    usage_limit,
 };
 use crate::domain::{
     agent::{Agent, AgentId, Provider},
@@ -543,33 +544,50 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .ok_or(TaskRunnerError::AgentNotFound)?;
         let project = ProjectRepository::find(&*self.store, seat.project_id)?
             .ok_or(TaskRunnerError::ProjectNotFound)?;
-        let chat = self
-            .store
-            .chat_of(seat)?
-            .filter(|chat| chat.provider == agent.profile().provider);
         let answered = self.store.tasks_delegated_from(task.id())?;
-        let prompt = match answered.is_empty() {
-            true => self.first_prompt(&task, &agent)?,
-            false => self.describe_results(&task, &answered)?,
+        let mut limit_hits = 0;
+        let outcome = loop {
+            // Read again each time: the turn before may have opened the chat that this one resumes.
+            let chat = self
+                .store
+                .chat_of(seat)?
+                .filter(|chat| chat.provider == agent.profile().provider);
+            let mut prompt = match answered.is_empty() {
+                true => self.first_prompt(&task, &agent)?,
+                false => self.describe_results(&task, &answered)?,
+            };
+            if limit_hits > 0 {
+                prompt = format!(
+                    "O limite de uso voltou depois de uma pausa. Veja o que já foi feito e \
+                     continue de onde parou, sem refazer o que está pronto.\n\n{prompt}"
+                );
+            }
+            let request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
+            let recorder = Arc::new(TurnRecorder {
+                runner: Arc::clone(self),
+                seat,
+                provider: agent.profile().provider,
+                task_id: task.id(),
+                cancel: cancel.clone(),
+                notes: Mutex::new(Notes {
+                    chat,
+                    ..Notes::default()
+                }),
+            });
+            let outcome = self
+                .runtime
+                .run_turn(request, cancel.clone(), Arc::clone(&recorder))
+                .await;
+            recorder.finish()?;
+            let Err(RuntimeError::UsageLimit(error)) = &outcome else {
+                break outcome;
+            };
+            if cancel.is_cancelled() || !self.wait_for_limit(seat, error, limit_hits, &cancel).await
+            {
+                break Ok(TurnOutcome::Cancelled);
+            }
+            limit_hits += 1;
         };
-        let request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
-        let recorder = Arc::new(TurnRecorder {
-            runner: Arc::clone(self),
-            seat,
-            provider: agent.profile().provider,
-            task_id: task.id(),
-            cancel: cancel.clone(),
-            notes: Mutex::new(Notes {
-                chat,
-                ..Notes::default()
-            }),
-        });
-
-        let outcome = self
-            .runtime
-            .run_turn(request, cancel.clone(), Arc::clone(&recorder))
-            .await;
-        recorder.finish()?;
         // The task stays as it was, to be recovered when the app opens again.
         if self.closing.load(Ordering::Relaxed) && matches!(outcome, Ok(TurnOutcome::Cancelled)) {
             return Ok(());
@@ -597,6 +615,30 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         }
         self.renew_chat_if_full(&agent, &project, task.id(), cancel)
             .await
+    }
+
+    /// The plan has no usage left, which comes back by itself: the task keeps its desk and asks
+    /// again when the CLI says that the limit resets, or after longer and longer pauses when it
+    /// does not say. `false` when the task was cancelled meanwhile.
+    async fn wait_for_limit(
+        &self,
+        seat: Seat,
+        error: &str,
+        attempt: usize,
+        cancel: &CancellationToken,
+    ) -> bool {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        let wait = usage_limit::wait_time(error, now.as_secs(), attempt);
+        let retry_at_ms = u64::try_from((now + wait).as_millis()).unwrap_or(u64::MAX);
+        self.show_activity(seat, AgentActivity::WaitingForLimit { retry_at_ms });
+        tokio::select! {
+            () = tokio::time::sleep(wait) => {}
+            () = cancel.cancelled() => return false,
+        }
+        self.show_activity(seat, AgentActivity::Thinking);
+        true
     }
 
     fn has_passed_on(&self, task: &Task, before: usize) -> Result<bool, RepositoryError> {

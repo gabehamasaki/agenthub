@@ -141,6 +141,7 @@ impl AgentRuntime for ScriptedRuntime {
             request.session_id.clone(),
             request.role_instructions,
         ));
+        let resumed = request.prompt.contains("limite de uso voltou");
         // Delegated work comes after a line that tells who passed it on.
         let script = request.prompt.rsplit("\n\n").next().unwrap_or_default();
         if is_handoff(&request.prompt) {
@@ -177,6 +178,10 @@ impl AgentRuntime for ScriptedRuntime {
                 Ok(TurnOutcome::Completed)
             }
             "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
+            // The plan runs out until the agent is told that the limit came back.
+            "limit" if !resumed => Err(RuntimeError::UsageLimit(
+                "HTTP 429 RESOURCE_EXHAUSTED".into(),
+            )),
             "plan" => {
                 let step = |text: &str, status| PlanStep {
                     text: text.into(),
@@ -654,6 +659,66 @@ async fn a_crash_fails_the_task_and_the_queue_goes_on() {
         TaskStatus::Failed(TaskFailure::Unexpected("exit status 1".into()))
     );
     assert_eq!(office.status(next), TaskStatus::Done);
+}
+
+fn is_waiting_for_limit(office: &Office) -> bool {
+    let last = office.events.0.lock().unwrap().last().cloned();
+    last.is_some_and(|live| matches!(live.activity, AgentActivity::WaitingForLimit { .. }))
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_spent_plan_makes_the_task_wait_and_go_on_by_itself() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "limit");
+    office
+        .until("the agent waits for the limit", || {
+            is_waiting_for_limit(&office)
+        })
+        .await;
+
+    assert_eq!(office.status(task), TaskStatus::Running);
+    // Not yet: the first pause is two minutes.
+    tokio::time::advance(Duration::from_secs(60)).await;
+    assert_eq!(office.prompts().len(), 1);
+
+    tokio::time::advance(Duration::from_secs(120)).await;
+    office.until_idle().await;
+    assert_eq!(office.status(task), TaskStatus::Done);
+    let prompts = office.prompts();
+    assert_eq!(prompts.len(), 2);
+    assert!(prompts[1].contains("limite de uso voltou") && prompts[1].ends_with("limit"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancelling_a_task_that_waits_for_the_limit_stops_it() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "limit");
+    office
+        .until("the agent waits for the limit", || {
+            is_waiting_for_limit(&office)
+        })
+        .await;
+
+    office.runner.cancel_task(task).unwrap();
+    office.until_idle().await;
+
+    assert_eq!(office.status(task), TaskStatus::Cancelled);
+    assert_eq!(office.prompts().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn closing_the_app_while_waiting_keeps_the_task_to_be_recovered() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "limit");
+    office
+        .until("the agent waits for the limit", || {
+            is_waiting_for_limit(&office)
+        })
+        .await;
+
+    office.runner.shut_down().await;
+
+    assert_eq!(office.status(task), TaskStatus::Running);
 }
 
 #[tokio::test]

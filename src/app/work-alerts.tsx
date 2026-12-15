@@ -1,9 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Markdown } from "../components/markdown";
+import type { Agent } from "../features/agents/types/agent";
+import type { LiveAgent } from "../features/agents/types/live-agent";
+import { describeRetry } from "../features/agents/utils/describe-activity";
 import { useStartTask } from "../features/conversation/api/conversation";
 import { cycleReportKey, readCycleReport } from "../features/conversation/api/cycle-report";
 import { CycleReport } from "../features/conversation/components/cycle-report";
@@ -13,12 +16,18 @@ import { describeFailure } from "../features/conversation/utils/describe-failure
 import { finishMessage } from "../features/conversation/utils/finish-message";
 import type { Project } from "../features/projects/api/projects";
 
+/** Time to see whether an agent that went back to work after a pause really got the limit back. */
+const RESUME_AFTER_MS = 30_000;
+
 interface Alert {
-  taskId: string;
+  /** Tells the alerts apart: the task that raised it, or the seat that waits for the limit. */
+  id: string;
+  /** What the report is about. Absent for what has no report. */
+  taskId: string | null;
   projectId: string;
   /** Who the user answers to: whoever had the task. */
   agentId: string;
-  kind: "stopped" | "finished";
+  kind: "stopped" | "finished" | "paused" | "resumed";
   title: string;
   body: string;
   /** What the agent reported when the cycle finished, in Markdown. */
@@ -45,6 +54,15 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
   const startTask = useStartTask();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [reportOf, setReportOf] = useState<string | null>(null);
+  const projectsRef = useRef(projects);
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+
+  const show = useCallback((alert: Alert) => {
+    setAlerts((current) => [...current.filter(({ id }) => id !== alert.id), alert]);
+    notifySystem(alert).catch((error: unknown) => console.error("could not notify the user", error));
+  }, []);
 
   useEffect(() => {
     const listening = listen<Task>("task-changed", ({ payload: task }) => {
@@ -61,26 +79,60 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
         const agentName = reported?.agentName ?? "Um guaxinim";
         const room = projects?.find(({ id }) => id === task.projectId)?.name ?? "um projeto";
         const alert = describeAlert(kind, task, agentName, room, finishMessage(reported?.entries ?? []));
-        setAlerts((current) => [...current.filter(({ taskId }) => taskId !== task.id), alert]);
-        await notifySystem(alert);
+        show(alert);
       })().catch((error: unknown) => console.error("could not alert the user", error));
     });
     return () => {
       void listening.then((stopListening) => stopListening());
     };
-  }, [projects, queryClient]);
+  }, [projects, queryClient, show]);
 
-  function dismiss(taskId: string) {
-    setAlerts((current) => current.filter((alert) => alert.taskId !== taskId));
+  // An agent whose plan ran out waits and goes on by itself: tell when it stops and when it is back.
+  useEffect(() => {
+    const paused = new Map<string, ReturnType<typeof setTimeout> | null>();
+    const roomOf = (live: LiveAgent) =>
+      projectsRef.current?.find(({ id }) => id === live.projectId)?.name ?? "um projeto";
+    const listening = listen<LiveAgent>("agent-changed", ({ payload: live }) => {
+      const resumeTimer = paused.get(live.id);
+      if (live.activity.type === "waitingForLimit") {
+        if (resumeTimer) clearTimeout(resumeTimer);
+        // Each new attempt that fails comes back here, and it is still the same pause.
+        if (!paused.has(live.id)) {
+          show(describeLimitAlert("paused", live, findAgentName(queryClient, live.agentId), roomOf(live)));
+        }
+        paused.set(live.id, null);
+        return;
+      }
+      if (!paused.has(live.id)) return;
+      if (live.activity.type === "idle") {
+        if (resumeTimer) clearTimeout(resumeTimer);
+        paused.delete(live.id);
+        return;
+      }
+      if (resumeTimer) return;
+      const resumed = setTimeout(() => {
+        paused.delete(live.id);
+        show(describeLimitAlert("resumed", live, findAgentName(queryClient, live.agentId), roomOf(live)));
+      }, RESUME_AFTER_MS);
+      paused.set(live.id, resumed);
+    });
+    return () => {
+      for (const timer of paused.values()) if (timer) clearTimeout(timer);
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [queryClient, show]);
+
+  function dismiss(id: string) {
+    setAlerts((current) => current.filter((alert) => alert.id !== id));
   }
 
-  function openReport(taskId: string) {
-    dismiss(taskId);
+  function openReport({ id, taskId }: Alert) {
+    dismiss(id);
     setReportOf(taskId);
   }
 
-  function answer({ taskId, projectId, agentId }: Alert, description: string) {
-    dismiss(taskId);
+  function answer({ id, projectId, agentId }: Alert, description: string) {
+    dismiss(id);
     startTask.mutate({ projectId, agentId, description });
     onOpenConversation(projectId, agentId);
   }
@@ -91,7 +143,7 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
         <aside className="work-alerts" aria-label="Avisos">
           {alerts.map((alert) => (
             <section
-              key={alert.taskId}
+              key={alert.id}
               className={alert.kind === "stopped" ? "error work-alert" : "notice work-alert"}
               role={alert.kind === "stopped" ? "alert" : "status"}
             >
@@ -124,16 +176,18 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
                   type="button"
                   className="button"
                   onClick={() => {
-                    dismiss(alert.taskId);
+                    dismiss(alert.id);
                     onOpenConversation(alert.projectId, alert.agentId);
                   }}
                 >
                   {alert.choices.length > 0 ? "Responder com minhas palavras" : "Abrir conversa"}
                 </button>
-                <button type="button" className="button" onClick={() => openReport(alert.taskId)}>
-                  Ver relatório
-                </button>
-                <button type="button" className="button" onClick={() => dismiss(alert.taskId)}>
+                {alert.taskId && (
+                  <button type="button" className="button" onClick={() => openReport(alert)}>
+                    Ver relatório
+                  </button>
+                )}
+                <button type="button" className="button" onClick={() => dismiss(alert.id)}>
                   Fechar
                 </button>
               </footer>
@@ -162,7 +216,7 @@ function describeAlert(
   room: string,
   report: { text: string; choices: Choice[] },
 ): Alert {
-  const base = { taskId: task.id, projectId: task.projectId, agentId: task.assigneeId, kind };
+  const base = { id: task.id, taskId: task.id, projectId: task.projectId, agentId: task.assigneeId, kind };
   if (task.status === "failed") {
     return {
       ...base,
@@ -183,6 +237,35 @@ function describeAlert(
   };
 }
 
+function describeLimitAlert(kind: "paused" | "resumed", live: LiveAgent, agentName: string, room: string): Alert {
+  const base = { id: `limit-${live.id}`, taskId: null, projectId: live.projectId, agentId: live.agentId, kind };
+  const message = "";
+  const choices: Choice[] = [];
+  if (live.activity.type === "waitingForLimit") {
+    return {
+      ...base,
+      title: `${agentName} está esperando o limite de uso voltar`,
+      body: `O limite de uso acabou em ${room}. A tarefa continua sozinha, e ele tenta de novo ${describeRetry(live.activity.retryAtMs)}.`,
+      message,
+      choices,
+    };
+  }
+  return {
+    ...base,
+    title: `${agentName} voltou ao trabalho`,
+    body: `O limite de uso voltou em ${room}, e a tarefa seguiu de onde parou.`,
+    message,
+    choices,
+  };
+}
+
+/** Whoever the agents of the screen say it is, since the event only carries the id. */
+function findAgentName(queryClient: QueryClient, agentId: string): string {
+  const lists = queryClient.getQueriesData<Agent | Agent[] | null>({ queryKey: ["agents"] });
+  const agents = lists.flatMap(([, data]) => (Array.isArray(data) ? data : data ? [data] : []));
+  return agents.find(({ id }) => id === agentId)?.name ?? "Um guaxinim";
+}
+
 function shorten(text: string): string {
   const line = text.split("\n").find((line) => line.trim() !== "") ?? "";
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
@@ -198,6 +281,7 @@ async function notifySystem(alert: Alert) {
   if (await window.isFocused()) return;
   const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";
   if (granted) sendNotification({ title: alert.title, body: alert.body });
-  const attention = alert.kind === "stopped" ? UserAttentionType.Critical : UserAttentionType.Informational;
+  const isUrgent = alert.kind === "stopped" || alert.kind === "paused";
+  const attention = isUrgent ? UserAttentionType.Critical : UserAttentionType.Informational;
   await window.requestUserAttention(attention);
 }

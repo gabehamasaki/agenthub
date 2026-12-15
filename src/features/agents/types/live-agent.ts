@@ -5,7 +5,9 @@ export type Activity =
   | { type: "idle" }
   | { type: "thinking" }
   | { type: "usingTool"; toolKind: ToolKind; title: string }
-  | { type: "writingHandoff" };
+  | { type: "writingHandoff" }
+  /** The plan ran out of usage; the agent asks again by itself at `retryAtMs`. */
+  | { type: "waitingForLimit"; retryAtMs: number };
 
 export type PermissionKind = "allowOnce" | "allowAlways" | "rejectOnce" | "rejectAlways";
 

@@ -20,6 +20,7 @@ export type Mood =
   | "tidying"
   | "working"
   | "handingOff"
+  | "waitingLimit"
   | "asking";
 
 export interface RoomMember {
