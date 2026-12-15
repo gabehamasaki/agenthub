@@ -1708,6 +1708,17 @@ pre {
   stroke: var(--danger);
 }
 
+.nameplate .engine {
+  font-size: 13px;
+}
+
+.nameplate .engine .provider-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
 .nameplate .activity {
   overflow: hidden;
   font-size: 13px;
@@ -3271,6 +3282,51 @@ dialog.window:not([open]) {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+
+.delegation-flow {
+  margin: 24px auto 0;
+  width: min(900px, 100%);
+}
+
+.delegation-flow ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+.flow-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.flow-line .work-assignee {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.flow-arrow {
+  font-size: 24px;
+}
+
+.delegation-flow .flow-cards {
+  flex: 1 0 100%;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 0 0 0 46px;
+}
+
+.flow-cards li {
+  background: var(--well);
+}
+
+.flow-done {
+  color: var(--soft);
+  font-size: 13px;
 }
 
 /* The CLI mark replaces its name. It takes the colour of the CLI around it. */

@@ -5,6 +5,8 @@ import type { LiveAgent } from "../features/agents/types/live-agent";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { OrgChart } from "../features/agents/components/org-chart";
 import { TeamDock } from "../features/agents/components/team-dock";
+import { useWorkItems } from "../features/board/api/work-items";
+import { DelegationFlow } from "../features/board/components/delegation-flow";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import type { Project } from "../features/projects/api/projects";
 import { AgentPanel } from "./agent-panel";
@@ -43,6 +45,7 @@ export function TeamView({
   const agents = useAgents(project.teamId);
   const ceo = useCeo();
   const contextUsage = useContextUsage();
+  const workItems = useWorkItems(project.id);
   const everyone = ceo.data && agents.data ? [ceo.data, ...agents.data] : [];
   const selected = everyone.find((agent) => agent.id === panel);
   const live = liveAgents.filter(({ projectId }) => projectId === project.id);
@@ -93,6 +96,7 @@ export function TeamView({
               selectedId={panel}
               onSelect={setPanel}
             />
+            <DelegationFlow items={workItems.data ?? []} people={everyone} />
             {hiring}
           </div>
         )}

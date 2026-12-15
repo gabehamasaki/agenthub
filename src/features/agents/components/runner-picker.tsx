@@ -3,7 +3,7 @@ import { type Model, useModels } from "../api/models";
 import { ProviderIcon } from "../../../components/provider-icon";
 import { type AgentInput, PROVIDER_LABELS, type Provider } from "../types/agent";
 
-const EFFORT_LABELS: Record<string, string> = {
+export const EFFORT_LABELS: Record<string, string> = {
   low: "Baixo",
   medium: "Médio",
   high: "Alto",

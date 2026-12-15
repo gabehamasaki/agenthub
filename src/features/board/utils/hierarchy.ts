@@ -40,3 +40,30 @@ export function buildHierarchy(items: WorkItem[]): HierarchyGroup[] {
   const loose = nodesOf(null);
   return loose.length > 0 ? [...groups, { epic: null, children: loose }] : groups;
 }
+
+export interface Delegation {
+  /** `null` when the user created the cards. */
+  reporterId: string | null;
+  assigneeId: string | null;
+  open: WorkItem[];
+  doneCount: number;
+}
+
+/** Who handed work to whom, from the cards: one line for each pair, with what is still open. */
+export function buildDelegations(items: WorkItem[]): Delegation[] {
+  const lines = new Map<string, Delegation>();
+  for (const item of items) {
+    if (item.kind === "epic") continue;
+    const key = `${item.reporterId}>${item.assigneeId}`;
+    const line = lines.get(key) ?? {
+      reporterId: item.reporterId,
+      assigneeId: item.assigneeId,
+      open: [],
+      doneCount: 0,
+    };
+    if (item.status === "done") line.doneCount += 1;
+    else line.open.push(item);
+    lines.set(key, line);
+  }
+  return [...lines.values()].filter(({ open }) => open.length > 0);
+}

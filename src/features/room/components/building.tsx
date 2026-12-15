@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Sprites, useSprites } from "../api/sprites";
 import type { RoomMember, TeamArea } from "../types/room-member";
@@ -283,7 +284,8 @@ function useScene(
     const observer = new ResizeObserver(reframe);
     observer.observe(view);
 
-    let request = requestAnimationFrame(function draw(now) {
+    let request = 0;
+    const draw = (now: number) => {
       request = requestAnimationFrame(draw);
       const elapsed = (now - last) / 1000;
       // A little less than a frame, because the screen never refreshes at the exact moment.
@@ -294,9 +296,22 @@ function useScene(
       const characters = pose(actors, (now / 1000) * pace, visible, drawn);
       drawScene(context, background, furniture, sprites, characters, visible, drawn);
       drawn = characters;
-    });
+    };
+    // A window hidden in the tray may not stop the page's frames, so nothing is drawn meanwhile.
+    const setShown = (isShown: boolean) => {
+      cancelAnimationFrame(request);
+      if (!isShown) return;
+      last = performance.now();
+      request = requestAnimationFrame(draw);
+    };
+    const onVisibility = () => setShown(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    const listening = listen<boolean>("window-shown", ({ payload }) => setShown(payload));
+    setShown(!document.hidden);
     return () => {
       cancelAnimationFrame(request);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void listening.then((stopListening) => stopListening());
       view.removeEventListener("scroll", reframe);
       observer.disconnect();
     };
