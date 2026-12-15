@@ -9,6 +9,7 @@ use super::{
     seat::Seat,
     task::{Task, TaskId},
     team::{Team, TeamId},
+    work_item::{WorkItem, WorkItemId},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -85,4 +86,19 @@ pub trait PromptRepository {
     fn edited_prompt(&self, id: &str) -> Result<Option<String>, RepositoryError>;
     fn save_prompt(&self, id: &str, text: &str) -> Result<(), RepositoryError>;
     fn forget_prompt(&self, id: &str) -> Result<(), RepositoryError>;
+}
+
+/// The cards of each project's board.
+pub trait WorkItemRepository {
+    fn save_work_item(&self, item: &WorkItem) -> Result<(), RepositoryError>;
+    fn find_work_item(&self, id: WorkItemId) -> Result<Option<WorkItem>, RepositoryError>;
+    fn find_work_item_by_number(
+        &self,
+        project_id: ProjectId,
+        number: u32,
+    ) -> Result<Option<WorkItem>, RepositoryError>;
+    /// Ordered by number.
+    fn work_items_of(&self, project_id: ProjectId) -> Result<Vec<WorkItem>, RepositoryError>;
+    /// The number that the project's next item takes.
+    fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
 }

@@ -15,6 +15,7 @@ use crate::{
         task_runner::TaskRunnerError,
         team_choice::TeamChoiceError,
         update_agent::UpdateAgentError,
+        work_items::WorkItemsError,
     },
     domain::{
         agent::AgentError,
@@ -22,6 +23,7 @@ use crate::{
         repositories::RepositoryError,
         task::TaskError,
         team::TeamError,
+        work_item::WorkItemError,
     },
     infrastructure::{cli_installer::InstallError, voice::VoiceError},
 };
@@ -259,5 +261,20 @@ impl From<HireTeamError> for CommandError {
             HireTeamError::TeamIsWorking => Self::new("teamIsWorking", &error),
             HireTeamError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<WorkItemsError> for CommandError {
+    fn from(error: WorkItemsError) -> Self {
+        let code = match error {
+            WorkItemsError::ProjectNotFound => "projectNotFound",
+            WorkItemsError::NotFound => "workItemNotFound",
+            WorkItemsError::ParentNotFound => "parentNotFound",
+            WorkItemsError::AssigneeOutsideProject => "agentOutsideProject",
+            WorkItemsError::Invalid(WorkItemError::BlankTitle) => "blankTitle",
+            WorkItemsError::Invalid(WorkItemError::WrongParent) => "wrongParent",
+            WorkItemsError::Repository(error) => return error.into(),
+        };
+        Self::new(code, &error)
     }
 }
