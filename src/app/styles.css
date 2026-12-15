@@ -1945,6 +1945,17 @@ dialog.window:not([open]) {
   font-size: 13px;
 }
 
+.update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.update .error {
+  margin: 0;
+  font-size: 13px;
+}
+
 .download-status progress {
   width: 120px;
 }

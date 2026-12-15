@@ -1,9 +1,10 @@
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{
-    AppHandle, Emitter, State,
+    AppHandle, Emitter, State, WebviewWindow,
     ipc::{InvokeBody, Request, Response},
 };
+use tauri_plugin_updater::UpdaterExt;
 use uuid::Uuid;
 
 use super::{
@@ -538,4 +539,31 @@ fn report_download(app: AppHandle) -> impl Fn(DownloadProgress) + Send + Sync + 
             eprintln!("could not emit voice-download: {error}");
         }
     }
+}
+
+/// The version waiting on GitHub, or `None` when this one is the latest.
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<String>, CommandError> {
+    let update = app.updater()?.check().await?;
+    Ok(update.map(|update| update.version))
+}
+
+/// Downloads the latest version, installs it and opens it in place of this one.
+#[tauri::command]
+pub async fn install_update(app: AppHandle, window: WebviewWindow) -> Result<(), CommandError> {
+    if window.label() != "main" {
+        return Err(CommandError::not_main_window());
+    }
+    let update = app
+        .updater()?
+        .check()
+        .await?
+        .ok_or_else(CommandError::no_update)?;
+    let package = update.download(|_, _| {}, || {}).await?;
+    // The Windows installer closes the app as soon as it starts, leaving no time to stop the agents.
+    #[cfg(windows)]
+    crate::stop_agents(&app).await;
+    update.install(package)?;
+    crate::stop_agents(&app).await;
+    app.restart();
 }

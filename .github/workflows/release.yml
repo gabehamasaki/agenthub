@@ -58,11 +58,16 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the packages, so the installed apps accept them as updates.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('AgentHub {0}', github.ref_name) || '' }}
           releaseBody: |
             Linux: baixe o `.deb` e instale com `sudo apt install ./AgentHub_*_amd64.deb`.
             Windows: baixe e rode o `AgentHub_*_x64-setup.exe`.
-          releaseDraft: true
+            Quem já tem o AgentHub instalado recebe esta versão pelo botão Atualizar, no topo do app.
+          # The installed apps only see published releases, so a tag reaches them right away.
+          releaseDraft: false
           uploadWorkflowArtifacts: true

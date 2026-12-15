@@ -44,6 +44,9 @@ const MESSAGES: Record<string, string> = {
   nothingHeard: "Não ouvi nenhuma palavra. Fale mais perto do microfone e tente de novo.",
   invalidAudio: "A gravação veio num formato que o app não lê.",
   blankText: "Não há texto para ler.",
+  updateFailed: "A atualização não terminou. Confira a internet e tente de novo.",
+  noUpdate: "Você já está na versão mais nova.",
+  notMainWindow: "Só a janela principal do AgentHub instala atualizações.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
 
