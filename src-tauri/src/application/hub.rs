@@ -189,6 +189,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             UPDATE_TEAM_MEMBER => {
                 self.update_team_member(&agent, &project, read_arguments(arguments)?)
+                    .await
             }
             LIST_WORK_ITEMS => self.list_work_items(&project, &read_arguments(arguments)?),
             CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
@@ -262,7 +263,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     }
 
     /// The CEO reorganizes anyone; a manager only the people below them, and only under their own branch.
-    fn update_team_member(
+    async fn update_team_member(
         &self,
         agent: &Agent,
         project: &Project,
@@ -300,6 +301,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         if let Some(area) = input.area {
             profile.area = Some(area);
         }
+        if input.cli.is_some() || input.model.is_some() || input.effort.is_some() {
+            self.change_engine(agent, &input.cli, &input.model, &input.effort, &mut profile)
+                .await?;
+        }
         member
             .change_profile(profile)
             .map_err(|error| refuse(error.to_string()))?;
@@ -335,6 +340,61 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 .find(|other| Some(other.id()) == member.reports_to())
                 .map_or("the CEO", |other| other.profile().name.as_str()),
         ))
+    }
+
+    /// Switches the CLI, model and effort of a profile, checking them against what each CLI lists.
+    async fn change_engine(
+        &self,
+        agent: &Agent,
+        cli: &Option<String>,
+        model: &Option<String>,
+        effort: &Option<String>,
+        profile: &mut AgentProfile,
+    ) -> Result<(), HubError> {
+        let usable = self.usable_providers(agent.profile().provider).await;
+        let provider = match cli {
+            None => profile.provider,
+            Some(key) => usable
+                .iter()
+                .copied()
+                .find(|provider| provider_key(*provider) == key)
+                .ok_or_else(|| HubError::Refused(format!("unavailable CLI: {key}")))?,
+        };
+        let current = profile
+            .model
+            .as_ref()
+            .filter(|_| provider == profile.provider);
+        let model_id = match model.as_deref() {
+            Some("") => None,
+            Some(id) => Some(id.to_owned()),
+            None => current.map(|choice| choice.model.clone()),
+        };
+        let effort_id = match (effort.as_deref(), model.is_some()) {
+            (Some(""), _) => None,
+            (Some(id), _) => Some(id.to_owned()),
+            (None, false) => current.and_then(|choice| choice.effort.clone()),
+            (None, true) => None,
+        };
+        let catalog = match model_id {
+            Some(_) => Some(self.models.list(provider).await.map_err(|error| {
+                HubError::Refused(format!("could not list the models: {error}"))
+            })?),
+            None => None,
+        };
+        let choice = CandidateInput {
+            key: String::new(),
+            role: String::new(),
+            area: None,
+            instructions: String::new(),
+            cli: provider_key(provider).into(),
+            model: model_id,
+            effort: effort_id,
+            reports_to: None,
+            reason: String::new(),
+        };
+        profile.model = choose_model(&choice, catalog.as_ref())?;
+        profile.provider = provider;
+        Ok(())
     }
 
     /// Gives a card to whoever receives the delegated task, which puts it in progress.
@@ -734,8 +794,9 @@ fn update_team_member_tool(is_ceo: bool) -> HubTool {
     HubTool {
         name: UPDATE_TEAM_MEMBER,
         description: format!(
-            "Reorganizes the org chart: changes who someone reports to, their area or their role \
-             title. You may change {scope}. Send only what changes. Nobody may report to \
+            "Reorganizes the team: changes who someone reports to, their area, their role title, \
+             or the CLI, model and effort that run them (for instance when a model hit its usage \
+             limit). You may change {scope}. Send only what changes. Nobody may report to \
              themselves or to one of their own reports. Use view_project to see the current chart."
         ),
         input: json!({
@@ -751,6 +812,19 @@ fn update_team_member_tool(is_ceo: bool) -> HubTool {
                     "description": "New area, such as Engenharia. Empty takes them out of any area",
                 },
                 "role": { "type": "string", "description": "New role title" },
+                "cli": {
+                    "type": "string",
+                    "enum": ["claude", "antigravity"],
+                    "description": "CLI that runs them. Antigravity runs Gemini models only",
+                },
+                "model": {
+                    "type": "string",
+                    "description": "Model id from view_project's list for that CLI. Empty uses the CLI's default. Changing the CLI without a model also drops the old model",
+                },
+                "effort": {
+                    "type": "string",
+                    "description": "Effort level of the model, from view_project's list",
+                },
             },
             "required": ["name"],
         }),
@@ -977,6 +1051,9 @@ struct TeamMemberInput {
     reports_to: Option<String>,
     area: Option<String>,
     role: Option<String>,
+    cli: Option<String>,
+    model: Option<String>,
+    effort: Option<String>,
 }
 
 #[derive(Deserialize)]
