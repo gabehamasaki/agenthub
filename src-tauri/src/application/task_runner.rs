@@ -25,7 +25,7 @@ use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
     conversation::{Entry, EntryContent, FileChange, PlanStep, ToolKind, ToolStatus},
-    meeting::{Meeting, MeetingMessage, Speaker},
+    meeting::{Meeting, MeetingMessage, MeetingTaskKind, Speaker},
     project::{Permissions, Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, MeetingRepository,
@@ -1032,18 +1032,22 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         ))
     }
 
-    /// When the CEO finishes a round of a meeting, what the directors answered and the CEO's
-    /// summary go into the meeting, and the next round begins.
+    /// When the CEO finishes what the meeting asked, it goes into the meeting: after a round, what
+    /// the directors answered and the CEO's summary, and the next round begins; after the minutes,
+    /// the draft for the owner to approve.
     fn record_meeting_round(&self, task: &Task) -> Result<(), RepositoryError> {
         if *task.status() != TaskStatus::Done {
             return Ok(());
         }
-        let Some(meeting_id) = self.store.meeting_of_round_task(task.id())? else {
+        let Some((meeting_id, kind)) = self.store.meeting_of_task(task.id())? else {
             return Ok(());
         };
         let Some(mut meeting) = self.store.find_meeting(meeting_id)? else {
             return Ok(());
         };
+        if kind == MeetingTaskKind::Minutes {
+            return self.record_minutes(&mut meeting, task);
+        }
         for answered in self.store.tasks_delegated_from(task.id())? {
             self.record_meeting_message(&meeting, answered.seat().agent_id, &answered)?;
         }
@@ -1051,6 +1055,18 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         // A meeting that ended meanwhile has no next round.
         if meeting.start_next_round().is_ok() {
             self.store.save_meeting(&meeting)?;
+        }
+        Ok(())
+    }
+
+    fn record_minutes(&self, meeting: &mut Meeting, task: &Task) -> Result<(), RepositoryError> {
+        let Some(minutes) = self.answer_of(task)? else {
+            return Ok(());
+        };
+        // A meeting that ended meanwhile keeps the minutes that were approved.
+        if meeting.propose_minutes(&minutes).is_ok() {
+            self.store.save_meeting(meeting)?;
+            self.record_meeting_message(meeting, task.seat().agent_id, task)?;
         }
         Ok(())
     }

@@ -34,6 +34,8 @@ pub const COMPANY: &Prompt = &PROMPTS[8];
 pub const DELEGATION: &Prompt = &PROMPTS[9];
 pub const QA_CHECK: &Prompt = &PROMPTS[11];
 pub const MEETING_ROUND: &Prompt = &PROMPTS[13];
+pub const MEETING_MINUTES: &Prompt = &PROMPTS[14];
+pub const MEETING_HANDOFF: &Prompt = &PROMPTS[15];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -155,6 +157,24 @@ const PROMPTS: &[Prompt] = &[
                       pauta, quem participa, o resumo da rodada anterior e o que o dono disse.",
         placeholders: &["topic", "round", "directors", "summary", "owner_message"],
         default_text: include_str!("prompts/meeting_round.md"),
+    },
+    Prompt {
+        id: "meeting_minutes",
+        title: "Ata da reunião",
+        kind: PromptKind::Base,
+        description: "O que o CEO recebe quando o dono encerra a reunião: escrever a ata para \
+                      aprovação.",
+        placeholders: &["topic"],
+        default_text: include_str!("prompts/meeting_minutes.md"),
+    },
+    Prompt {
+        id: "meeting_handoff",
+        title: "Ata aprovada",
+        kind: PromptKind::Base,
+        description: "O que o CEO recebe quando o dono aprova a ata: criar os cards e passá-los \
+                      ao time.",
+        placeholders: &["topic", "minutes"],
+        default_text: include_str!("prompts/meeting_handoff.md"),
     },
 ];
 
