@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
+### Adicionado
+
+- Retrospectiva leve ao fechar um épico: quando um agente move um épico para "Feito", a resposta da ferramenta pede uma nota "Retro: …" de no máximo três linhas na memória do projeto (o que funcionou, o que travou, o que fazer diferente), que todos os agentes leem nos próximos ciclos.
+
 ## [1.21.0] - 2026-12-15
 
 ### Adicionado

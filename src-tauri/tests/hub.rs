@@ -356,6 +356,26 @@ async fn whoever_is_not_the_ceo_reports_back_in_a_fixed_format() {
 }
 
 #[tokio::test]
+async fn closing_an_epic_asks_for_a_retrospective() {
+    let office = Office::open(true);
+    let epic = json!({ "kind": "epic", "title": "Loja" });
+    office
+        .call(&office.ceo, "create_work_item", epic)
+        .await
+        .unwrap();
+    let mut last = String::new();
+    for stage in ["in_progress", "testing", "ready_to_deploy", "done"] {
+        let step = json!({ "number": 1, "status": stage });
+        last = office
+            .call(&office.ceo, "update_work_item", step)
+            .await
+            .unwrap();
+        assert_eq!(last.contains("Retro: Loja"), stage == "done", "{last}");
+    }
+    assert!(last.contains("remember"));
+}
+
+#[tokio::test]
 async fn a_rejected_card_goes_back_to_who_had_it() {
     let office = Office::open(true);
     let card = json!({ "kind": "task", "title": "Testes" });

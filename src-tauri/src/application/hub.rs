@@ -716,6 +716,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             None => item.status(),
         };
         let mut rejected = false;
+        let was_open = item.status() != WorkItemStatus::Done;
         let mut description = input
             .description
             .unwrap_or_else(|| item.description().to_owned());
@@ -757,7 +758,16 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             return self.send_back(agent, project, &item);
         }
         let item = self.start_if_assigned(agent, project, item)?;
-        Ok(format!("Updated card #{}.", item.number()))
+        let mut answer = format!("Updated card #{}.", item.number());
+        if item.kind() == WorkItemKind::Epic && item.status() == WorkItemStatus::Done && was_open {
+            answer.push_str(&format!(
+                " The epic is done: save a short retrospective with remember, titled \"Retro: {}\", \
+                 with what worked, what got stuck and what to do differently next time. Three lines \
+                 at most.",
+                item.title()
+            ));
+        }
+        Ok(answer)
     }
 
     fn ensure_theirs(
