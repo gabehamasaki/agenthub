@@ -274,6 +274,7 @@ pub struct AgentDto {
     team_id: Option<Uuid>,
     name: String,
     role_title: String,
+    area: Option<String>,
     instructions: String,
     /// Always set, as the voice: an agent without a chosen one has it picked by the app.
     outfit: &'static str,
@@ -291,6 +292,7 @@ impl From<Agent> for AgentDto {
             team_id: agent.team_id().map(|id| id.0),
             name: profile.name,
             role_title: profile.role_title,
+            area: profile.area,
             instructions: profile.instructions,
             outfit: agent.outfit().key(),
             provider: profile.provider.into(),
@@ -324,6 +326,7 @@ pub struct CandidateDto {
     id: String,
     name: String,
     role_title: String,
+    area: Option<String>,
     instructions: String,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
@@ -342,6 +345,7 @@ impl From<Candidate> for CandidateDto {
             id: key,
             name: profile.name,
             role_title: profile.role_title,
+            area: profile.area,
             instructions: profile.instructions,
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
@@ -383,6 +387,8 @@ pub struct AgentInput {
 pub struct ProfileInput {
     name: String,
     role_title: String,
+    #[serde(default)]
+    area: Option<String>,
     instructions: String,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
@@ -396,6 +402,7 @@ impl From<ProfileInput> for AgentProfile {
         Self {
             name: input.name,
             role_title: input.role_title,
+            area: input.area,
             instructions: input.instructions,
             outfit: input.outfit.map(|OutfitDto(outfit)| outfit),
             provider: input.provider.into(),

@@ -655,12 +655,16 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             false => prompts::ROLE,
         };
         let brief = project.brief().map(describe_brief).unwrap_or_default();
+        let role_title = match &profile.area {
+            Some(area) => format!("{}, da área {area},", profile.role_title),
+            None => profile.role_title.clone(),
+        };
         let role = render(
             &*self.store,
             prompt,
             &[
                 ("name", &profile.name),
-                ("role", &profile.role_title),
+                ("role", &role_title),
                 ("project", project.name()),
                 ("brief", &brief),
                 ("skills", &describe_skills(agent.is_ceo())),
