@@ -353,6 +353,53 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
 }
 
 #[tokio::test]
+async fn the_ceo_teaches_a_skill_that_the_whole_project_can_use() {
+    let office = Office::open(true);
+    let skill = json!({
+        "name": "release", "description": "Publicar uma versão.", "steps": "1. Rode make ship.",
+    });
+    refusal(
+        office
+            .call(&office.zeca, "create_skill", skill.clone())
+            .await,
+    );
+    office
+        .call(&office.ceo, "create_skill", skill)
+        .await
+        .unwrap();
+
+    let read = json!({ "name": "release" });
+    let steps = office
+        .call(&office.zeca, "use_skill", read.clone())
+        .await
+        .unwrap();
+    assert_eq!(steps, "1. Rode make ship.");
+    let tools = office.hub.tools(office.seat_of(&office.zeca)).unwrap();
+    let use_skill = tools.iter().find(|tool| tool.name == "use_skill").unwrap();
+    assert!(
+        use_skill
+            .description
+            .contains("release: Publicar uma versão.")
+    );
+
+    let taken = json!({ "name": "readme", "description": "x", "steps": "y" });
+    refusal(office.call(&office.ceo, "create_skill", taken).await);
+    let invalid = json!({ "name": "Two Words", "description": "x", "steps": "y" });
+    refusal(office.call(&office.ceo, "create_skill", invalid).await);
+
+    refusal(
+        office
+            .call(&office.zeca, "delete_skill", read.clone())
+            .await,
+    );
+    office
+        .call(&office.ceo, "delete_skill", read.clone())
+        .await
+        .unwrap();
+    refusal(office.call(&office.zeca, "use_skill", read).await);
+}
+
+#[tokio::test]
 async fn a_proposal_hires_only_after_the_approval() {
     let office = Office::open(true);
     let mut qa = person("qa", Some("lead"));

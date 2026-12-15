@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- No quadro, uma aba só para os épicos (com o progresso dos cards de cada um, e sem épicos nas colunas) e uma aba Backlog, com um novo status de card para o trabalho que ainda está sendo escrito e que ninguém começa.
 - Anexos nos cards do quadro: os agentes (ferramenta `attach_document`) e você anexam documentos em Markdown, como o PRD de um épico ou o TDD de uma história, e eles aparecem no card.
 
 ### Alterado
@@ -23,6 +24,9 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - O fluxo de trabalho entre os guaxinins ganhou uma aba própria no organograma, em forma de fluxograma.
 - Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
+- Skills por projeto: a pedido do dono, o CEO cria skills do projeto (`create_skill`, `delete_skill`). Todo o time as lê com `use_skill` e o dono as chama digitando `/nome`.
+- Aba "Memória e skills" no projeto: o dono vê, escreve, edita e apaga as notas e as skills do projeto. As skills do projeto aparecem no `/` do chat.
+
 
 ### Alterado
 
@@ -66,6 +70,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Conversa: fila de mensagens enviadas enquanto o agente está ocupado.
 - Menu de contexto (botão direito) próprio do app, no lugar do menu do navegador.
 - Ao abrir o app, as tarefas que ficaram abertas no fechamento são recuperadas.
+
 
 ### Alterado
 
@@ -119,6 +124,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Onboarding do CEO em todo projeto novo, com triagem por respostas clicáveis.
 - O time é dimensionado por projeto e organizado em áreas com líderes.
 
+
 ### Alterado
 
 - A publicação da release só acontece depois que todos os builds terminam.
@@ -138,6 +144,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - Ícones em pixel nos botões do chat, botões de conversa mais discretos e painel do agente mais largo.
 - Só são oferecidas as CLIs em que o usuário está logado.
 - Playbook padrão do CEO para trabalhar e contratar.
+
 
 ### Alterado
 

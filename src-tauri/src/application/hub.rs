@@ -12,6 +12,7 @@ use super::{
     hire_team::{HireTeamError, build_agents},
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
     project_files::list_project_files,
+    project_skills::{SaveSkillError, save_project_skill},
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
     work_items::{
@@ -25,8 +26,10 @@ use crate::domain::{
     hiring::{Candidate, NewMember, Proposal},
     memory::Memory,
     project::Project,
+    project_skill::ProjectSkill,
     repositories::{
         AgentRepository, AttachmentRepository, MemoryRepository, ProjectRepository,
+        ProjectSkillRepository,
         PromptRepository, ProposalRepository, RepositoryError, WorkItemRepository,
     },
     seat::Seat,
@@ -37,6 +40,8 @@ use crate::domain::{
 const VIEW_PROJECT: &str = "view_project";
 const LIST_FILES: &str = "list_files";
 const USE_SKILL: &str = "use_skill";
+const CREATE_SKILL: &str = "create_skill";
+const DELETE_SKILL: &str = "delete_skill";
 const REMEMBER: &str = "remember";
 const RECALL: &str = "recall";
 const FORGET: &str = "forget";
@@ -63,6 +68,8 @@ pub const TOOL_NAMES: &[&str] = &[
     UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
+    CREATE_SKILL,
+    DELETE_SKILL,
     DELEGATE_TASK,
     UPDATE_TEAM_MEMBER,
 ];
@@ -89,6 +96,7 @@ pub trait HubStore:
     + ProposalRepository
     + PromptRepository
     + MemoryRepository
+    + ProjectSkillRepository
     + WorkItemRepository
     + AttachmentRepository
     + Send
@@ -103,6 +111,7 @@ impl<T> HubStore for T where
         + ProposalRepository
         + PromptRepository
         + MemoryRepository
+        + ProjectSkillRepository
         + WorkItemRepository
         + AttachmentRepository
         + Send
@@ -151,6 +160,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
 
     pub fn tools(&self, seat: Seat) -> Result<Vec<HubTool>, HubError> {
         let agent = self.agent(seat)?;
+        let project = self.project(seat)?;
+        let project_skills = self.store.project_skills_of(project.id())?;
         let is_ceo = agent.is_ceo();
         let mut tools = vec![
             HubTool {
@@ -172,14 +183,17 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 name: USE_SKILL,
                 description: format!(
                     "Returns the steps of one of the owner's skills. Follow them. Skills:\n{}",
-                    describe_skills(is_ceo)
+                    describe_skills(is_ceo, &project_skills)
                 ),
                 input: json!({
                     "type": "object",
                     "properties": {
                         "name": {
                             "type": "string",
-                            "enum": skills_for(is_ceo).map(|skill| skill.id).collect::<Vec<_>>(),
+                            "enum": skills_for(is_ceo)
+                                .map(|skill| skill.id)
+                                .chain(project_skills.iter().map(ProjectSkill::name))
+                                .collect::<Vec<_>>(),
                         },
                     },
                     "required": ["name"],
@@ -187,10 +201,15 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             },
         ];
         tools.extend(memory_tools());
-        let reports = self.reports_of(&agent, &self.project(seat)?)?;
+        let reports = self.reports_of(&agent, &project)?;
         tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
-            tools.extend([describe_project_tool(), request_hire_tool()]);
+            tools.extend([
+                describe_project_tool(),
+                request_hire_tool(),
+                create_skill_tool(),
+                delete_skill_tool(),
+            ]);
         }
         if !reports.is_empty() {
             tools.push(delegate_task_tool(&reports));
@@ -205,7 +224,13 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         match name {
             VIEW_PROJECT => self.view_project(&agent, &project).await,
             LIST_FILES => list_files(&project),
-            USE_SKILL => self.use_skill(&agent, read_arguments(arguments)?),
+            USE_SKILL => self.use_skill(&agent, &project, read_arguments(arguments)?),
+            CREATE_SKILL if agent.is_ceo() => {
+                self.create_skill(&project, read_arguments(arguments)?)
+            }
+            DELETE_SKILL if agent.is_ceo() => {
+                self.delete_skill(&project, read_arguments(arguments)?)
+            }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
             RECALL => self.recall(&project, read_arguments(arguments)?),
             FORGET => self.forget(&project, read_arguments(arguments)?),
@@ -781,11 +806,50 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         Ok(format!("Forgot \"{}\".", input.title))
     }
 
-    fn use_skill(&self, agent: &Agent, input: SkillInput) -> Result<String, HubError> {
+    fn use_skill(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: SkillInput,
+    ) -> Result<String, HubError> {
+        if let Some(skill) = self.store.find_project_skill(project.id(), &input.name)? {
+            return Ok(skill.steps().to_owned());
+        }
         let skill = skills_for(agent.is_ceo())
             .find(|skill| skill.id == input.name)
             .ok_or_else(|| HubError::Refused(format!("unknown skill: {}", input.name)))?;
         Ok(render(&*self.store, skill, &[])?)
+    }
+
+    fn create_skill(&self, project: &Project, input: CreateSkillInput) -> Result<String, HubError> {
+        let skill = save_project_skill(
+            &*self.store,
+            project.id(),
+            &input.name,
+            &input.description,
+            &input.steps,
+        )
+        .map_err(|error| match error {
+            SaveSkillError::Repository(error) => HubError::Repository(error),
+            other => HubError::Refused(other.to_string()),
+        })?;
+        Ok(format!(
+            "Skill \"{0}\" saved. Everyone on the project can use it, and the owner can type /{0}.",
+            skill.name()
+        ))
+    }
+
+    fn delete_skill(&self, project: &Project, input: DeleteSkillInput) -> Result<String, HubError> {
+        if !self
+            .store
+            .delete_project_skill(project.id(), input.name.trim())?
+        {
+            return Err(HubError::Refused(format!(
+                "no skill of this project is named \"{}\"",
+                input.name
+            )));
+        }
+        Ok(format!("Skill \"{}\" deleted.", input.name))
     }
 
     fn describe_project(
@@ -884,11 +948,54 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
     }
 }
 
-pub(super) fn describe_skills(is_ceo: bool) -> String {
+pub(super) fn describe_skills(is_ceo: bool, project_skills: &[ProjectSkill]) -> String {
     let lines: Vec<_> = skills_for(is_ceo)
         .map(|skill| format!("  - {}: {}", skill.id, skill.description))
+        .chain(
+            project_skills
+                .iter()
+                .map(|skill| format!("  - {}: {}", skill.name(), skill.description())),
+        )
         .collect();
     lines.join("\n")
+}
+
+fn create_skill_tool() -> HubTool {
+    HubTool {
+        name: CREATE_SKILL,
+        description: "Teaches every agent of this project a procedure, when the owner asks for \
+                      a skill or a way of working that should be repeated. Write the steps as \
+                      instructions to an agent that knows nothing else about it. A skill with \
+                      the same name is replaced, so use it to edit one."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Lowercase letters, digits and hyphens: the owner types it as /name.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "When to use it, in one line.",
+                },
+                "steps": { "type": "string" },
+            },
+            "required": ["name", "description", "steps"],
+        }),
+    }
+}
+
+fn delete_skill_tool() -> HubTool {
+    HubTool {
+        name: DELETE_SKILL,
+        description: "Deletes a skill of this project that the owner no longer wants.".into(),
+        input: json!({
+            "type": "object",
+            "properties": { "name": { "type": "string" } },
+            "required": ["name"],
+        }),
+    }
 }
 
 fn memory_tools() -> [HubTool; 3] {
@@ -1021,7 +1128,7 @@ fn update_team_member_tool(is_ceo: bool) -> HubTool {
 }
 
 const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
-const STATUSES: [&str; 5] = ["todo", "in_progress", "testing", "ready_to_deploy", "done"];
+const STATUSES: [&str; 6] = ["backlog", "todo", "in_progress", "testing", "ready_to_deploy", "done"];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
 fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
@@ -1085,7 +1192,7 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
         HubTool {
             name: UPDATE_WORK_ITEM,
             description: "Changes a card that you created or that belongs to you or to someone \
-                          who reports to you. Leave out what does not change. Move your card to \
+                          who reports to you. Leave out what does not change. Park a card that is not ready to be worked on in backlog. Move your card to \
                           testing while its work is checked, to ready_to_deploy once it waits \
                           in a pull request, and to done when it is finished."
                 .into(),
@@ -1127,6 +1234,7 @@ fn kind_key(kind: WorkItemKind) -> &'static str {
 
 fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
     match status {
+        "backlog" => Ok(WorkItemStatus::Backlog),
         "todo" => Ok(WorkItemStatus::Todo),
         "in_progress" => Ok(WorkItemStatus::InProgress),
         "testing" => Ok(WorkItemStatus::Testing),
@@ -1138,6 +1246,7 @@ fn read_status(status: &str) -> Result<WorkItemStatus, HubError> {
 
 fn status_key(status: WorkItemStatus) -> &'static str {
     match status {
+        WorkItemStatus::Backlog => "backlog",
         WorkItemStatus::Todo => "todo",
         WorkItemStatus::InProgress => "in_progress",
         WorkItemStatus::Testing => "testing",
@@ -1240,6 +1349,18 @@ fn request_hire_tool() -> HubTool {
             "required": ["agents"],
         }),
     }
+}
+
+#[derive(Deserialize)]
+struct CreateSkillInput {
+    name: String,
+    description: String,
+    steps: String,
+}
+
+#[derive(Deserialize)]
+struct DeleteSkillInput {
+    name: String,
 }
 
 #[derive(Deserialize)]

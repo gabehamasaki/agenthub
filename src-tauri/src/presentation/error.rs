@@ -12,6 +12,7 @@ use crate::{
         documents::DocumentError,
         hire_team::HireTeamError,
         ports::{LoginError, RuntimeError, SpeechError},
+        project_skills::SaveSkillError,
         prompts::PromptError,
         read_aloud::ReadAloudError,
         review_comments::ReviewError,
@@ -22,7 +23,9 @@ use crate::{
     },
     domain::{
         agent::AgentError,
+        memory::MemoryError,
         project::{BriefError, ProjectError},
+        project_skill::ProjectSkillError,
         repositories::RepositoryError,
         review_comment::ReviewCommentError,
         task::TaskError,
@@ -333,6 +336,29 @@ impl From<HireTeamError> for CommandError {
             HireTeamError::TeamIsWorking => Self::new("teamIsWorking", &error),
             HireTeamError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<MemoryError> for CommandError {
+    fn from(error: MemoryError) -> Self {
+        let code = match error {
+            MemoryError::BlankTitle => "blankMemoryTitle",
+            MemoryError::BlankBody => "blankMemoryText",
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<SaveSkillError> for CommandError {
+    fn from(error: SaveSkillError) -> Self {
+        let code = match &error {
+            SaveSkillError::NameTaken(_) => "skillNameTaken",
+            SaveSkillError::Invalid(ProjectSkillError::InvalidName) => "invalidSkillName",
+            SaveSkillError::Invalid(ProjectSkillError::BlankDescription) => "blankSkillDescription",
+            SaveSkillError::Invalid(ProjectSkillError::BlankSteps) => "blankSkillSteps",
+            SaveSkillError::Repository(_) => "storageFailure",
+        };
+        Self::new(code, &error)
     }
 }
 

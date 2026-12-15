@@ -22,8 +22,10 @@ use crate::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
         hiring::{Candidate, NewMember, Proposal},
+        memory::Memory,
         outfit::Outfit,
         project::Project,
+        project_skill::ProjectSkill,
         review_comment::{DiffSide, ReviewComment},
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
@@ -1046,6 +1048,7 @@ impl From<WorkItemKindDto> for WorkItemKind {
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkItemStatusDto {
+    Backlog,
     Todo,
     InProgress,
     Testing,
@@ -1056,6 +1059,7 @@ pub enum WorkItemStatusDto {
 impl From<WorkItemStatus> for WorkItemStatusDto {
     fn from(status: WorkItemStatus) -> Self {
         match status {
+            WorkItemStatus::Backlog => Self::Backlog,
             WorkItemStatus::Todo => Self::Todo,
             WorkItemStatus::InProgress => Self::InProgress,
             WorkItemStatus::Testing => Self::Testing,
@@ -1068,6 +1072,7 @@ impl From<WorkItemStatus> for WorkItemStatusDto {
 impl From<WorkItemStatusDto> for WorkItemStatus {
     fn from(status: WorkItemStatusDto) -> Self {
         match status {
+            WorkItemStatusDto::Backlog => Self::Backlog,
             WorkItemStatusDto::Todo => Self::Todo,
             WorkItemStatusDto::InProgress => Self::InProgress,
             WorkItemStatusDto::Testing => Self::Testing,
@@ -1249,6 +1254,40 @@ impl From<CommentDraftInput> for CommentDraft {
             last_line: input.last_line,
             quoted: input.quoted,
             body: input.body,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryDto {
+    title: String,
+    text: String,
+}
+
+impl From<&Memory> for MemoryDto {
+    fn from(memory: &Memory) -> Self {
+        Self {
+            title: memory.title().to_owned(),
+            text: memory.body().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSkillDto {
+    name: String,
+    description: String,
+    steps: String,
+}
+
+impl From<&ProjectSkill> for ProjectSkillDto {
+    fn from(skill: &ProjectSkill) -> Self {
+        Self {
+            name: skill.name().to_owned(),
+            description: skill.description().to_owned(),
+            steps: skill.steps().to_owned(),
         }
     }
 }

@@ -11,10 +11,10 @@ use super::{
     dto::{
         AgentDto, AgentInput, AttachmentDto, ChangedFileDto, CliExtensionsDto, CommentDraftInput,
         ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto,
-        LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto,
-        ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto,
-        ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
-        WorkItemEditInput,
+        LiveAgentDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
+        PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto, ProposalDto,
+        ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -29,11 +29,12 @@ use crate::{
         agent::AgentId,
         agent_name,
         hiring::Proposal,
+        memory::Memory,
         project::ProjectId,
         repositories::{
             AgentRepository, AttachmentRepository, ChatRepository, ConversationRepository,
-            ProjectRepository, ProposalRepository, ReviewRepository, TaskRepository,
-            TeamRepository, UsageRepository, WorkItemRepository,
+            MemoryRepository, ProjectRepository, ProjectSkillRepository, ProposalRepository,
+            ReviewRepository, TaskRepository, TeamRepository, UsageRepository, WorkItemRepository,
         },
         review_comment::ReviewCommentId,
         seat::Seat,
@@ -325,6 +326,75 @@ pub fn read_project_diff(
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
     Ok(read_file_diff(project.path(), &path)?.into())
+}
+
+#[tauri::command(async)]
+pub fn list_memories(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<MemoryDto>, CommandError> {
+    let memories = database.memories_of(ProjectId(project_id))?;
+    Ok(memories.iter().map(Into::into).collect())
+}
+
+/// Replaces the memory with the same title.
+#[tauri::command(async)]
+pub fn save_memory(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    title: String,
+    text: String,
+) -> Result<(), CommandError> {
+    let memory = Memory::new(ProjectId(project_id), &title, &text, None)?;
+    Ok(database.save_memory(&memory)?)
+}
+
+#[tauri::command(async)]
+pub fn delete_memory(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    title: String,
+) -> Result<(), CommandError> {
+    database.delete_memory(ProjectId(project_id), &title)?;
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn list_project_skills(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<ProjectSkillDto>, CommandError> {
+    let skills = database.project_skills_of(ProjectId(project_id))?;
+    Ok(skills.iter().map(Into::into).collect())
+}
+
+/// Replaces the skill with the same name.
+#[tauri::command(async)]
+pub fn save_project_skill(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    name: String,
+    description: String,
+    steps: String,
+) -> Result<(), CommandError> {
+    application::project_skills::save_project_skill(
+        &**database,
+        ProjectId(project_id),
+        &name,
+        &description,
+        &steps,
+    )?;
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn delete_project_skill(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    name: String,
+) -> Result<(), CommandError> {
+    database.delete_project_skill(ProjectId(project_id), &name)?;
+    Ok(())
 }
 
 #[tauri::command(async)]
