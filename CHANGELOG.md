@@ -22,6 +22,17 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Revisão: o botão "Commitar tudo" não faz mais `git add --all` na pasta do projeto. Você marca os arquivos que entram no commit (todos vêm marcados) e os protegidos aparecem bloqueados (#174).
 
+## [1.29.0] - 2026-12-15
+
+### Adicionado
+
+- Reunião: "Encerrar sem passar ao time" (e "Encerrar sem ata"), para terminar a reunião sem criar cards. A ata, se já existir, fica guardada.
+
+### Alterado
+
+- Tela da reunião redesenhada: usa a largura toda, cada participante tem avatar, cargo e cor próprios, as rodadas são separadas por um título, o resumo do CEO ganha destaque e as opções que ele sugere viram botões que respondem por você. A ata virou um cartão com tabela de entregáveis sem rolagem lateral, estado "Para aprovar" ou "Aprovada" e os botões de aprovar ou encerrar.
+- Os diretores respondem na reunião em texto direto ao dono, sem citar `report_back`, skills ou cards (prompt `meeting_round`).
+
 ## [1.28.0] - 2026-12-15
 
 ### Adicionado

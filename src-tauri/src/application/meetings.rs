@@ -135,6 +135,14 @@ where
         Ok(())
     }
 
+    /// The owner ends the meeting and nothing goes to the team: no cards, no task for the CEO.
+    pub fn close_meeting(&self, id: MeetingId) -> Result<(), MeetingsError> {
+        let mut meeting = self.find_open(id)?;
+        meeting.close()?;
+        self.store.save_meeting(&meeting)?;
+        Ok(())
+    }
+
     fn find_open(&self, id: MeetingId) -> Result<Meeting, MeetingsError> {
         let meeting = self
             .store

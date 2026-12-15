@@ -176,6 +176,7 @@ pub fn run() {
             commands::say_in_meeting,
             commands::request_meeting_minutes,
             commands::approve_meeting_minutes,
+            commands::close_meeting,
             commands::list_review_comments,
             commands::add_review_comment,
             commands::reword_review_comment,
