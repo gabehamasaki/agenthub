@@ -8,8 +8,11 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.11.0] - 2026-12-15
+
 ### Adicionado
 
+- O fluxo de trabalho entre os guaxinins ganhou uma aba própria no organograma, em forma de fluxograma.
 - Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
 
 ### Alterado
