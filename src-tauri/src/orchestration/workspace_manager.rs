@@ -300,7 +300,7 @@ pub fn protected_changes(
         .collect())
 }
 
-fn build_globset(patterns: &[String]) -> Result<GlobSet, WorkspaceError> {
+pub(crate) fn build_globset(patterns: &[String]) -> Result<GlobSet, WorkspaceError> {
     let mut builder = GlobSetBuilder::new();
     for pattern in patterns {
         let pattern = pattern.trim().replace('\\', "/");

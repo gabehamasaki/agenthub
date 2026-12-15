@@ -5,6 +5,7 @@ mod comment_repository;
 mod conversation_repository;
 mod godot_settings_repository;
 mod meeting_repository;
+mod memory_push_repository;
 mod memory_repository;
 mod model_cache;
 mod plugin_repository;
@@ -83,6 +84,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0048_verification_gates.sql"),
     include_str!("migrations/0049_work_item_max_effort.sql"),
     include_str!("migrations/0050_project_idle_renewal.sql"),
+    include_str!("migrations/0051_memory_push_scope.sql"),
     include_str!("migrations/0052_work_item_dag_and_autonomy.sql"),
     include_str!("migrations/0053_project_auto_merge.sql"),
 ];

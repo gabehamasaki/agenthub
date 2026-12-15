@@ -1,4 +1,5 @@
 pub mod application;
+pub mod context;
 pub mod domain;
 pub mod infrastructure;
 pub mod orchestration;
@@ -188,6 +189,8 @@ pub fn run() {
             commands::list_memories,
             commands::save_memory,
             commands::delete_memory,
+            commands::read_memory_budget,
+            commands::save_memory_budget,
             commands::list_project_skills,
             commands::save_project_skill,
             commands::delete_project_skill,

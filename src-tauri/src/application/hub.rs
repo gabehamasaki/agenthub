@@ -22,6 +22,7 @@ use super::{
         create_work_item, edit_work_item,
     },
 };
+use crate::context::memory_hygiene::{ScopeChange, save_note};
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
@@ -39,6 +40,7 @@ use crate::domain::{
     team::Team,
     work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
 };
+use crate::orchestration::workspace_manager::build_globset;
 
 const VIEW_PROJECT: &str = "view_project";
 const LIST_FILES: &str = "list_files";
@@ -1185,8 +1187,16 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             }
         }
         .map_err(|error| HubError::Refused(error.to_string()))?;
-        self.store.save_memory(&memory)?;
-        Ok(format!("Remembered \"{}\".", memory.title()))
+        if let Some(paths) = &input.paths {
+            build_globset(paths).map_err(|error| HubError::Refused(error.to_string()))?;
+        }
+        let title = memory.title().to_owned();
+        let change = ScopeChange {
+            paths: input.paths,
+            always_inject: input.always,
+        };
+        save_note(&*self.store, project.path(), memory, change)?;
+        Ok(format!("Remembered \"{title}\"."))
     }
 
     /// The agent's own note wins over the project's with the same title, unless `scope` says which.
@@ -1653,6 +1663,20 @@ fn memory_tools() -> [HubTool; 3] {
                     "title": { "type": "string" },
                     "text": { "type": "string" },
                     "scope": scope_property("project (default): everyone reads it. me: only you."),
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Globs of the files the note is about, such as \
+                                        src/auth/** or docs/api.md. Whoever starts a task about \
+                                        those files is handed the note without asking, and it \
+                                        stops being handed once they change: write it again then. \
+                                        Leave out to keep the scope the note had.",
+                    },
+                    "always": {
+                        "type": "boolean",
+                        "description": "Hand the note to every task, whatever the files. Only for \
+                                        rules that always apply, and short.",
+                    },
                 },
                 "required": ["title", "text"],
             }),
@@ -2134,6 +2158,9 @@ struct RememberInput {
     title: String,
     text: String,
     scope: Option<MemoryScope>,
+    /// Globs of the files the note is about.
+    paths: Option<Vec<String>>,
+    always: Option<bool>,
 }
 
 #[derive(Deserialize)]

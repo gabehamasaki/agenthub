@@ -11,6 +11,11 @@ const note = (title: string, ownerId: string | null, links: string[]): Memory =>
   owner: ownerId,
   links,
   recallCount: 0,
+  injectedCount: 0,
+  scopePaths: [],
+  alwaysInject: false,
+  stale: false,
+  expiresAt: null,
   lastRecalledAt: null,
   updatedAt: "2026-12-01T00:00:00Z",
 });

@@ -3,14 +3,15 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::{SqliteDatabase, parse_uuid};
 use crate::domain::{
     agent::AgentId,
-    memory::{Memory, MemoryId, MemoryUsage},
+    memory::{Memory, MemoryId, MemoryPush, MemoryUsage},
     project::ProjectId,
     repositories::{MemoryRepository, RepositoryError},
 };
 
 const SELECT_MEMORIES: &str = "
     SELECT id, project_id, owner_id, title, body, author_id, recall_count, last_recalled_at,
-           updated_at
+           updated_at, scope_paths_json, always_inject, source_commit_sha, stale, expires_at,
+           injected_count
     FROM project_memories";
 
 /// Matches the owner of a note, where NULL means the project and equals only itself.
@@ -23,12 +24,19 @@ fn text_of(id: Option<AgentId>) -> Option<String> {
 impl MemoryRepository for SqliteDatabase {
     fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError> {
         self.connection().execute(
-            "INSERT INTO project_memories (id, project_id, owner_id, title, body, author_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO project_memories
+                 (id, project_id, owner_id, title, body, author_id, scope_paths_json,
+                  always_inject, source_commit_sha, stale, expires_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (project_id, ifnull(owner_id, ''), title) DO UPDATE SET
                  title = excluded.title,
                  body = excluded.body,
                  author_id = excluded.author_id,
+                 scope_paths_json = excluded.scope_paths_json,
+                 always_inject = excluded.always_inject,
+                 source_commit_sha = excluded.source_commit_sha,
+                 stale = excluded.stale,
+                 expires_at = excluded.expires_at,
                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
             params![
                 memory.id().0.to_string(),
@@ -37,6 +45,11 @@ impl MemoryRepository for SqliteDatabase {
                 memory.title(),
                 memory.body(),
                 text_of(memory.author_id()),
+                scope_json(&memory.push().scope_paths),
+                memory.push().always_inject,
+                memory.push().source_commit_sha,
+                memory.push().stale,
+                memory.push().expires_at,
             ],
         )?;
         Ok(())
@@ -103,6 +116,11 @@ impl MemoryRepository for SqliteDatabase {
     }
 }
 
+/// No scope is stored as NULL, not as an empty list.
+fn scope_json(paths: &[String]) -> Option<String> {
+    (!paths.is_empty()).then(|| serde_json::to_string(paths).expect("strings always serialize"))
+}
+
 fn read_agent_id(row: &Row, column: usize) -> rusqlite::Result<Option<AgentId>> {
     let text: Option<String> = row.get(column)?;
     text.map(|text| parse_uuid(column, &text).map(AgentId))
@@ -112,6 +130,13 @@ fn read_agent_id(row: &Row, column: usize) -> rusqlite::Result<Option<AgentId>> 
 fn read_memory(row: &Row) -> rusqlite::Result<Memory> {
     let id: String = row.get(0)?;
     let project_id: String = row.get(1)?;
+    let stored: Option<String> = row.get(9)?;
+    let scope_paths = match stored {
+        Some(json) => {
+            serde_json::from_str(&json).map_err(|error| super::invalid_column(9, error))?
+        }
+        None => Vec::new(),
+    };
     Ok(Memory::restore(
         MemoryId(parse_uuid(0, &id)?),
         ProjectId(parse_uuid(1, &project_id)?),
@@ -124,5 +149,13 @@ fn read_memory(row: &Row) -> rusqlite::Result<Memory> {
             last_recalled_at: row.get(7)?,
             updated_at: row.get(8)?,
         },
-    ))
+    )
+    .with_push(MemoryPush {
+        scope_paths,
+        always_inject: row.get(10)?,
+        source_commit_sha: row.get(11)?,
+        stale: row.get(12)?,
+        expires_at: row.get(13)?,
+        injected_count: row.get(14)?,
+    }))
 }
