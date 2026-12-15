@@ -30,7 +30,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort, voice
+                        model, effort, voice, area
                  FROM agents WHERE id = ?1",
                 [id.0.to_string()],
                 read_agent,
@@ -43,7 +43,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort, voice
+                        model, effort, voice, area
                  FROM agents WHERE team_id IS NULL",
                 [],
                 read_agent,
@@ -55,7 +55,7 @@ impl AgentRepository for SqliteDatabase {
         let connection = self.connection();
         let mut statement = connection.prepare(
             "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort, voice
+                        model, effort, voice, area
              FROM agents WHERE team_id = ?1 ORDER BY created_at, rowid",
         )?;
         let agents = statement
@@ -70,8 +70,8 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO agents
                  (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                  model, effort, voice)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                  model, effort, voice, area)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
              ON CONFLICT (id) DO UPDATE SET
                  name = excluded.name,
                  role_title = excluded.role_title,
@@ -81,7 +81,8 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                  reports_to = excluded.reports_to,
                  model = excluded.model,
                  effort = excluded.effort,
-                 voice = excluded.voice",
+                 voice = excluded.voice,
+                 area = excluded.area",
         params![
             agent.id().0.to_string(),
             agent.team_id().map(|id| id.0.to_string()),
@@ -97,6 +98,7 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                 .as_ref()
                 .and_then(|choice| choice.effort.as_ref()),
             profile.voice.map(voice_text),
+            profile.area,
         ],
     )?;
     Ok(())
@@ -126,6 +128,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
     let profile = AgentProfile {
         name: row.get(2)?,
         role_title: row.get(3)?,
+        area: row.get(11)?,
         instructions: row.get(4)?,
         outfit,
         provider: read_provider(row, 6)?,
