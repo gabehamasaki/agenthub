@@ -78,6 +78,10 @@ pub fn run() {
                     eprintln!("the agents can no longer reach the app: {error}");
                 }
             });
+            tauri::async_runtime::spawn(presentation::events::watch_team(
+                TauriEvents(app.handle().clone()),
+                Arc::clone(&database),
+            ));
             app.manage(database);
             app.manage(approvals);
             let recovering = Arc::clone(&runner);

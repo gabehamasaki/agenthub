@@ -8,6 +8,7 @@ use super::dto::{
 use crate::{
     application::{
         approvals::ApprovalRequest,
+        investor_update::{Snapshot, Working, investor_update},
         ports::{LiveAgent, OfficeEvents},
     },
     domain::{
@@ -17,12 +18,15 @@ use crate::{
         comment::Comment,
         conversation::Entry,
         project::{Project, ProjectId},
+        repositories::{
+            AgentRepository, ProjectRepository, RepositoryError, TaskRepository, WorkItemRepository,
+        },
         seat::Seat,
-        task::Task,
+        task::{Task, TaskStatus},
         team::TeamId,
         work_item::WorkItem,
     },
-    infrastructure::models::CachedModels,
+    infrastructure::{models::CachedModels, sqlite::SqliteDatabase},
 };
 
 #[derive(Clone)]
@@ -99,4 +103,75 @@ pub async fn refresh_models(events: TauriEvents, models: CachedModels) {
             Err(error) => eprintln!("could not list the models: {error}"),
         }
     }
+}
+
+/// How often the CEO looks at the board to report to the user.
+const INVESTOR_UPDATE_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InvestorUpdateDto {
+    project_id: uuid::Uuid,
+    ceo_id: uuid::Uuid,
+    text: String,
+}
+
+/// Every half hour, gives the user the CEO's update of each project where the board moved.
+/// The text is built here, so it costs no tokens and does not interrupt anyone's task.
+pub async fn watch_team(events: TauriEvents, database: std::sync::Arc<SqliteDatabase>) {
+    let mut last_seen: std::collections::HashMap<ProjectId, Snapshot> = Default::default();
+    let mut ticker = tokio::time::interval(INVESTOR_UPDATE_EVERY);
+    loop {
+        ticker.tick().await;
+        if let Err(error) = report_projects(&events, &database, &mut last_seen) {
+            eprintln!("could not build the CEO's update: {error}");
+        }
+    }
+}
+
+fn report_projects(
+    events: &TauriEvents,
+    database: &SqliteDatabase,
+    last_seen: &mut std::collections::HashMap<ProjectId, Snapshot>,
+) -> Result<(), RepositoryError> {
+    let Some(ceo) = AgentRepository::find_ceo(database)? else {
+        return Ok(());
+    };
+    let open_tasks = database.unfinished_tasks()?;
+    for project in ProjectRepository::list(database)? {
+        let cards = database.work_items_of(project.id())?;
+        let current = Snapshot::of(&cards);
+        // The first look only records where the board stands.
+        let Some(previous) = last_seen.insert(project.id(), current) else {
+            continue;
+        };
+        let mut working = Vec::new();
+        for task in open_tasks.iter().filter(|task| {
+            task.seat().project_id == project.id() && *task.status() == TaskStatus::Running
+        }) {
+            let Some(agent) = AgentRepository::find(database, task.seat().agent_id)? else {
+                continue;
+            };
+            let card_number = match task.work_item() {
+                Some(id) => database.find_work_item(id)?.map(|card| card.number()),
+                None => None,
+            };
+            working.push(Working {
+                agent: agent.profile().name.clone(),
+                card_number,
+            });
+        }
+        let Some(text) = investor_update(&previous, &cards, &working) else {
+            continue;
+        };
+        events.emit(
+            "investor-update",
+            InvestorUpdateDto {
+                project_id: project.id().0,
+                ceo_id: ceo.id().0,
+                text,
+            },
+        );
+    }
+    Ok(())
 }

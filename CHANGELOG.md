@@ -12,6 +12,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Repasse do CEO: a cada 30 minutos o app compara o quadro de cada projeto com o repasse anterior e, se algum card andou, avisa por notificação (e aviso na tela quando você volta ao app) o que mudou e quem está trabalhando em quê. O texto é montado pelo app, sem gastar tokens nem criar tarefas para o time.
 - Comentários nos cards do quadro: o agente que resolveu um bug (ou testou um card) conta o que foi feito com a ferramenta `comment_work_item`, e você também comenta. A seção Comentários do card mostra quem escreveu e quando.
 - Um chat novo já nasce com a nota individual "Estado atual" do agente e a lista de títulos da memória, para reexplicar menos.
 - O Cérebro desenha o grafo da memória: linhas ligam as notas que se citam com `[[Título]]` e elas ficam mais próximas no mapa. Ao abrir uma nota, as ligadas a ela ganham destaque e o resto esmaece. Dá para filtrar por "Só do projeto" ou "Projeto + <agente>".
