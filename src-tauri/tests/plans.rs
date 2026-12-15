@@ -167,7 +167,10 @@ async fn lists_the_models_of_both_clis_with_their_efforts() {
     );
     assert_eq!(
         summary(Provider::Antigravity).await,
-        ["neon|Neon|low,high", "maestro|Maestro (Argon)|"]
+        [
+            "gemini-neon|Gemini Neon|low,high",
+            "gemini-maestro|Gemini Maestro (Argon)|"
+        ]
     );
 }
 
