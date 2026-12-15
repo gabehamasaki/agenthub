@@ -25,6 +25,19 @@ test("the notes land inside the board, apart from each other, the same way every
   assert.ok(closest > 40, `closest pair is ${closest}px apart`);
 });
 
+test("linked notes are drawn closer than unlinked ones", () => {
+  const titles = Array.from({ length: 10 }, (_, index) => `Nota ${index}`);
+  const distance = (places: Map<string, { x: number; y: number }>) => {
+    const a = places.get("Nota 0") ?? { x: 0, y: 0 };
+    const b = places.get("Nota 9") ?? { x: 0, y: 0 };
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const apart = distance(placesOf(titles));
+  const linked = distance(placesOf(titles, [["Nota 0", "Nota 9"]]));
+  assert.ok(linked <= apart, `${linked} should not be farther than ${apart}`);
+  assert.ok(linked < 260, `linked notes are ${linked}px apart`);
+});
+
 test("a note grows with its consultations, up to a limit", () => {
   assert.ok(sizeOf(memory({ recallCount: 3 })) > sizeOf(memory({})));
   assert.equal(sizeOf(memory({ recallCount: 8 })), sizeOf(memory({ recallCount: 80 })));

@@ -1,4 +1,5 @@
 import type { Memory } from "../api/project-knowledge";
+import { memoryKey } from "./memory-key.ts";
 
 const isSame = (a: Memory, b: Memory) => a.ownerId === b.ownerId && a.title === b.title;
 
@@ -21,5 +22,15 @@ export function citedBy(memories: Memory[], target: Memory): Memory[] {
         const found = resolveLink(memories, note, title);
         return found !== undefined && isSame(found, target);
       }),
+  );
+}
+
+/** Every link that leads to a note, as the keys of where it starts and where it ends. */
+export function linkEdges(memories: Memory[]): [string, string][] {
+  return memories.flatMap((note) =>
+    note.links.flatMap((title): [string, string][] => {
+      const found = resolveLink(memories, note, title);
+      return found === undefined || isSame(found, note) ? [] : [[memoryKey(note), memoryKey(found)]];
+    }),
   );
 }
