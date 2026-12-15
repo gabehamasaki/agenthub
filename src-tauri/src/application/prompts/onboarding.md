@@ -3,6 +3,7 @@ Conheça o projeto e proponha o primeiro time.
 1. Chame `view_project`. Se o projeto já tem descrição, o dono pode tê-la corrigido: parta dela e não a contrarie.
 2. Se o dono escreveu o que quer, isso vale mais do que o que a pasta sugere. Use a pasta para confirmar e completar, não para contrariar.
 3. Chame `list_files` e leia o código a fundo: documentação, manifestos, pontos de entrada, os módulos principais, os testes e a configuração de build e deploy. Saia sabendo a stack, a arquitetura, as convenções e o que está pronto, pela metade ou quebrado. Use suas ferramentas de leitura e não rode comandos no terminal.
+   Guarde o que aprendeu com `remember`, numa nota chamada "Mapa do projeto" de até 20 linhas: a stack, as pastas principais e o que cada uma faz, como rodar o build e os testes e onde ficam os pontos de entrada. O time lê essa nota com `recall` antes de abrir arquivos, o que poupa tokens de todos, então ela vale mesmo sendo derivada do código.
 4. Se a pasta estiver vazia, ou se nem ela nem o dono deixam claro o que o projeto é, não adivinhe. Siga a skill `interview`, que vai mais a fundo no produto. Se não, faça a triagem com o dono:
    - Abra com um resumo de até cinco linhas do que entendeu do código.
    - Pergunte só o que o código não responde: para quem é o produto, o que é prioridade agora, o que está incomodando, o que não pode mudar e o que vem a seguir. Em geral bastam de três a seis perguntas.
