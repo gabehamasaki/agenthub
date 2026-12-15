@@ -615,6 +615,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         task.start()?;
         floor.urgent.remove(&task.id());
         self.save_task(&task)?;
+        self.note_tester(&task)?;
         floor.resting.remove(&seat);
         let desk = Desk::new(task.id());
         self.events.agent_changed(&desk.snapshot(seat));
@@ -751,6 +752,27 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.renew_chat_if_full(&agent, &project, task.id(), cancel)
             .await
             .map(|_| ())
+    }
+
+    /// Whoever takes from the queue a task about a card in testing, who is not the one that built
+    /// it, is now testing it. While the task waits in the queue, nobody is.
+    fn note_tester(&self, task: &Task) -> Result<(), RepositoryError> {
+        let Some(mut card) = task
+            .work_item()
+            .map(|id| self.store.find_work_item(id))
+            .transpose()?
+            .flatten()
+        else {
+            return Ok(());
+        };
+        let tester = task.seat().agent_id;
+        if card.status() != WorkItemStatus::Testing || card.assignee_id() == Some(tester) {
+            return Ok(());
+        }
+        card.test_by(tester);
+        self.store.save_work_item(&card)?;
+        self.events.work_item_changed(&card);
+        Ok(())
     }
 
     /// A card that reached testing goes to a QA of the team on its own, as one more task of whoever

@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Campo "testado por" nos cards: é preenchido quando o QA (ou quem testa) realmente pega a tarefa do card em teste, não enquanto ela espera na fila. O card em teste mostra "esperando quem teste" ou "sendo testado por X", e o nome fica depois que o card passa. Se o card volta para ser corrigido, o campo zera.
+
 ### Alterado
 
 - Os cards do quadro mostram "Criado por", separado do responsável, e cada subtask na história mostra o próprio responsável. O prompt da empresa orienta que a história é uma entrega separada do épico, dividida em subtasks por tipo de trabalho e por agente.

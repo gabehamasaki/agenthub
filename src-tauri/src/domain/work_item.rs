@@ -74,6 +74,8 @@ pub struct WorkItem {
     assignee_id: Option<AgentId>,
     /// `None` when the user created it.
     reporter_id: Option<AgentId>,
+    /// Who took the card to test it. Empty while it waits for a tester and after it goes back.
+    tested_by: Option<AgentId>,
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -116,6 +118,7 @@ impl WorkItem {
             parent_id: new.parent.map(|parent| parent.id),
             assignee_id: new.assignee_id,
             reporter_id: new.reporter_id,
+            tested_by: None,
         })
     }
 
@@ -144,7 +147,14 @@ impl WorkItem {
             parent_id,
             assignee_id,
             reporter_id,
+            tested_by: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_tested_by(mut self, tested_by: Option<AgentId>) -> Self {
+        self.tested_by = tested_by;
+        self
     }
 
     pub fn rewrite(&mut self, title: &str, description: &str) -> Result<(), WorkItemError> {
@@ -155,7 +165,19 @@ impl WorkItem {
 
     /// Any column can follow any other, as on a physical board.
     pub fn move_to(&mut self, status: WorkItemStatus) {
+        // A card that goes back is tested again from scratch.
+        if matches!(
+            status,
+            WorkItemStatus::Backlog | WorkItemStatus::Todo | WorkItemStatus::InProgress
+        ) {
+            self.tested_by = None;
+        }
         self.status = status;
+    }
+
+    /// The tester took the card from the queue.
+    pub fn test_by(&mut self, tester: AgentId) {
+        self.tested_by = Some(tester);
     }
 
     pub fn assign(&mut self, assignee_id: Option<AgentId>) {
@@ -200,6 +222,10 @@ impl WorkItem {
 
     pub fn reporter_id(&self) -> Option<AgentId> {
         self.reporter_id
+    }
+
+    pub fn tested_by(&self) -> Option<AgentId> {
+        self.tested_by
     }
 }
 

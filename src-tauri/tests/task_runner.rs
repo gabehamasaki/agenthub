@@ -1189,6 +1189,53 @@ async fn a_card_in_testing_goes_to_the_qa_before_the_request_is_read() {
 }
 
 #[tokio::test]
+async fn the_tester_is_linked_to_the_card_only_when_they_take_it() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
+    let request = office.assign(&ceo, "wait");
+    office
+        .until("the CEO starts", || !office.prompts().is_empty())
+        .await;
+    let draft = WorkItemDraft {
+        kind: WorkItemKind::Task,
+        title: "Passes".into(),
+        description: String::new(),
+        parent_id: None,
+        assignee_id: Some(office.zeca.id()),
+    };
+    let mut card = create_work_item(&*office.db, office.project.id(), None, draft).unwrap();
+    card.move_to(WorkItemStatus::Testing);
+    office.db.save_work_item(&card).unwrap();
+    let tested_by = || {
+        office
+            .db
+            .find_work_item(card.id())
+            .unwrap()
+            .unwrap()
+            .tested_by()
+    };
+    assert_eq!(tested_by(), None);
+
+    office
+        .runner
+        .delegate_task(
+            office.seat(&ceo),
+            office.duda.id(),
+            "test it",
+            Some(card.id()),
+        )
+        .unwrap();
+    office.runtime.gate.add_permits(1);
+    office
+        .until("the request is done", || {
+            office.status(request) == TaskStatus::Done
+        })
+        .await;
+
+    assert_eq!(tested_by(), Some(office.duda.id()));
+}
+
+#[tokio::test]
 async fn cancelling_a_task_cancels_what_was_passed_on() {
     let office = Office::open();
     let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
