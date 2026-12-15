@@ -2868,6 +2868,7 @@ dialog.window:not([open]) {
   background: var(--bar);
   font-size: 13px;
   white-space: nowrap;
+}
 
 .usage {
   align-items: stretch;
