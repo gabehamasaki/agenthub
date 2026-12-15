@@ -101,6 +101,7 @@ fn read_work_item(row: &Row) -> rusqlite::Result<WorkItem> {
     };
     let status: String = row.get(6)?;
     let status = match status.as_str() {
+        "backlog" => WorkItemStatus::Backlog,
         "todo" => WorkItemStatus::Todo,
         "in_progress" => WorkItemStatus::InProgress,
         "testing" => WorkItemStatus::Testing,
@@ -143,6 +144,7 @@ fn kind_key(kind: WorkItemKind) -> &'static str {
 
 fn status_key(status: WorkItemStatus) -> &'static str {
     match status {
+        WorkItemStatus::Backlog => "backlog",
         WorkItemStatus::Todo => "todo",
         WorkItemStatus::InProgress => "in_progress",
         WorkItemStatus::Testing => "testing",
