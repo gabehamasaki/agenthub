@@ -11,6 +11,7 @@ use std::sync::{
 use application::{hub::Hub, task_runner::TaskRunner};
 use infrastructure::{
     acp::{self, AcpRuntime},
+    attachments::PastedImages,
     cli_installer::CliInstaller,
     hub_server::{self, HubDoor},
     microphone,
@@ -78,6 +79,9 @@ pub fn run() {
             app.manage(runner);
             app.manage(plans);
             app.manage(installer);
+            app.manage(Arc::new(PastedImages::new(
+                data_directory.join("attachments"),
+            )));
             app.manage(models);
             app.manage(Arc::new(VoiceKit::new(data_directory.join("voice"))));
             microphone::allow_dictation(app)?;
@@ -99,6 +103,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::list_projects,
             commands::create_project,
+            commands::clone_project,
             commands::change_team,
             commands::list_teams,
             commands::suggest_agent_name,
@@ -114,6 +119,8 @@ pub fn run() {
             commands::list_prompts,
             commands::save_prompt,
             commands::reset_prompt,
+            commands::list_cli_extensions,
+            commands::read_project_git,
             commands::list_documents,
             commands::read_document,
             commands::find_project_files,
@@ -124,6 +131,7 @@ pub fn run() {
             commands::install_dictation,
             commands::install_speech,
             commands::transcribe,
+            commands::save_pasted_image,
             commands::read_aloud,
             commands::list_tasks,
             commands::list_entries,
@@ -132,6 +140,7 @@ pub fn run() {
             commands::cycle_report,
             commands::list_working_agents,
             commands::list_context_usage,
+            commands::list_daily_spends,
             commands::answer_permission,
             commands::allow_everything,
             commands::list_models,

@@ -36,6 +36,19 @@ export function useProjects() {
   });
 }
 
+export function useCloneProject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { url: string; parent: string; name: string; team: TeamChoice }) =>
+      callCommand<Project>("clone_project", input),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectsKey }),
+        queryClient.invalidateQueries({ queryKey: teamsKey }),
+      ]),
+  });
+}
+
 export function useCreateProject() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -9,5 +9,6 @@ pub mod repositories;
 pub mod seat;
 pub mod task;
 pub mod team;
+pub mod usage;
 pub mod voice;
 pub mod work_item;

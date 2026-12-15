@@ -3,7 +3,9 @@ import { Markdown } from "../../../components/markdown";
 import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
+import { splitChoices } from "../utils/choices";
 import { groupSteps, type ToolEntry } from "../utils/steps";
+import { PlanSteps } from "./plan-steps";
 import { Steps } from "./steps";
 
 interface TaskThreadProps {
@@ -16,6 +18,8 @@ interface TaskThreadProps {
   onOpenDocument: (path: string) => void;
   /** A control that reads the answer aloud. */
   listen?: (text: string) => ReactNode;
+  /** The latest task, whose final question the user may still answer with a click. */
+  isLatest: boolean;
 }
 
 const STATUS_LABELS = {
@@ -34,6 +38,7 @@ export function TaskThread({
   avatar,
   onOpenDocument,
   listen,
+  isLatest,
 }: TaskThreadProps) {
   const cancelTask = useCancelTask();
   const assignTask = useAssignTask(task.projectId, task.assigneeId);
@@ -41,7 +46,11 @@ export function TaskThread({
   const blocks = groupSteps(entries);
   const hasReply = blocks.length > 0 || task.status !== "done";
   const error = cancelTask.error ?? assignTask.error;
-  const answer = entries.flatMap((entry) => (entry.kind === "text" ? [entry.text] : [])).join("\n\n");
+  const answer = entries
+    .flatMap((entry) => (entry.kind === "text" ? [splitChoices(entry.text).text] : []))
+    .join("\n\n");
+  const lastBlock = blocks.at(-1);
+  const answerable = isLatest && task.status === "done" && lastBlock?.kind !== "steps" ? lastBlock?.id : undefined;
 
   return (
     <article className="thread">
@@ -55,7 +64,12 @@ export function TaskThread({
               block.kind === "steps" ? (
                 <Steps key={block.id} tools={block.tools} taskIsOpen={isOpen} />
               ) : (
-                <MessageView key={block.id} entry={block.entry} onOpenDocument={onOpenDocument} />
+                <MessageView
+                  key={block.id}
+                  entry={block.entry}
+                  onOpenDocument={onOpenDocument}
+                  onChoose={block.id === answerable && !assignTask.isPending ? assignTask.mutate : undefined}
+                />
               ),
             )}
             {answer && !isOpen && listen?.(answer)}
@@ -103,12 +117,37 @@ export function TaskThread({
 interface MessageViewProps {
   entry: Exclude<Entry, ToolEntry>;
   onOpenDocument: (path: string) => void;
+  /** Absent once the question was answered or another task came after it. */
+  onChoose?: (answer: string) => void;
 }
 
-function MessageView({ entry, onOpenDocument }: MessageViewProps) {
+function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
   switch (entry.kind) {
-    case "text":
-      return <Markdown text={entry.text} onOpenDocument={onOpenDocument} />;
+    case "text": {
+      const { text, choices } = splitChoices(entry.text);
+      return (
+        <>
+          <Markdown text={text} onOpenDocument={onOpenDocument} />
+          {choices.length > 0 && (
+            <div className="choices" role="group" aria-label="Respostas sugeridas">
+              {choices.map(({ label, isRecommended }) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={isRecommended ? "button primary" : "button"}
+                  disabled={!onChoose}
+                  onClick={() => onChoose?.(label)}
+                >
+                  {label}
+                  {isRecommended && <small>recomendado</small>}
+                </button>
+              ))}
+              {onChoose && <small>Ou responda com as suas palavras, abaixo.</small>}
+            </div>
+          )}
+        </>
+      );
+    }
     case "chatLost":
       return (
         <p className="notice">
@@ -116,6 +155,8 @@ function MessageView({ entry, onOpenDocument }: MessageViewProps) {
           de passagem, se houver.
         </p>
       );
+    case "plan":
+      return <PlanSteps steps={entry.steps} />;
     case "handoff":
       return (
         <details className="notice">
