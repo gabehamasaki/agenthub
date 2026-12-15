@@ -3549,49 +3549,100 @@ dialog.window:not([open]) {
   cursor: pointer;
 }
 
-.delegation-flow {
-  margin: 24px auto 0;
-  width: min(900px, 100%);
+.chart-tabs {
+  display: flex;
+  gap: 8px;
 }
 
-.delegation-flow ul {
+.chart-tabs button {
+  padding: 6px 14px;
+  border: 2px solid var(--line);
+  background: var(--key);
+  color: var(--text);
+  font: 600 16px/1.2 var(--display);
+  cursor: pointer;
+}
+
+.chart-tabs [aria-selected="true"] {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.flowchart {
+  position: relative;
+  flex: none;
+  margin: 0 auto;
+}
+
+.flowchart svg {
+  position: absolute;
+  inset: 0;
+}
+
+.flow-edge {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 2;
+}
+
+.flow-arrowhead {
+  fill: var(--soft);
+}
+
+.flow-edge-label {
+  fill: var(--text);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--window);
+  stroke-width: 4px;
+}
+
+.flow-node {
+  position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 10px;
+  overflow: hidden;
+  background: var(--window);
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--line);
 }
 
-.flow-line {
+.flow-node header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
-.flow-line .work-assignee {
-  margin: 0;
-  padding: 0;
-  border: 0;
+.flow-node header div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.flow-arrow {
-  font-size: 24px;
+.flow-node header span:not(.work-avatar):not(.face) {
+  color: var(--soft);
+  font-size: 12px;
 }
 
-.delegation-flow .flow-cards {
-  flex: 1 0 100%;
-  flex-direction: row;
-  flex-wrap: wrap;
-  padding: 0 0 0 46px;
+.flow-node ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.flow-cards li {
+.flow-node li {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--well);
 }
 
 .flow-done {
   color: var(--soft);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 /* The CLI mark replaces its name. It takes the colour of the CLI around it. */
