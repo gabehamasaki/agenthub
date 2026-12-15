@@ -754,6 +754,40 @@ pre {
   position: relative;
 }
 
+.message-queue {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px;
+  border-top: 3px solid var(--line);
+  background: var(--window);
+}
+
+.message-queue ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-queue li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.message-queue li p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .mention-menu {
   position: absolute;
   right: 14px;
