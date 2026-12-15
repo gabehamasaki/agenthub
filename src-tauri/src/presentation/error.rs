@@ -3,6 +3,7 @@ use serde::Serialize;
 use crate::{
     application::{
         change_team::ChangeTeamError,
+        cli_extensions::CliExtensionsError,
         create_agent::CreateAgentError,
         create_ceo::CreateCeoError,
         create_project::CreateProjectError,
@@ -26,7 +27,10 @@ use crate::{
         team::TeamError,
         work_item::WorkItemError,
     },
-    infrastructure::{cli_installer::InstallError, git::GitError, voice::VoiceError},
+    infrastructure::{
+        attachments::PastedImageError, cli_installer::InstallError, git::GitError,
+        voice::VoiceError,
+    },
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -34,6 +38,17 @@ use crate::{
 pub struct CommandError {
     code: &'static str,
     detail: String,
+}
+
+impl From<PastedImageError> for CommandError {
+    fn from(error: PastedImageError) -> Self {
+        let code = match error {
+            PastedImageError::UnsupportedType(_) => "unsupportedImage",
+            PastedImageError::Empty => "emptyImage",
+            PastedImageError::Io(_) => "attachmentNotSaved",
+        };
+        Self::new(code, &error)
+    }
 }
 
 impl CommandError {
@@ -48,6 +63,10 @@ impl CommandError {
 impl CommandError {
     pub fn invalid_audio() -> Self {
         Self::new("invalidAudio", &"the recording is not 32-bit floats")
+    }
+
+    pub fn home_not_found(error: &tauri::Error) -> Self {
+        Self::new("homeNotFound", error)
     }
 
     pub fn project_not_found() -> Self {
@@ -262,6 +281,15 @@ impl From<PromptError> for CommandError {
             PromptError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<CliExtensionsError> for CommandError {
+    fn from(error: CliExtensionsError) -> Self {
+        match error {
+            CliExtensionsError::ProjectNotFound => Self::new("projectNotFound", &error),
+            CliExtensionsError::Repository(error) => error.into(),
+        }
     }
 }
 

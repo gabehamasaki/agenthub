@@ -7,8 +7,10 @@ export interface Recording {
 const SAMPLE_RATE = 16_000;
 
 export async function startRecording(): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const context = new AudioContext({ sampleRate: SAMPLE_RATE });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+  // Opened at the microphone's own rate: some webviews ignore a requested rate or resample it badly,
+  // and Whisper then hears sped-up or muffled speech.
+  const context = new AudioContext();
   const source = context.createMediaStreamSource(stream);
   // ScriptProcessor is old, but it runs in every webview without loading a worklet file.
   const processor = context.createScriptProcessor(4096, 1, 1);
@@ -26,6 +28,7 @@ export async function startRecording(): Promise<Recording> {
 
   return {
     stop: async () => {
+      const sampleRate = context.sampleRate;
       release();
       const audio = new Float32Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
       let offset = 0;
@@ -33,10 +36,24 @@ export async function startRecording(): Promise<Recording> {
         audio.set(chunk, offset);
         offset += chunk.length;
       }
-      return audio;
+      return toWhisperRate(audio, sampleRate);
     },
     cancel: release,
   };
+}
+
+async function toWhisperRate(audio: Float32Array<ArrayBuffer>, sampleRate: number): Promise<Float32Array> {
+  if (sampleRate === SAMPLE_RATE || audio.length === 0) return audio;
+  const length = Math.ceil((audio.length * SAMPLE_RATE) / sampleRate);
+  const offline = new OfflineAudioContext(1, length, SAMPLE_RATE);
+  const buffer = offline.createBuffer(1, audio.length, sampleRate);
+  buffer.copyToChannel(audio, 0);
+  const source = offline.createBufferSource();
+  source.buffer = buffer;
+  source.connect(offline.destination);
+  source.start();
+  const rendered = await offline.startRendering();
+  return rendered.getChannelData(0);
 }
 
 /** Why the microphone could not be opened, in the user's words. */

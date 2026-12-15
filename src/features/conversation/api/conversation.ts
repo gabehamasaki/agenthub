@@ -58,3 +58,15 @@ export function useProjectFiles(projectId: string, query: string | null) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** Keeps an image that exists only in the clipboard, so that the agent can open it by path. */
+export function useSavePastedImage() {
+  return useMutation({
+    mutationFn: async (image: File) => {
+      const extension = image.type.replace("image/", "");
+      return callCommand<string>("save_pasted_image", await image.arrayBuffer(), {
+        headers: { "x-file-extension": extension },
+      });
+    },
+  });
+}

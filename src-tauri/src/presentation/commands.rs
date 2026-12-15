@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{
-    AppHandle, Emitter, State, WebviewWindow,
+    AppHandle, Emitter, Manager, State, WebviewWindow,
     ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_updater::UpdaterExt;
@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto,
-        GitStatusDto, LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PlanLimitDto, ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto,
-        ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
-        WorkItemEditInput,
+        AgentDto, AgentInput, CliExtensionsDto, ContextUsageDto, DailySpendDto,
+        DownloadProgressDto, EntryDto, GitStatusDto, LiveAgentDto, MissingVoicesDto,
+        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
+        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -41,6 +41,7 @@ use crate::{
     },
     infrastructure::{
         acp::AcpRuntime,
+        attachments::{PastedImageError, PastedImages},
         cli_installer::CliInstaller,
         git::{GitError, clone_repository, read_git_status, repository_folder_name},
         models::CachedModels,
@@ -298,6 +299,24 @@ pub fn read_project_git(
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
     Ok(read_git_status(project.path())?.map(Into::into))
+}
+
+#[tauri::command(async)]
+pub fn list_cli_extensions(
+    app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<CliExtensionsDto, CommandError> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| CommandError::home_not_found(&error))?;
+    let found = application::cli_extensions::list_cli_extensions(
+        &**database,
+        ProjectId(project_id),
+        &home,
+    )?;
+    Ok(found.into())
 }
 
 #[tauri::command(async)]
@@ -568,6 +587,24 @@ pub async fn transcribe(
         .map(|sample| f32::from_le_bytes(*sample))
         .collect();
     Ok(voice.transcribe(audio).await?)
+}
+
+/// The body is the image. The `x-file-extension` header says which kind it is. Returns the path
+/// where it was saved.
+#[tauri::command(async)]
+pub fn save_pasted_image(
+    images: State<'_, Arc<PastedImages>>,
+    request: Request<'_>,
+) -> Result<String, CommandError> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(PastedImageError::Empty.into());
+    };
+    let extension = request
+        .headers()
+        .get("x-file-extension")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    Ok(images.save(extension, bytes)?.display().to_string())
 }
 
 /// Returns a WAV file in the agent's voice.
