@@ -22,6 +22,7 @@ const SOUND_OF: Record<Alert["kind"], Sound> = {
   finished: "finished",
   paused: "paused",
   resumed: "resumed",
+  update: "resumed",
 };
 
 /** Time to see whether an agent that went back to work after a pause really got the limit back. */
@@ -35,13 +36,19 @@ interface Alert {
   projectId: string;
   /** Who the user answers to: whoever had the task. */
   agentId: string;
-  kind: "stopped" | "finished" | "paused" | "resumed";
+  kind: "stopped" | "finished" | "paused" | "resumed" | "update";
   title: string;
   body: string;
   /** What the agent reported when the cycle finished, in Markdown. */
   message: string;
   /** The ways forward that the agent offered. */
   choices: Choice[];
+}
+
+interface InvestorUpdate {
+  projectId: string;
+  ceoId: string;
+  text: string;
 }
 
 interface WorkAlertsProps {
@@ -95,6 +102,30 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
       void listening.then((stopListening) => stopListening());
     };
   }, [projects, queryClient, show]);
+
+  // The CEO reports on the team by itself. While the user is looking at the app it does not interrupt.
+  useEffect(() => {
+    const listening = listen<InvestorUpdate>("investor-update", ({ payload: update }) => {
+      void (async () => {
+        if (await getCurrentWindow().isFocused()) return;
+        const room = projectsRef.current?.find(({ id }) => id === update.projectId)?.name ?? "um projeto";
+        show({
+          id: `update-${update.projectId}`,
+          taskId: null,
+          projectId: update.projectId,
+          agentId: update.ceoId,
+          kind: "update",
+          title: `Repasse do CEO em ${room}`,
+          body: update.text.replace(/[*#]/g, "").slice(0, 240),
+          message: update.text,
+          choices: [],
+        });
+      })().catch((error: unknown) => console.error("could not show the CEO's update", error));
+    });
+    return () => {
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [show]);
 
   // An agent whose plan ran out waits and goes on by itself: tell when it stops and when it is back.
   useEffect(() => {
