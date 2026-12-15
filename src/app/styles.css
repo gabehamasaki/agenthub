@@ -2151,10 +2151,15 @@ small {
   gap: 4px;
 }
 
+.pages {
+  flex: none;
+}
+
 .pages button {
   position: relative;
   top: 3px;
   padding: 8px 16px 13px;
+  white-space: nowrap;
   border: 0;
   background: none;
   color: var(--soft);
@@ -2181,6 +2186,69 @@ small {
   gap: 2px;
   margin-left: auto;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+/* The window can be as narrow as 960px: the tabs and the toggles must all stay in reach. */
+@media (max-width: 1280px) {
+  .top-bar {
+    gap: 14px;
+    padding: 0 12px;
+  }
+
+  .project-heading {
+    flex: 0 1 auto;
+    min-width: 96px;
+    max-width: 180px;
+  }
+
+  .pages {
+    gap: 0;
+  }
+
+  .pages button {
+    padding: 8px 9px 13px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .top-bar {
+    gap: 8px;
+    padding: 0 8px;
+  }
+
+  .project-heading {
+    min-width: 64px;
+    max-width: 100px;
+  }
+
+  .pages button {
+    padding: 8px 6px 13px;
+    font-size: 15px;
+  }
+
+  .top-bar .prompts-toggle {
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+
+  .theme-toggle {
+    width: 34px;
+  }
+}
+
+/* Only the provider icon stays visible; the status text is still read by screen readers. */
+@media (max-width: 1020px) {
+  .top-bar .plan-meter > span:not(.meter),
+  .top-bar .plan-meter > strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .plan-meter {
@@ -2604,6 +2672,7 @@ dialog.window:not([open]) {
 }
 
 .context-share {
+  color: var(--text);
   width: 8ch;
   line-height: 1.2;
 }
@@ -3025,6 +3094,10 @@ dialog.window:not([open]) {
 .work-card[data-kind="bug"],
 .kind-icon[data-kind="bug"] {
   --kind: var(--danger);
+}
+
+:root[data-theme="dark"] .kind-icon:not([data-kind="bug"]) {
+  color: var(--line);
 }
 
 .work-head {
