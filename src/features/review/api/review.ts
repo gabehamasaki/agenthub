@@ -90,3 +90,13 @@ export function useResolveComment(projectId: string) {
 export function useDeleteComment(projectId: string) {
   return useCommentMutation(projectId, (id: string) => callCommand("delete_review_comment", { id }));
 }
+
+/** The Markdown file as it is now in the folder, to show it rendered. */
+export function useMarkdownFile(projectId: string, path: string, isEnabled: boolean) {
+  return useQuery({
+    queryKey: ["projects", projectId, "markdown", path],
+    queryFn: () => callCommand<string>("read_document", { projectId, path }),
+    enabled: isEnabled,
+    refetchInterval: REFRESH_MS,
+  });
+}
