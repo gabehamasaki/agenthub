@@ -70,6 +70,13 @@ const MESSAGES: Record<string, string> = {
   emptyImage: "A imagem colada está vazia.",
   imageTooLarge: "A imagem é grande demais para abrir aqui (mais de 15 MB).",
   attachmentNotSaved: "Não consegui guardar a imagem colada. Confira o espaço em disco.",
+  meetingNotFound: "Essa reunião não existe mais.",
+  meetingClosed: "Essa reunião já foi encerrada.",
+  noCeo: "A empresa ainda não tem um CEO.",
+  blankMessage: "Escreva a mensagem.",
+  blankMeetingTopic: "Diga a pauta da reunião.",
+  noMeetingParticipants: "Chame pelo menos uma pessoa para a reunião.",
+  noMinutesToApprove: "Ainda não há ata para aprovar. Peça a ata primeiro.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };
 

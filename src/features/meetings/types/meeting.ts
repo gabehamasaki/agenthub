@@ -1,0 +1,23 @@
+export interface Meeting {
+  id: string;
+  projectId: string;
+  topic: string;
+  isOpen: boolean;
+  round: number;
+  /** A draft while the meeting is open, the approved ones once it is closed. */
+  minutes: string | null;
+  participantIds: string[];
+}
+
+export interface MeetingMessage {
+  /** `null` when the owner spoke. */
+  agentId: string | null;
+  round: number;
+  body: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  outfit: string;
+}

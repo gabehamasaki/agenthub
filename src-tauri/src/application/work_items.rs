@@ -1,10 +1,11 @@
 use crate::domain::{
     agent::AgentId,
     attachment::{Attachment, AttachmentError},
+    comment::{Comment, CommentError},
     project::{Project, ProjectId},
     repositories::{
-        AgentRepository, AttachmentRepository, ProjectRepository, RepositoryError,
-        WorkItemRepository,
+        AgentRepository, AttachmentRepository, CommentRepository, ProjectRepository,
+        RepositoryError, WorkItemRepository,
     },
     work_item::{NewWorkItem, WorkItem, WorkItemError, WorkItemId, WorkItemKind, WorkItemStatus},
 };
@@ -23,6 +24,8 @@ pub enum WorkItemsError {
     Invalid(#[from] WorkItemError),
     #[error(transparent)]
     InvalidAttachment(#[from] AttachmentError),
+    #[error(transparent)]
+    InvalidComment(#[from] CommentError),
     #[error(transparent)]
     Repository(#[from] RepositoryError),
 }
@@ -130,4 +133,18 @@ pub fn attach_document(
     };
     store.save_attachment(&attachment)?;
     Ok(attachment)
+}
+
+/// `author_id` is `None` when the user writes it.
+pub fn add_comment(
+    store: &(impl WorkItemRepository + CommentRepository),
+    work_item_id: WorkItemId,
+    author_id: Option<AgentId>,
+    body: &str,
+) -> Result<Comment, WorkItemsError> {
+    store
+        .find_work_item(work_item_id)?
+        .ok_or(WorkItemsError::NotFound)?;
+    let comment = Comment::create(work_item_id, author_id, body)?;
+    Ok(store.add_comment(&comment)?)
 }

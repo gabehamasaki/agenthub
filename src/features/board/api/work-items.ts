@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
-import type { Attachment, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
+import type { Attachment, Comment, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
 
 export const workItemsKey = (projectId: string) => ["workItems", projectId];
 const workItemsKeyOf = (item: WorkItem) => workItemsKey(item.projectId);
@@ -57,5 +57,28 @@ export function useAttachDocument(workItemId: string) {
     mutationFn: (document: { name: string; content: string }) =>
       callCommand<Attachment>("attach_document", { workItemId, ...document }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: attachmentsKey(workItemId) }),
+  });
+}
+
+const commentsKey = (workItemId: string) => ["comments", workItemId];
+const commentsKeyOf = (comment: Comment) => commentsKey(comment.workItemId);
+
+/** Mount once: agents comment on cards of any project. */
+export function useCommentEvents() {
+  useListEvents<Comment>("comment-added", commentsKeyOf);
+}
+
+export function useComments(workItemId: string) {
+  return useQuery({
+    queryKey: commentsKey(workItemId),
+    queryFn: () => callCommand<Comment[]>("list_comments", { workItemId }),
+  });
+}
+
+export function useAddComment(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => callCommand<Comment>("add_comment", { workItemId, body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(workItemId) }),
   });
 }
