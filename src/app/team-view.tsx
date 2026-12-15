@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Whiteboard } from "../components/whiteboard";
 import { useAgents } from "../features/agents/api/agents";
 import { useCeo } from "../features/agents/api/ceo";
 import { useContextUsage } from "../features/agents/api/context-usage";
@@ -89,7 +90,7 @@ export function TeamView({
       <main className="stage">
         {error && <p className="error app-error">{error.message}</p>}
         {page === "orgChart" && (
-          <div className="stage-scroll">
+          <Whiteboard label="Zoom do organograma">
             <div className="chart-tabs" role="tablist" aria-label="Visão do organograma">
               <button type="button" role="tab" aria-selected={chartView === "people"} onClick={() => setChartView("people")}>
                 Equipe
@@ -110,7 +111,7 @@ export function TeamView({
             )}
             {chartView === "flow" && <DelegationFlow items={workItems.data ?? []} agents={chart} />}
             {hiring}
-          </div>
+          </Whiteboard>
         )}
         {page === "room" && <div className="stage-notice">{hiring}</div>}
         {page === "room" && boss && (

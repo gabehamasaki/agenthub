@@ -2405,6 +2405,38 @@ dialog.window:not([open]) {
   overflow: auto;
 }
 
+.whiteboard-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* No edges: the content moves with a transform, never with a scrollbar. */
+.whiteboard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.whiteboard[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.whiteboard-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  width: max-content;
+  padding: 28px;
+  transform-origin: 0 0;
+}
+
 /* A proposal for a team that already has someone floats over the room. */
 .stage-notice {
   position: absolute;
@@ -2444,10 +2476,12 @@ dialog.window:not([open]) {
   display: flex;
   flex: 1;
   min-width: 0;
-  padding: 72px 24px 124px;
-  overflow: auto;
-  scrollbar-width: none;
+  overflow: hidden;
   cursor: grab;
+}
+
+.room[data-far="true"] .labels {
+  display: none;
 }
 
 .room[data-dragging="true"] {
@@ -2456,9 +2490,10 @@ dialog.window:not([open]) {
 }
 
 .room-floor {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
   flex: none;
-  margin: auto;
 }
 
 .face {
