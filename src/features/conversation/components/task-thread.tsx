@@ -24,6 +24,33 @@ interface TaskThreadProps {
   isLatest: boolean;
 }
 
+// The app ends every request that carries a card with this line.
+const CARD_LINE = /\n*Este é o card #(\d+) do quadro, "(.*)"\.$/s;
+
+/** A request from a colleague, which is not something the user wrote, so it is not a user bubble. */
+function RequestCard({
+  from,
+  description,
+}: {
+  from: string;
+  description: string;
+}) {
+  const card = CARD_LINE.exec(description);
+  return (
+    <section className="request" aria-label={`Pedido de ${from}`}>
+      <header>
+        <strong>Pedido de {from}</strong>
+        {card && (
+          <span className="request-card">
+            card #{card[1]} · {card[2]}
+          </span>
+        )}
+      </header>
+      <p>{card ? description.slice(0, card.index) : description}</p>
+    </section>
+  );
+}
+
 const STATUS_LABELS = {
   queued: "Na fila",
   running: "Trabalhando…",
@@ -44,20 +71,31 @@ export function TaskThread({
 }: TaskThreadProps) {
   const cancelTask = useCancelTask();
   const assignTask = useAssignTask(task.projectId, task.assigneeId);
-  const isOpen = task.status === "queued" || task.status === "running" || task.status === "waiting";
+  const isOpen =
+    task.status === "queued" ||
+    task.status === "running" ||
+    task.status === "waiting";
   const blocks = groupSteps(entries);
   const hasReply = blocks.length > 0 || task.status !== "done";
   const error = cancelTask.error ?? assignTask.error;
   const answer = entries
-    .flatMap((entry) => (entry.kind === "text" ? [splitChoices(entry.text).text] : []))
+    .flatMap((entry) =>
+      entry.kind === "text" ? [splitChoices(entry.text).text] : [],
+    )
     .join("\n\n");
   const lastBlock = blocks.at(-1);
-  const answerable = isLatest && task.status === "done" && lastBlock?.kind !== "steps" ? lastBlock?.id : undefined;
+  const answerable =
+    isLatest && task.status === "done" && lastBlock?.kind !== "steps"
+      ? lastBlock?.id
+      : undefined;
 
   return (
     <article className="thread">
-      {delegator && <small className="delegator">De {delegator}</small>}
-      <p className="bubble">{task.description}</p>
+      {delegator ? (
+        <RequestCard from={delegator} description={task.description} />
+      ) : (
+        <p className="bubble">{task.description}</p>
+      )}
       <ImageStrip paths={imagePathsIn(task.description)} />
       {hasReply && (
         <div className="reply">
@@ -71,12 +109,21 @@ export function TaskThread({
                   key={block.id}
                   entry={block.entry}
                   onOpenDocument={onOpenDocument}
-                  onChoose={block.id === answerable && !assignTask.isPending ? assignTask.mutate : undefined}
+                  onChoose={
+                    block.id === answerable && !assignTask.isPending
+                      ? assignTask.mutate
+                      : undefined
+                  }
                 />
               ),
             )}
             {answer && !isOpen && listen?.(answer)}
-            {task.status === "failed" && <FailureMessage failure={task.failure} installHelp={installHelp} />}
+            {task.status === "failed" && (
+              <FailureMessage
+                failure={task.failure}
+                installHelp={installHelp}
+              />
+            )}
             {error && (
               <p className="error" role="alert">
                 {error.message}
@@ -84,7 +131,9 @@ export function TaskThread({
             )}
             {task.status !== "done" && (
               <footer className="actions">
-                {STATUS_LABELS[task.status] && <span>{STATUS_LABELS[task.status]}</span>}
+                {STATUS_LABELS[task.status] && (
+                  <span>{STATUS_LABELS[task.status]}</span>
+                )}
                 {isOpen ? (
                   <button
                     type="button"
@@ -133,7 +182,11 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
           <Markdown text={text} onOpenDocument={onOpenDocument} />
           <ImageStrip paths={imagePathsIn(text)} />
           {choices.length > 0 && (
-            <div className="choices" role="group" aria-label="Respostas sugeridas">
+            <div
+              className="choices"
+              role="group"
+              aria-label="Respostas sugeridas"
+            >
               {choices.map(({ label, isRecommended }) => (
                 <button
                   key={label}
@@ -146,7 +199,9 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
                   {isRecommended && <small>recomendado</small>}
                 </button>
               ))}
-              {onChoose && <small>Ou responda com as suas palavras, abaixo.</small>}
+              {onChoose && (
+                <small>Ou responda com as suas palavras, abaixo.</small>
+              )}
             </div>
           )}
         </>
@@ -155,8 +210,8 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
     case "chatLost":
       return (
         <p className="notice">
-          O chat anterior não pôde ser retomado. O guaxinim começou um novo e só lembra da última nota
-          de passagem, se houver.
+          O chat anterior não pôde ser retomado. O guaxinim começou um novo e só
+          lembra da última nota de passagem, se houver.
         </p>
       );
     case "plan":
@@ -171,23 +226,48 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
   }
 }
 
-function FailureMessage({ failure, installHelp }: { failure: TaskFailure; installHelp: string }) {
+function FailureMessage({
+  failure,
+  installHelp,
+}: {
+  failure: TaskFailure;
+  installHelp: string;
+}) {
   switch (failure.code) {
     case "interrupted":
-      return <p className="error">O AgentHub foi fechado antes de a tarefa terminar.</p>;
+      return (
+        <p className="error">
+          O AgentHub foi fechado antes de a tarefa terminar.
+        </p>
+      );
     case "refused":
-      return <p className="error">O modelo se recusou a continuar esta tarefa.</p>;
+      return (
+        <p className="error">O modelo se recusou a continuar esta tarefa.</p>
+      );
     case "limitReached":
-      return <p className="error">A CLI parou ao atingir um limite de uso, do turno ou do plano. Confira o painel Planos.</p>;
+      return (
+        <p className="error">
+          A CLI parou ao atingir um limite de uso, do turno ou do plano. Confira
+          o painel Planos.
+        </p>
+      );
     case "programNotFound":
-      return <p className="error">A CLI deste guaxinim não está instalada. {installHelp}</p>;
+      return (
+        <p className="error">
+          A CLI deste guaxinim não está instalada. {installHelp}
+        </p>
+      );
     case "loginRequired":
-      return <p className="error">A CLI pede login. Entre pelo painel Planos e envie de novo.</p>;
+      return (
+        <p className="error">
+          A CLI pede login. Entre pelo painel Planos e envie de novo.
+        </p>
+      );
     case "modelUnavailable":
       return (
         <p className="error">
-          A CLI não oferece mais o modelo ou esforço “{failure.detail}”. Escolha outro no Perfil e envie
-          de novo.
+          A CLI não oferece mais o modelo ou esforço “{failure.detail}”. Escolha
+          outro no Perfil e envie de novo.
         </p>
       );
     case "unexpected":
