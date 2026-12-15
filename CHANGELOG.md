@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Os agentes ganham `find_files`, que acha arquivos pelo nome ou por um trecho do conteúdo sem abrir cada um, e `list_files` aceita uma pasta e avisa quando a lista foi cortada em 400 arquivos, o que gasta menos tokens em projetos grandes.
+
 ## [1.13.0] - 2026-12-15
 
 ### Adicionado

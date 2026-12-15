@@ -11,7 +11,7 @@ use super::{
     describe_project::{DescribeProjectError, describe_project},
     hire_team::{HireTeamError, build_agents},
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
-    project_files::list_project_files,
+    project_files::{find_in_project, list_folder},
     project_skills::{SaveSkillError, save_project_skill},
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
@@ -29,8 +29,8 @@ use crate::domain::{
     project_skill::ProjectSkill,
     repositories::{
         AgentRepository, AttachmentRepository, MemoryRepository, ProjectRepository,
-        ProjectSkillRepository,
-        PromptRepository, ProposalRepository, RepositoryError, WorkItemRepository,
+        ProjectSkillRepository, PromptRepository, ProposalRepository, RepositoryError,
+        WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -39,6 +39,7 @@ use crate::domain::{
 
 const VIEW_PROJECT: &str = "view_project";
 const LIST_FILES: &str = "list_files";
+const FIND_FILES: &str = "find_files";
 const USE_SKILL: &str = "use_skill";
 const CREATE_SKILL: &str = "create_skill";
 const DELETE_SKILL: &str = "delete_skill";
@@ -58,6 +59,7 @@ const ATTACH_DOCUMENT: &str = "attach_document";
 pub const TOOL_NAMES: &[&str] = &[
     VIEW_PROJECT,
     LIST_FILES,
+    FIND_FILES,
     USE_SKILL,
     REMEMBER,
     RECALL,
@@ -174,10 +176,38 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             HubTool {
                 name: LIST_FILES,
                 description: "Lists the files of this project, without dependencies and build \
-                              results. At most 400, from the root down. Use it instead of the \
-                              terminal."
+                              results, from the root down. At most 400: when there are more, \
+                              it says so, and you list one folder at a time with `folder`. Use \
+                              it instead of the terminal."
                     .into(),
-                input: json!({ "type": "object", "properties": {} }),
+                input: json!({
+                    "type": "object",
+                    "properties": {
+                        "folder": {
+                            "type": "string",
+                            "description": "A folder of the project, relative to its root",
+                        },
+                    },
+                }),
+            },
+            HubTool {
+                name: FIND_FILES,
+                description: "Finds files of this project by part of the path (`name`) or by \
+                              text inside them (`text`), ignoring case. Text matches come as \
+                              path:line: content. Cheaper than reading files to look for \
+                              something. Use it instead of the terminal."
+                    .into(),
+                input: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string" },
+                        "text": { "type": "string" },
+                        "folder": {
+                            "type": "string",
+                            "description": "Search only this folder, relative to the project root",
+                        },
+                    },
+                }),
             },
             HubTool {
                 name: USE_SKILL,
@@ -223,7 +253,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         let project = self.project(seat)?;
         match name {
             VIEW_PROJECT => self.view_project(&agent, &project).await,
-            LIST_FILES => list_files(&project),
+            LIST_FILES => list_files(&project, &read_arguments(arguments)?),
+            FIND_FILES => find_files(&project, &read_arguments(arguments)?),
             USE_SKILL => self.use_skill(&agent, &project, read_arguments(arguments)?),
             CREATE_SKILL if agent.is_ceo() => {
                 self.create_skill(&project, read_arguments(arguments)?)
@@ -1128,7 +1159,14 @@ fn update_team_member_tool(is_ceo: bool) -> HubTool {
 }
 
 const KINDS: [&str; 5] = ["epic", "story", "task", "subtask", "bug"];
-const STATUSES: [&str; 6] = ["backlog", "todo", "in_progress", "testing", "ready_to_deploy", "done"];
+const STATUSES: [&str; 6] = [
+    "backlog",
+    "todo",
+    "in_progress",
+    "testing",
+    "ready_to_deploy",
+    "done",
+];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
 fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
@@ -1461,6 +1499,20 @@ struct CandidateInput {
     reason: String,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ListFilesInput {
+    folder: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct FindFilesInput {
+    name: Option<String>,
+    text: Option<String>,
+    folder: Option<String>,
+}
+
 fn read_arguments<T: DeserializeOwned>(arguments: Value) -> Result<T, HubError> {
     serde_json::from_value(arguments).map_err(|error| HubError::Refused(error.to_string()))
 }
@@ -1573,13 +1625,46 @@ fn describe_models(models: &[Model]) -> Value {
         .collect()
 }
 
-fn list_files(project: &Project) -> Result<String, HubError> {
-    let files = list_project_files(project.path(), |_| true)
-        .map_err(|error| HubError::Refused(format!("could not list the files: {error}")))?;
-    if files.is_empty() {
+fn list_files(project: &Project, input: &ListFilesInput) -> Result<String, HubError> {
+    let walked = list_folder(project.path(), input.folder.as_deref()).map_err(refuse_files)?;
+    if walked.files.is_empty() {
         return Ok("The folder is empty.".into());
     }
-    Ok(files.join("\n"))
+    let mut text = walked.files.join("\n");
+    if walked.truncated {
+        text.push_str(&format!(
+            "\n\nThere are more files than these {}: list one folder at a time with `folder`, or \
+             use find_files.",
+            walked.files.len()
+        ));
+    }
+    Ok(text)
+}
+
+fn find_files(project: &Project, input: &FindFilesInput) -> Result<String, HubError> {
+    let has = |value: &Option<String>| value.as_deref().is_some_and(|text| !text.trim().is_empty());
+    if !has(&input.name) && !has(&input.text) {
+        return Err(HubError::Refused("say a name or a text to look for".into()));
+    }
+    let found = find_in_project(
+        project.path(),
+        input.folder.as_deref(),
+        input.name.as_deref().filter(|_| has(&input.name)),
+        input.text.as_deref().filter(|_| has(&input.text)),
+    )
+    .map_err(refuse_files)?;
+    if found.matches.is_empty() {
+        return Ok("Nothing found.".into());
+    }
+    let mut text = found.matches.join("\n");
+    if found.truncated {
+        text.push_str("\n\nThere are more matches: narrow it with `folder` or a longer text.");
+    }
+    Ok(text)
+}
+
+fn refuse_files(error: std::io::Error) -> HubError {
+    HubError::Refused(format!("could not read the files: {error}"))
 }
 
 fn provider_key(provider: Provider) -> &'static str {
