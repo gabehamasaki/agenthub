@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { PixelIcon } from "../components/pixel-icon";
+import { ProviderIcon } from "../components/provider-icon";
 import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
@@ -86,7 +87,9 @@ export function AgentPanel({
         <div className="identity">
           <h2>{agent.name}</h2>
           <p>{agent.roleTitle}</p>
-          <small>{PROVIDER_LABELS[agent.provider]}</small>
+          <small>
+            <ProviderIcon provider={agent.provider} label={PROVIDER_LABELS[agent.provider]} />
+          </small>
         </div>
         <ContextRing usage={usage} />
         <small className="context-share">

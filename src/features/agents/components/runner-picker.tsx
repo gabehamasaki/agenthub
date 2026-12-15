@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { type Model, useModels } from "../api/models";
+import { ProviderIcon } from "../../../components/provider-icon";
 import { type AgentInput, PROVIDER_LABELS, type Provider } from "../types/agent";
 
 const EFFORT_LABELS: Record<string, string> = {
@@ -19,9 +20,9 @@ interface RunnerPickerProps {
   onChange: (value: Runner) => void;
 }
 
-function describe({ provider, model }: Runner, chosen: Model | undefined): string {
-  if (!model) return `${PROVIDER_LABELS[provider]}, modelo padrão`;
-  const name = `${PROVIDER_LABELS[provider]}, ${chosen?.name ?? model.id}`;
+function describe({ model }: Runner, chosen: Model | undefined): string {
+  if (!model) return "modelo padrão";
+  const name = chosen?.name ?? model.id;
   if (!model.effort) return name;
   return `${name}, esforço ${(EFFORT_LABELS[model.effort] ?? model.effort).toLowerCase()}`;
 }
@@ -68,8 +69,10 @@ export function RunnerPicker({ value, providers, onChange }: RunnerPickerProps) 
         type="button"
         className="runner-toggle"
         aria-expanded={isOpen}
+        aria-label={`${PROVIDER_LABELS[provider]}, ${describe(value, chosen)}`}
         onClick={() => setIsOpen(!isOpen)}
       >
+        <ProviderIcon provider={provider} label={PROVIDER_LABELS[provider]} />
         {describe(value, chosen)}
       </button>
       {isOpen && (
@@ -80,7 +83,8 @@ export function RunnerPicker({ value, providers, onChange }: RunnerPickerProps) 
               .map((id) => (
               <Option
                 key={id}
-                label={PROVIDER_LABELS[id]}
+                label={<ProviderIcon provider={id} label={PROVIDER_LABELS[id]} />}
+                title={PROVIDER_LABELS[id]}
                 isChosen={id === provider}
                 onChoose={() => id !== provider && onChange({ provider: id, model: null })}
               />
@@ -142,14 +146,15 @@ export function RunnerPicker({ value, providers, onChange }: RunnerPickerProps) 
 }
 
 interface OptionProps {
-  label: string;
+  label: ReactNode;
+  title?: string;
   isChosen: boolean;
   onChoose: () => void;
 }
 
-function Option({ label, isChosen, onChoose }: OptionProps) {
+function Option({ label, title, isChosen, onChoose }: OptionProps) {
   return (
-    <button type="button" aria-pressed={isChosen} onClick={onChoose}>
+    <button type="button" title={title} aria-pressed={isChosen} onClick={onChoose}>
       {label}
     </button>
   );
