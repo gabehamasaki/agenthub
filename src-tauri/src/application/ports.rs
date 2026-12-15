@@ -279,15 +279,13 @@ pub trait Speech {
     ) -> impl Future<Output = Result<Vec<u8>, SpeechError>> + Send;
 }
 
-/// One run of Godot without a window, which ends by itself.
+/// One run of Godot without a window, which ends by itself or is killed.
 pub struct GodotRun {
     pub executable: PathBuf,
     /// The folder that has `project.godot`.
     pub project_directory: PathBuf,
-    /// `res://path/to/scene.tscn`.
-    pub scene: String,
-    /// Godot quits after this many frames.
-    pub frames: u32,
+    /// What follows `--headless --path <folder>`, like a scene and `--quit-after 60`.
+    pub arguments: Vec<String>,
     /// Godot is killed after this long, if it did not quit.
     pub timeout: Duration,
 }

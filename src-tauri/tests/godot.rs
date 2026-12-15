@@ -4,7 +4,8 @@ use agenthub_lib::{
     application::{
         create_project::create_project,
         godot::{
-            GodotError, SceneRequest, godot_status, run_scene, run_tests, set_godot_executable,
+            GodotError, SceneRequest, godot_status, import_assets, run_scene, run_tests,
+            set_godot_executable,
         },
         ports::{GodotOutput, GodotRun, GodotRunner},
         team_choice::TeamChoice,
@@ -75,7 +76,7 @@ struct FakeGodot;
 
 impl GodotRunner for FakeGodot {
     fn run(&self, run: &GodotRun) -> Result<GodotOutput, String> {
-        let (exit_code, log) = match run.scene.as_str() {
+        let (exit_code, log) = match run.arguments[0].as_str() {
             scene if scene.contains("broken") => {
                 (Some(1), "ERROR: boom\n   at: a (res://a.gd:1)\n")
             }
@@ -196,8 +197,7 @@ fn the_real_runner_reads_the_log_and_kills_a_godot_that_does_not_quit() {
     let run = |scene: &str, timeout| GodotRun {
         executable: script.clone(),
         project_directory: directory.path().to_path_buf(),
-        scene: scene.into(),
-        frames: 5,
+        arguments: vec![scene.into(), "--quit-after".into(), "5".into()],
         timeout,
     };
 
@@ -212,4 +212,28 @@ fn the_real_runner_reads_the_log_and_kills_a_godot_that_does_not_quit() {
         .unwrap();
     assert!(hung.timed_out);
     assert_eq!(hung.exit_code, None);
+}
+
+#[test]
+fn imports_the_assets_and_reports_the_errors_of_the_import() {
+    struct ImportingGodot;
+    impl GodotRunner for ImportingGodot {
+        fn run(&self, run: &GodotRun) -> Result<GodotOutput, String> {
+            assert_eq!(run.arguments, ["--import"]);
+            Ok(GodotOutput {
+                exit_code: Some(0),
+                timed_out: false,
+                took: Duration::from_secs(4),
+                log: "ERROR: Failed loading resource: res://a.png\n".into(),
+            })
+        }
+    }
+
+    let (_dir, db, project) = godot_game(true, Some("/bin/godot"));
+    let report = import_assets(&db, &ImportingGodot, &project, None).unwrap();
+    assert!(
+        report.starts_with("import: FAILED, exit 0 but 1 error(s)"),
+        "{report}"
+    );
+    assert!(report.contains("Failed loading resource: res://a.png"));
 }

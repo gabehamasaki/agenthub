@@ -1247,6 +1247,9 @@ async fn the_godot_tools_exist_only_while_the_plugin_is_on() {
         .db
         .set_plugin_enabled(office.project.id(), Plugin::Godot, true)
         .unwrap();
-    assert_eq!(godot_tools(&hub), ["godot_run_scene", "godot_run_tests"]);
+    assert_eq!(
+        godot_tools(&hub),
+        ["godot_run_scene", "godot_run_tests", "godot_import"]
+    );
     assert!(godot_tools(&office.hub).is_empty());
 }

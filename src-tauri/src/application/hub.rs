@@ -63,6 +63,7 @@ const COMMENT_WORK_ITEM: &str = "comment_work_item";
 const ASK_APPROVAL: &str = "ask_approval";
 const GODOT_RUN_SCENE: &str = "godot_run_scene";
 const GODOT_RUN_TESTS: &str = "godot_run_tests";
+const GODOT_IMPORT: &str = "godot_import";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -89,6 +90,7 @@ pub const TOOL_NAMES: &[&str] = &[
     UPDATE_TEAM_MEMBER,
     GODOT_RUN_SCENE,
     GODOT_RUN_TESTS,
+    GODOT_IMPORT,
 ];
 
 pub struct HubTool {
@@ -321,6 +323,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 self.godot_run_tests(&project, read_arguments(arguments)?)
                     .await
             }
+            GODOT_IMPORT => {
+                self.godot_import(&project, read_arguments(arguments)?)
+                    .await
+            }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
             RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
             FORGET => self.forget(&agent, &project, read_arguments(arguments)?),
@@ -389,6 +395,18 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 timeout_seconds: input.timeout_seconds,
             };
             godot::run_scene(store, runner, &project, &request)
+        })
+        .await
+    }
+
+    async fn godot_import(
+        &self,
+        project: &Project,
+        input: GodotImportInput,
+    ) -> Result<String, HubError> {
+        let project = project.clone();
+        self.run_godot(move |store, runner| {
+            godot::import_assets(store, runner, &project, input.timeout_seconds)
         })
         .await
     }
@@ -1492,13 +1510,18 @@ struct GodotRunSceneInput {
 }
 
 #[derive(Deserialize)]
+struct GodotImportInput {
+    timeout_seconds: Option<u64>,
+}
+
+#[derive(Deserialize)]
 struct GodotRunTestsInput {
     folder: Option<String>,
     frames: Option<u32>,
     timeout_seconds: Option<u64>,
 }
 
-fn godot_tools() -> [HubTool; 2] {
+fn godot_tools() -> [HubTool; 3] {
     let limits = json!({
         "frames": {
             "type": "integer",
@@ -1549,6 +1572,24 @@ fn godot_tools() -> [HubTool; 2] {
                     },
                     "frames": limits["frames"],
                     "timeout_seconds": limits["timeout_seconds"],
+                },
+            }),
+        },
+        HubTool {
+            name: GODOT_IMPORT,
+            description: "Imports the assets of the project's Godot game (new or changed \
+                          images, audio, models, fonts) the way the editor does when it opens, \
+                          and tells whether it went clean. Run it after adding or replacing \
+                          an asset file, before a scene uses it, because Godot imports only \
+                          when the editor opens."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "timeout_seconds": {
+                        "type": "integer",
+                        "description": "Godot is killed if it is still importing after this long (default 180, at most 300).",
+                    },
                 },
             }),
         },
