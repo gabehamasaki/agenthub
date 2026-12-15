@@ -6,6 +6,7 @@ use crate::domain::{
     meeting::{Meeting, MeetingId, MeetingMessage, MeetingStatus, RestoredMeeting, Speaker},
     project::ProjectId,
     repositories::{MeetingRepository, RepositoryError},
+    task::TaskId,
 };
 
 const SELECT_MEETINGS: &str = "
@@ -86,6 +87,29 @@ impl MeetingRepository for SqliteDatabase {
             ],
         )?;
         Ok(())
+    }
+
+    fn link_round_task(&self, id: MeetingId, task_id: TaskId) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "INSERT OR IGNORE INTO meeting_round_tasks (task_id, meeting_id) VALUES (?1, ?2)",
+            params![task_id.0.to_string(), id.0.to_string()],
+        )?;
+        Ok(())
+    }
+
+    fn meeting_of_round_task(&self, task_id: TaskId) -> Result<Option<MeetingId>, RepositoryError> {
+        let found: Option<String> = self
+            .connection()
+            .query_row(
+                "SELECT meeting_id FROM meeting_round_tasks WHERE task_id = ?1",
+                [task_id.0.to_string()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        found
+            .map(|value| parse_uuid(0, &value).map(MeetingId))
+            .transpose()
+            .map_err(Into::into)
     }
 
     fn meeting_messages_of(&self, id: MeetingId) -> Result<Vec<MeetingMessage>, RepositoryError> {
@@ -198,6 +222,13 @@ mod tests {
         assert_eq!(
             database.meetings_of(project_id).unwrap(),
             vec![meeting.clone()]
+        );
+        let round_task = TaskId(Uuid::new_v4());
+        assert_eq!(database.meeting_of_round_task(round_task).unwrap(), None);
+        database.link_round_task(meeting.id(), round_task).unwrap();
+        assert_eq!(
+            database.meeting_of_round_task(round_task).unwrap(),
+            Some(meeting.id())
         );
         let said = database.meeting_messages_of(meeting.id()).unwrap();
         assert_eq!(
