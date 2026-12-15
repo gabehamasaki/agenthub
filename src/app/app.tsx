@@ -102,6 +102,12 @@ export function App() {
     setPanel(agentId);
   }
 
+  function openConversation(projectId: string, agentId: string) {
+    setPage("room");
+    choose(projectId);
+    setPanel(agentId);
+  }
+
   function open(created: Project) {
     setIsAdding(false);
     choose(created.id);
@@ -240,7 +246,7 @@ export function App() {
           </main>
         )}
       </div>
-      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} />
+      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>
   );
