@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Ferramenta `ask_approval` do hub, para qualquer agente pedir a aprovação do dono (um design, um briefing, um plano): abre um pop-up no centro da tela, no mesmo estilo do fim de ciclo, com a descrição, as imagens e arquivos anexados, os botões Aprovar / Não aprovar e um campo de comentário. O agente fica esperando e recebe a resposta com o que foi digitado. Pedidos pendentes voltam se o app recarregar.
 - O pop-up de fim de ciclo e de resposta do agente ganhou um campo para digitar a resposta ali mesmo (Enviar, ou Ctrl+Enter), sem precisar abrir o chat. Os botões de opção continuam, e "Abrir conversa" segue disponível.
 - Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
 

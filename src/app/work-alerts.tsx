@@ -358,7 +358,7 @@ function describeLimitAlert(kind: "paused" | "resumed", live: LiveAgent, agentNa
 }
 
 /** Whoever the agents of the screen say it is, since the event only carries the id. */
-function findAgentName(queryClient: QueryClient, agentId: string): string {
+export function findAgentName(queryClient: QueryClient, agentId: string): string {
   const lists = queryClient.getQueriesData<Agent | Agent[] | null>({ queryKey: ["agents"] });
   const agents = lists.flatMap(([, data]) => (Array.isArray(data) ? data : data ? [data] : []));
   return agents.find(({ id }) => id === agentId)?.name ?? "Um guaxinim";
@@ -374,7 +374,7 @@ function shorten(text: string): string {
  * one: with the window in focus, the alert on screen is enough. Desktop notifications cannot be
  * clicked back into the app, so the taskbar button flashes too.
  */
-async function notifySystem(alert: Alert) {
+export async function notifySystem(alert: Pick<Alert, "title" | "body" | "kind">) {
   const window = getCurrentWindow();
   if (await window.isFocused()) return;
   const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";
