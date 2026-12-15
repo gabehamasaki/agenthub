@@ -80,7 +80,7 @@ export function HunkDiff({ projectId, path, text, truncated, comments }: HunkDif
               const here = located.filter(
                 (comment) => comment.side === sideOf(row) && comment.lastLine === numberOf(row),
               );
-              const isFormHere = selection?.side === sideOf(row) && selection.last === numberOf(row);
+              const isFormHere = anchor === null && selection?.side === sideOf(row) && selection.last === numberOf(row);
               return [
                 <tr
                   key={rowIndex}
