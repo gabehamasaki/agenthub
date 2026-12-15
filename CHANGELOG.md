@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.13.0] - 2026-12-15
+
 ### Adicionado
 
 - Botão para limpar o chat de um guaxinim, no cabeçalho do painel: apaga a conversa da tela e o contexto, e a próxima tarefa começa um chat novo do zero.
