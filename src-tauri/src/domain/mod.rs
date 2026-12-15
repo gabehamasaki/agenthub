@@ -2,6 +2,7 @@ pub mod agent;
 pub mod agent_name;
 pub mod attachment;
 pub mod chat;
+pub mod comment;
 pub mod conversation;
 pub mod gender;
 pub mod hiring;

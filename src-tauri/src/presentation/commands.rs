@@ -10,12 +10,12 @@ use uuid::Uuid;
 use super::{
     dto::{
         AgentDto, AgentInput, ApprovalRequestDto, AttachmentDto, ChangedFileDto, CliExtensionsDto,
-        CommentDraftInput, ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto,
-        FileDiffDto, GitStatusDto, LiveAgentDto, MeetingDto, MeetingMessageDto, MemoryDto,
-        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PermissionsDto, PlanLimitDto,
-        ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto, ProposalDto, ProviderDto,
-        ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput,
-        WorkItemDto, WorkItemEditInput,
+        CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DownloadProgressDto,
+        EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MeetingDto, MeetingMessageDto,
+        MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PermissionsDto,
+        PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto, ProposalDto,
+        ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -36,10 +36,10 @@ use crate::{
         memory::Memory,
         project::ProjectId,
         repositories::{
-            AgentRepository, AttachmentRepository, ChatRepository, ConversationRepository,
-            MeetingRepository, MemoryRepository, ProjectRepository, ProjectSkillRepository,
-            ProposalRepository, ReviewRepository, TaskRepository, TeamRepository, UsageRepository,
-            WorkItemRepository,
+            AgentRepository, AttachmentRepository, ChatRepository, CommentRepository,
+            ConversationRepository, MeetingRepository, MemoryRepository, ProjectRepository,
+            ProjectSkillRepository, ProposalRepository, ReviewRepository, TaskRepository,
+            TeamRepository, UsageRepository, WorkItemRepository,
         },
         review_comment::ReviewCommentId,
         seat::Seat,
@@ -995,6 +995,26 @@ pub fn list_work_items(
 ) -> Result<Vec<WorkItemDto>, CommandError> {
     let items = database.work_items_of(ProjectId(project_id))?;
     Ok(items.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn list_comments(
+    database: State<'_, Arc<SqliteDatabase>>,
+    work_item_id: Uuid,
+) -> Result<Vec<CommentDto>, CommandError> {
+    let comments = database.comments_of(WorkItemId(work_item_id))?;
+    Ok(comments.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn add_comment(
+    database: State<'_, Arc<SqliteDatabase>>,
+    work_item_id: Uuid,
+    body: String,
+) -> Result<CommentDto, CommandError> {
+    let comment =
+        application::work_items::add_comment(&**database, WorkItemId(work_item_id), None, &body)?;
+    Ok((&comment).into())
 }
 
 #[tauri::command(async)]

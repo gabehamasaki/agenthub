@@ -415,6 +415,7 @@ impl From<WorkItemsError> for CommandError {
             WorkItemsError::Invalid(WorkItemError::BlankTitle) => "blankTitle",
             WorkItemsError::Invalid(WorkItemError::WrongParent) => "wrongParent",
             WorkItemsError::InvalidAttachment(_) => "blankAttachmentName",
+            WorkItemsError::InvalidComment(_) => "blankComment",
             WorkItemsError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)

@@ -17,8 +17,8 @@ use super::{
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
     work_items::{
-        WorkItemDraft, WorkItemEdit, WorkItemsError, attach_document, create_work_item,
-        edit_work_item,
+        WorkItemDraft, WorkItemEdit, WorkItemsError, add_comment, attach_document,
+        create_work_item, edit_work_item,
     },
 };
 use crate::domain::{
@@ -29,9 +29,9 @@ use crate::domain::{
     project::Project,
     project_skill::ProjectSkill,
     repositories::{
-        AgentRepository, AttachmentRepository, MemoryRepository, ProjectRepository,
-        ProjectSkillRepository, PromptRepository, ProposalRepository, RepositoryError,
-        WorkItemRepository,
+        AgentRepository, AttachmentRepository, CommentRepository, MemoryRepository,
+        ProjectRepository, ProjectSkillRepository, PromptRepository, ProposalRepository,
+        RepositoryError, WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -57,6 +57,7 @@ const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
 const UPDATE_WORK_ITEM: &str = "update_work_item";
 const ATTACH_DOCUMENT: &str = "attach_document";
+const COMMENT_WORK_ITEM: &str = "comment_work_item";
 const ASK_APPROVAL: &str = "ask_approval";
 
 /// Every tool of the hub, whoever may use it.
@@ -71,6 +72,7 @@ pub const TOOL_NAMES: &[&str] = &[
     ASK_APPROVAL,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
+    COMMENT_WORK_ITEM,
     ATTACH_DOCUMENT,
     UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
@@ -108,6 +110,7 @@ pub trait HubStore:
     + ProjectSkillRepository
     + WorkItemRepository
     + AttachmentRepository
+    + CommentRepository
     + Send
     + Sync
     + 'static
@@ -123,6 +126,7 @@ impl<T> HubStore for T where
         + ProjectSkillRepository
         + WorkItemRepository
         + AttachmentRepository
+        + CommentRepository
         + Send
         + Sync
         + 'static
@@ -306,6 +310,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
             UPDATE_WORK_ITEM => self.update_work_item(&agent, &project, read_arguments(arguments)?),
             ATTACH_DOCUMENT => self.attach_document(&agent, &project, read_arguments(arguments)?),
+            COMMENT_WORK_ITEM => {
+                self.comment_work_item(&agent, &project, read_arguments(arguments)?)
+            }
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
             }
@@ -717,6 +724,17 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .map(summary);
         view["children"] = children.collect();
         let attachments = self.store.attachments_of(item.id())?;
+        let comments = self.store.comments_of(item.id())?;
+        view["comments"] = comments
+            .iter()
+            .map(|comment| {
+                json!({
+                    "author": name_of(comment.author_id()).unwrap_or_else(|| "owner".into()),
+                    "at": comment.created_at(),
+                    "body": comment.body(),
+                })
+            })
+            .collect();
         view["documents"] = attachments
             .iter()
             .map(|document| json!({ "name": document.name(), "content": document.content() }))
@@ -846,6 +864,20 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             "card #{} belongs to someone who does not report to you",
             item.number()
         )))
+    }
+
+    /// Anyone on the project may comment: it is how a tester or a fixer tells what happened.
+    fn comment_work_item(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: CommentInput,
+    ) -> Result<String, HubError> {
+        let item = self.work_item(project, input.number)?;
+        let comment = add_comment(&*self.store, item.id(), Some(agent.id()), &input.body)
+            .map_err(refuse_work_item)?;
+        self.events.comment_added(&comment);
+        Ok(format!("Commented on card #{}.", item.number()))
     }
 
     /// Same reach as `update_work_item`. Writing a name that the card already has replaces it.
@@ -1604,7 +1636,7 @@ const STATUSES: [&str; 6] = [
 ];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
-fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
+fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 5] {
     let mut people: Vec<_> = reports.iter().map(|agent| &agent.profile().name).collect();
     people.push(&agent.profile().name);
     [
@@ -1643,6 +1675,22 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
                     "assignee": { "type": "string", "enum": people },
                 },
                 "required": ["kind", "title"],
+            }),
+        },
+        HubTool {
+            name: COMMENT_WORK_ITEM,
+            description: "Writes a comment on a card, such as what you did to fix a bug or why \
+                          you rejected it. Any card of the project; comments are never edited. \
+                          list_work_items with the card's number shows its comments. Write in \
+                          the owner's language."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer", "description": "Number of the card" },
+                    "body": { "type": "string" },
+                },
+                "required": ["number", "body"],
             }),
         },
         HubTool {
@@ -1950,6 +1998,12 @@ struct UpdateItemInput {
     status: Option<String>,
     assignee: Option<String>,
     reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CommentInput {
+    number: u32,
+    body: String,
 }
 
 #[derive(Deserialize)]
