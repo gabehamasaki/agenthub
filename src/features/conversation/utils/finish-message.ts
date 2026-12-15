@@ -1,5 +1,5 @@
 import type { Entry } from "../types/conversation.ts";
-import { type Choice, splitChoices } from "./choices.ts";
+import { type Choice, splitChoices } from "../../../utils/choices.ts";
 
 /** What the agent said last in a finished task, with the ways forward it offered. */
 export function finishMessage(entries: Entry[]): { text: string; choices: Choice[] } {

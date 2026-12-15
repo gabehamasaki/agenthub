@@ -1329,3 +1329,16 @@ pub async fn approve_meeting_minutes(
     };
     Ok(meetings.approve_minutes(MeetingId(meeting_id))?)
 }
+
+#[tauri::command]
+pub async fn close_meeting(
+    database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
+    meeting_id: Uuid,
+) -> Result<(), CommandError> {
+    let meetings = Meetings {
+        store: &**database,
+        tasks: &*runner,
+    };
+    Ok(meetings.close_meeting(MeetingId(meeting_id))?)
+}

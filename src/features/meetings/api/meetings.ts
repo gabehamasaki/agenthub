@@ -46,3 +46,5 @@ export const useRequestMinutes = (projectId: string, meetingId: string) =>
   useMeetingAction(projectId, meetingId, "request_meeting_minutes");
 export const useApproveMinutes = (projectId: string, meetingId: string) =>
   useMeetingAction(projectId, meetingId, "approve_meeting_minutes");
+export const useCloseMeeting = (projectId: string, meetingId: string) =>
+  useMeetingAction(projectId, meetingId, "close_meeting");
