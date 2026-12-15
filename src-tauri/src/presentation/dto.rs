@@ -1022,6 +1022,7 @@ impl From<WorkItemKindDto> for WorkItemKind {
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkItemStatusDto {
+    Backlog,
     Todo,
     InProgress,
     Testing,
@@ -1032,6 +1033,7 @@ pub enum WorkItemStatusDto {
 impl From<WorkItemStatus> for WorkItemStatusDto {
     fn from(status: WorkItemStatus) -> Self {
         match status {
+            WorkItemStatus::Backlog => Self::Backlog,
             WorkItemStatus::Todo => Self::Todo,
             WorkItemStatus::InProgress => Self::InProgress,
             WorkItemStatus::Testing => Self::Testing,
@@ -1044,6 +1046,7 @@ impl From<WorkItemStatus> for WorkItemStatusDto {
 impl From<WorkItemStatusDto> for WorkItemStatus {
     fn from(status: WorkItemStatusDto) -> Self {
         match status {
+            WorkItemStatusDto::Backlog => Self::Backlog,
             WorkItemStatusDto::Todo => Self::Todo,
             WorkItemStatusDto::InProgress => Self::InProgress,
             WorkItemStatusDto::Testing => Self::Testing,

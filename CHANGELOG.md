@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- No quadro, uma aba só para os épicos (com o progresso dos cards de cada um, e sem épicos nas colunas) e uma aba Backlog, com um novo status de card para o trabalho que ainda está sendo escrito e que ninguém começa.
+
 ## [1.11.0] - 2026-12-15
 
 ### Adicionado

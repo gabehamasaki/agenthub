@@ -3108,6 +3108,27 @@ dialog.window:not([open]) {
   filter: brightness(1.04);
 }
 
+.card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  align-items: start;
+  padding: 0;
+  list-style: none;
+}
+
+.epic-progress {
+  display: grid;
+  gap: 3px;
+  font-size: 0.85em;
+  color: var(--soft);
+}
+
+.epic-progress progress {
+  width: 100%;
+  height: 6px;
+}
+
 .work-card small {
   color: var(--soft);
 }

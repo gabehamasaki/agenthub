@@ -29,6 +29,8 @@ impl WorkItemKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkItemStatus {
+    /// Parked: planned or being written, and not worked on yet.
+    Backlog,
     Todo,
     InProgress,
     Testing,
