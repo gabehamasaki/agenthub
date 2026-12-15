@@ -21,6 +21,7 @@ use agenthub_lib::{
         agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::Entry,
         hiring::{Candidate, NewMember},
         project::{Project, ProjectId},
@@ -92,6 +93,7 @@ impl OfficeEvents for RecordedEvents {
     fn proposal_changed(&self, _: ProjectId) {
         self.0.lock().unwrap().push("proposal");
     }
+    fn comment_added(&self, _: &Comment) {}
     fn attachment_changed(&self, _: &Attachment) {}
     fn approval_requested(&self, _: &ApprovalRequest) {}
     fn work_item_changed(&self, _: &WorkItem) {
@@ -250,6 +252,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "ask_approval",
             "list_work_items",
             "create_work_item",
+            "comment_work_item",
             "attach_document",
             "update_work_item",
             "report_back"

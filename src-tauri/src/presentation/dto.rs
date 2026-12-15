@@ -19,6 +19,7 @@ use crate::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
@@ -1111,6 +1112,29 @@ impl From<&ApprovalRequest> for ApprovalRequestDto {
             title: request.title.clone(),
             description: request.description.clone(),
             files: request.files.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommentDto {
+    id: Uuid,
+    work_item_id: Uuid,
+    /// Absent when the user wrote it.
+    author_id: Option<Uuid>,
+    body: String,
+    created_at: String,
+}
+
+impl From<&Comment> for CommentDto {
+    fn from(comment: &Comment) -> Self {
+        Self {
+            id: comment.id().0,
+            work_item_id: comment.work_item_id().0,
+            author_id: comment.author_id().map(|id| id.0),
+            body: comment.body().to_owned(),
+            created_at: comment.created_at().to_owned(),
         }
     }
 }
