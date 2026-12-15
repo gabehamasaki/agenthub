@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- Pedidos de colegas que chegam enquanto o agente trabalha agora aparecem na fila acima da caixa de mensagem ("Pedido de Fulana: …"), com "Enviar agora" e apagar, em vez de aparecerem soltos no fim da conversa. Quando o agente começa a ler o pedido, ele passa para a conversa.
+
 ### Desempenho
 
 - Quem passou trabalho adiante (como o CEO) lê no máximo 3.000 caracteres do relatório de cada pessoa, com aviso de que o resto está na conversa dela. Resultados longos deixam de inflar o contexto, e o custo, de tudo que vem depois.
