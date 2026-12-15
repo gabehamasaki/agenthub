@@ -25,10 +25,11 @@ use crate::domain::{
     project::{Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-        PromptRepository, RepositoryError, TaskRepository,
+        PromptRepository, RepositoryError, TaskRepository, UsageRepository,
     },
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
+    usage::TokenSpend,
 };
 
 pub trait WorkStore:
@@ -38,6 +39,7 @@ pub trait WorkStore:
     + ConversationRepository
     + ChatRepository
     + PromptRepository
+    + UsageRepository
     + Send
     + Sync
     + 'static
@@ -51,6 +53,7 @@ impl<T> WorkStore for T where
         + ConversationRepository
         + ChatRepository
         + PromptRepository
+        + UsageRepository
         + Send
         + Sync
         + 'static
@@ -594,11 +597,15 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             session_id: chat.session_id,
             cancel: cancel.clone(),
             note: Mutex::default(),
+            spends: Mutex::default(),
         });
         let outcome = self
             .runtime
             .run_turn(request, cancel.clone(), Arc::clone(&listener))
             .await;
+        let spends =
+            std::mem::take(&mut *listener.spends.lock().expect("a handoff update panicked"));
+        self.store.record_spend(seat, &spends)?;
         let note = listener.note().trim().to_owned();
         if !matches!(outcome, Ok(TurnOutcome::Completed))
             || cancel.is_cancelled()
@@ -648,12 +655,16 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             false => prompts::ROLE,
         };
         let brief = project.brief().map(describe_brief).unwrap_or_default();
+        let role_title = match &profile.area {
+            Some(area) => format!("{}, da área {area},", profile.role_title),
+            None => profile.role_title.clone(),
+        };
         let role = render(
             &*self.store,
             prompt,
             &[
                 ("name", &profile.name),
-                ("role", &profile.role_title),
+                ("role", &role_title),
                 ("project", project.name()),
                 ("brief", &brief),
                 ("skills", &describe_skills(agent.is_ceo())),
@@ -802,6 +813,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 self.runner.events.context_changed(self.seat, chat.context);
                 Ok(())
             }
+            TurnUpdate::TokensSpent(spends) => self.runner.store.record_spend(self.seat, &spends),
         }
     }
 
@@ -984,6 +996,7 @@ struct HandoffListener {
     session_id: String,
     cancel: CancellationToken,
     note: Mutex<String>,
+    spends: Mutex<Vec<TokenSpend>>,
 }
 
 impl HandoffListener {
@@ -1002,6 +1015,9 @@ impl TurnObserver for HandoffListener {
             TurnUpdate::Text(chunk) => self.note().push_str(&chunk),
             // Whatever came before a tool call was not the final note.
             TurnUpdate::Tool { .. } => self.note().clear(),
+            TurnUpdate::TokensSpent(spends) => {
+                *self.spends.lock().expect("a handoff update panicked") = spends;
+            }
             TurnUpdate::ChatOpened { .. }
             | TurnUpdate::ContextMeasured(_)
             | TurnUpdate::Plan(_) => {}

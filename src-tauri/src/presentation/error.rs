@@ -102,7 +102,12 @@ impl From<ReadAloudError> for CommandError {
 
 impl From<GitError> for CommandError {
     fn from(error: GitError) -> Self {
-        Self::new("gitFailure", &error)
+        let code = match error {
+            GitError::InvalidUrl(_) => "invalidRepositoryUrl",
+            GitError::CloneFailed(_) => "cloneFailed",
+            GitError::Unavailable(_) | GitError::Failed(_) => "gitFailure",
+        };
+        Self::new(code, &error)
     }
 }
 

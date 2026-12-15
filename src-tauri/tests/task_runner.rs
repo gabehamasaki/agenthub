@@ -256,6 +256,7 @@ fn profile(name: &str) -> AgentProfile {
     AgentProfile {
         name: name.into(),
         role_title: "Dev".into(),
+        area: None,
         instructions: "Escreva testes.".into(),
         outfit: None,
         provider: Provider::Claude,

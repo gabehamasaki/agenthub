@@ -9,6 +9,7 @@ use crate::domain::{
     project::{Project, ProjectId},
     seat::Seat,
     task::Task,
+    usage::TokenSpend,
     voice::Voice,
     work_item::WorkItem,
 };
@@ -65,6 +66,8 @@ pub enum TurnUpdate {
     ContextMeasured(ContextUsage),
     /// The agent's whole list of steps, which replaces the previous one.
     Plan(Vec<PlanStep>),
+    /// Sent once, when the turn ends.
+    TokensSpent(Vec<TokenSpend>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
