@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- O pop-up de fim de ciclo e de resposta do agente ganhou um campo para digitar a resposta ali mesmo (Enviar, ou Ctrl+Enter), sem precisar abrir o chat. Os botões de opção continuam, e "Abrir conversa" segue disponível.
+
 ### Desempenho
 
 - Quem passou trabalho adiante (como o CEO) lê no máximo 3.000 caracteres do relatório de cada pessoa, com aviso de que o resto está na conversa dela. Resultados longos deixam de inflar o contexto, e o custo, de tudo que vem depois.
