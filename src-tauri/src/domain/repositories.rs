@@ -9,6 +9,7 @@ use super::{
     seat::Seat,
     task::{Task, TaskId},
     team::{Team, TeamId},
+    usage::TokenSpend,
     work_item::{WorkItem, WorkItemId},
 };
 
@@ -101,4 +102,9 @@ pub trait WorkItemRepository {
     fn work_items_of(&self, project_id: ProjectId) -> Result<Vec<WorkItem>, RepositoryError>;
     /// The number that the project's next item takes.
     fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
+}
+
+pub trait UsageRepository {
+    /// Records what a turn spent, dated now.
+    fn record_spend(&self, seat: Seat, spends: &[TokenSpend]) -> Result<(), RepositoryError>;
 }
