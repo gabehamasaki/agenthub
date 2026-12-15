@@ -589,6 +589,34 @@ pub fn set_godot_executable(
     Ok(status.into())
 }
 
+/// Turns on the plugins that the folder of the project is for, once. Returns the ones that the
+/// owner has not been told about yet.
+#[tauri::command(async)]
+pub fn detect_plugins(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<PluginDto>, CommandError> {
+    let project_id = ProjectId(project_id);
+    let project = ProjectRepository::find(&**database, project_id)?
+        .ok_or_else(CommandError::project_not_found)?;
+    let found = application::plugins::detect_plugins(&**database, project_id, project.path())?;
+    Ok(found
+        .into_iter()
+        .map(|plugin| (plugin, true).into())
+        .collect())
+}
+
+#[tauri::command(async)]
+pub fn acknowledge_plugin_detection(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    plugin_id: String,
+) -> Result<(), CommandError> {
+    let plugin = Plugin::from_id(&plugin_id).ok_or_else(CommandError::plugin_not_found)?;
+    database.acknowledge_detection(ProjectId(project_id), plugin)?;
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn set_plugin_enabled(
     database: State<'_, Arc<SqliteDatabase>>,
