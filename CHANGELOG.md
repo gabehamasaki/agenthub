@@ -6,10 +6,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa (Adicionado, Alterado, Corrigido, Desempenho). Ao lançar, renomeie essa seção para `## [X.Y.Z] - AAAA-MM-DD`: o texto dela vira o corpo da release no GitHub.
 
+### Alterado
+
+- A aba Revisão ficou mais clara: o diff mostra um "+" para comentar ao passar o mouse, os comentários viram cartões, os arquivos ganham letra de status e barra de +/- e a caixa de commit, com Pull e Push, fica fixa embaixo da lista.
+
 ## [Não lançado]
 
 ### Corrigido
 
+- O percentual do plano do Claude deixa de demorar até 1 minuto para refletir o gasto: quando uma tarefa termina, o app lê o plano de novo numa conexão nova. O cartão de planos mostra a hora da leitura e o botão "Ler de novo" passou a aparecer sempre.
 - Cards entregues a alguém pelo campo de responsável agora devolvem o resultado a quem os entregou, como `delegate_task`, em vez de cada card terminar sozinho e avisar "Ciclo concluído" a você. O aviso só diz "Ciclo concluído" quando houve trabalho do time; quando o CEO só respondeu (por exemplo, com um plano para aprovar), diz que ele respondeu.
 
 ### Alterado
