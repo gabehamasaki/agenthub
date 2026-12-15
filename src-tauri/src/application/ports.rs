@@ -9,6 +9,7 @@ use crate::domain::{
     project::{Project, ProjectId},
     seat::Seat,
     task::Task,
+    usage::TokenSpend,
     voice::Voice,
     work_item::WorkItem,
 };
@@ -63,6 +64,8 @@ pub enum TurnUpdate {
         changes: Option<Vec<FileChange>>,
     },
     ContextMeasured(ContextUsage),
+    /// Sent once, when the turn ends.
+    TokensSpent(Vec<TokenSpend>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -22,6 +22,7 @@ use crate::{
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
+        usage::DailySpend,
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
@@ -274,6 +275,7 @@ pub struct AgentDto {
     team_id: Option<Uuid>,
     name: String,
     role_title: String,
+    area: Option<String>,
     instructions: String,
     /// Always set, as the voice: an agent without a chosen one has it picked by the app.
     outfit: &'static str,
@@ -291,6 +293,7 @@ impl From<Agent> for AgentDto {
             team_id: agent.team_id().map(|id| id.0),
             name: profile.name,
             role_title: profile.role_title,
+            area: profile.area,
             instructions: profile.instructions,
             outfit: agent.outfit().key(),
             provider: profile.provider.into(),
@@ -324,6 +327,7 @@ pub struct CandidateDto {
     id: String,
     name: String,
     role_title: String,
+    area: Option<String>,
     instructions: String,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
@@ -342,6 +346,7 @@ impl From<Candidate> for CandidateDto {
             id: key,
             name: profile.name,
             role_title: profile.role_title,
+            area: profile.area,
             instructions: profile.instructions,
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
@@ -383,6 +388,8 @@ pub struct AgentInput {
 pub struct ProfileInput {
     name: String,
     role_title: String,
+    #[serde(default)]
+    area: Option<String>,
     instructions: String,
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
@@ -396,6 +403,7 @@ impl From<ProfileInput> for AgentProfile {
         Self {
             name: input.name,
             role_title: input.role_title,
+            area: input.area,
             instructions: input.instructions,
             outfit: input.outfit.map(|OutfitDto(outfit)| outfit),
             provider: input.provider.into(),
@@ -738,6 +746,41 @@ impl ContextUsageDto {
             agent_id: seat.agent_id.0,
             used_tokens: context.map(|context| context.used_tokens),
             limit_tokens: context.map(ContextUsage::limit_tokens),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailySpendDto {
+    day: String,
+    project_id: Uuid,
+    project_name: String,
+    agent_id: Uuid,
+    agent_name: String,
+    model: String,
+    input_tokens: u64,
+    output_tokens: u64,
+    cache_read_tokens: u64,
+    cache_write_tokens: u64,
+    /// Millionths of a dollar at API prices; `None` for a model without a known price.
+    estimated_cost_micros: Option<u64>,
+}
+
+impl From<DailySpend> for DailySpendDto {
+    fn from(daily: DailySpend) -> Self {
+        Self {
+            estimated_cost_micros: daily.spend.estimated_cost_micros(),
+            day: daily.day,
+            project_id: daily.project_id.0,
+            project_name: daily.project_name,
+            agent_id: daily.agent_id.0,
+            agent_name: daily.agent_name,
+            model: daily.spend.model,
+            input_tokens: daily.spend.input_tokens,
+            output_tokens: daily.spend.output_tokens,
+            cache_read_tokens: daily.spend.cache_read_tokens,
+            cache_write_tokens: daily.spend.cache_write_tokens,
         }
     }
 }

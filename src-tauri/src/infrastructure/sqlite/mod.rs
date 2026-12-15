@@ -7,6 +7,7 @@ mod prompt_repository;
 mod proposal_repository;
 mod task_repository;
 mod team_repository;
+mod usage_repository;
 mod work_item_repository;
 
 use std::{
@@ -36,7 +37,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0014_costumes.sql"),
     include_str!("migrations/0015_work_items.sql"),
     include_str!("migrations/0016_work_item_review_statuses.sql"),
-    include_str!("migrations/0017_file_changes.sql"),
+    include_str!("migrations/0017_agent_areas.sql"),
+    include_str!("migrations/0018_token_usage.sql"),
+    include_str!("migrations/0019_file_changes.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;
