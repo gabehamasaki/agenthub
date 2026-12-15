@@ -31,7 +31,7 @@ use crate::{
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
-        usage::DailySpend,
+        usage::{DailySpend, TokenSpend},
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
@@ -602,6 +602,8 @@ pub struct ReportedTaskDto {
     agent_name: Option<String>,
     role_title: Option<String>,
     entries: Vec<EntryDto>,
+    /// Estimated, in millionths of a dollar. Absent when nothing was spent or a model has no price.
+    cost_micros: Option<u64>,
 }
 
 impl From<ReportedTask> for ReportedTaskDto {
@@ -617,6 +619,15 @@ impl From<ReportedTask> for ReportedTaskDto {
                 .iter()
                 .map(|entry| EntryDto::new(seat, entry))
                 .collect(),
+            cost_micros: if reported.spends.is_empty() {
+                None
+            } else {
+                reported
+                    .spends
+                    .iter()
+                    .map(TokenSpend::estimated_cost_micros)
+                    .sum()
+            },
         }
     }
 }
