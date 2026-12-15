@@ -3515,3 +3515,33 @@ dialog.window:not([open]) {
   color: var(--on-lamp);
   outline: 0;
 }
+
+.review-file .window-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.preview-toggle {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 10px;
+  border: 2px solid currentColor;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.preview-toggle[aria-pressed="true"] {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.review-preview {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 16px 20px;
+}
