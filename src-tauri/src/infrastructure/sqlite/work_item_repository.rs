@@ -103,6 +103,8 @@ fn read_work_item(row: &Row) -> rusqlite::Result<WorkItem> {
     let status = match status.as_str() {
         "todo" => WorkItemStatus::Todo,
         "in_progress" => WorkItemStatus::InProgress,
+        "testing" => WorkItemStatus::Testing,
+        "ready_to_deploy" => WorkItemStatus::ReadyToDeploy,
         "done" => WorkItemStatus::Done,
         _ => {
             return Err(invalid_column(
@@ -143,6 +145,8 @@ fn status_key(status: WorkItemStatus) -> &'static str {
     match status {
         WorkItemStatus::Todo => "todo",
         WorkItemStatus::InProgress => "in_progress",
+        WorkItemStatus::Testing => "testing",
+        WorkItemStatus::ReadyToDeploy => "ready_to_deploy",
         WorkItemStatus::Done => "done",
     }
 }
