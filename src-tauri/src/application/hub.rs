@@ -1197,8 +1197,8 @@ fn memory_tools() -> [HubTool; 3] {
             description: "Saves a note about this project for every future chat of every agent: a \
                           decision, a convention, where something lives, a mistake not to repeat. \
                           Short and self-contained. A note with the same title is replaced, so \
-                          use it to correct one. Do not save what the code or the board already \
-                          say."
+                          use it to correct one. Do not save what the board already says. A map \
+                          of the code that saves the others from reading it is welcome."
                 .into(),
             input: json!({
                 "type": "object",

@@ -19,14 +19,7 @@ type View = "list" | "brain";
  * For a project that is already under way and cannot go through the onboarding again: the CEO
  * studies it and fills the memory and the skills. It leaves hiring to the onboarding.
  */
-const STUDY_REQUEST =
-  "Este projeto já está em andamento. Estude o código e atualize a memória do time. Antes, chame " +
-  "recall para ver o que já existe e não duplicar. Grave ou reescreva a nota \"Mapa do projeto\" " +
-  "(stack, pastas principais, como rodar o build e os testes, pontos de entrada) e acrescente uma " +
-  "nota por convenção ou decisão que valha não ser descoberta de novo. Se o projeto tem " +
-  "procedimentos que se repetem, como deploy, release ou testes, crie skills do projeto com " +
-  "create_skill. Não contrate ninguém e não implemente nada. Termine dizendo, em até cinco linhas, " +
-  "o que guardou.";
+const STUDY_REQUEST = "Este projeto já está em andamento. Faça o estudo dele com a skill study.";
 
 interface ProjectKnowledgePageProps {
   projectId: string;
@@ -277,7 +270,7 @@ function StudyRequest({ projectId, ceo, onAsked }: { projectId: string; ceo: Age
       >
         Pedir a {ceo.name} que estude o projeto
       </button>
-      <small>Ele lê o código e preenche a memória e as skills, sem contratar ninguém.</small>
+      <small>Ele lê o código a fundo e grava o mapa do projeto na memória, mais as skills, sem contratar ninguém.</small>
       {assignTask.error && (
         <p className="error" role="alert">
           {assignTask.error.message}

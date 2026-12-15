@@ -514,6 +514,15 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
 }
 
 #[tokio::test]
+async fn only_the_ceo_gets_the_skill_that_studies_a_project() {
+    let office = Office::open(true);
+    let study = json!({ "name": "study" });
+    refusal(office.call(&office.zeca, "use_skill", study.clone()).await);
+    let steps = office.call(&office.ceo, "use_skill", study).await.unwrap();
+    assert!(steps.contains("Mapa do projeto") && steps.contains("create_skill"));
+}
+
+#[tokio::test]
 async fn the_ceo_teaches_a_skill_that_the_whole_project_can_use() {
     let office = Office::open(true);
     let skill = json!({

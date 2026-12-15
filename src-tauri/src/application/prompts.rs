@@ -136,6 +136,16 @@ const PROMPTS: &[Prompt] = &[
         placeholders: &["developer", "card", "report"],
         default_text: include_str!("prompts/qa_check.md"),
     },
+    Prompt {
+        id: "study",
+        title: "Estudar o projeto",
+        kind: PromptKind::Skill { only_ceo: true },
+        description: "Estudar a fundo um projeto que já está em andamento e gravar na memória o \
+                      mapa dele (arquitetura, módulos, fluxos, comandos, convenções), além de \
+                      criar as skills do projeto.",
+        placeholders: &[],
+        default_text: include_str!("prompts/study.md"),
+    },
 ];
 
 #[derive(Debug, thiserror::Error)]
