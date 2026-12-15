@@ -152,6 +152,7 @@ agenthub/
 - **Temas:** claro (dia fora do escritório) e escuro (noite). Segue o sistema até o usuário escolher.
 - **Planos:** os medidores mostram quanto **resta**, nas duas CLIs. O do topo usa a janela mais apertada e, quando a CLI separa limites por grupo de modelos, o grupo mais livre.
 - **Chat:** respostas em Markdown com código colorido. As ações entre duas mensagens ficam num resumo ("Leu 3 arquivos e fez 2 buscas"), contadas pelo tipo que a CLI informa; o que falhou é contado à parte. O pedido de permissão fica fixo acima da caixa de texto.
+- **Tela cheia:** o botão no canto do painel faz o chat ocupar toda a área de trabalho, com as linhas limitadas a 110 caracteres e centralizadas; Esc ou o mesmo botão voltam. A escolha vale para todos os guaxinins e fica guardada. Em janelas com até 900 px de largura o painel já ocupa tudo sozinho.
 - **Documentos:** lista os arquivos `.md` da pasta do projeto e os mostra para leitura, até 1 MB. O caminho pode vir de um link escrito por um agente, então o núcleo só abre Markdown que esteja mesmo dentro da pasta.
 - **Links e HTML:** nada que um agente escreve navega a janela do app. Páginas abrem no navegador, `.md` abre no leitor e o resto vira texto. HTML e imagens não são exibidos.
 - **Comportamento:** ocioso passeia; trabalhando fica na mesa digitando; com permissão pendente mostra `!` e aceita clique; ao delegar, anda até o colega; visitante fica na entrada. O balão mostra a ação atual.

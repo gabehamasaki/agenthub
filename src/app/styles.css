@@ -1811,6 +1811,53 @@ dialog.window:not([open]) {
   max-width: 96ch;
 }
 
+/* The chat over the whole workspace, which the user asks for. Small windows do it by themselves. */
+.agent-panel[data-full="true"] {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: auto;
+  margin: 0;
+}
+
+/* Lines stay at a readable width, with the thread in the middle of a wide screen. */
+.agent-panel[data-full="true"] .thread-list {
+  align-items: center;
+}
+
+.agent-panel[data-full="true"] .thread-list > * {
+  width: 100%;
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .markdown {
+  max-width: 110ch;
+}
+
+.agent-panel[data-full="true"] .composer {
+  padding-inline: max(14px, calc((100% - 110ch) / 2));
+}
+
+.agent-panel[data-full="true"] .permission {
+  align-self: center;
+  width: min(100% - 34px, 110ch);
+}
+
+@media (max-width: 900px) {
+  .agent-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: auto;
+    margin: 0;
+  }
+
+  /* Nothing to widen: the panel already has the whole window. */
+  .panel-actions [data-resize] {
+    display: none;
+  }
+}
+
 .agent-panel > .window-title {
   position: static;
   flex: none;
