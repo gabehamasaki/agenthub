@@ -185,6 +185,8 @@ function Card({ item, items, people, onOpen }: CardProps) {
   const epic = epicOf(item, items);
   const parent = items.find(({ id }) => id === item.parentId);
   const assignee = people.find(({ id }) => id === item.assigneeId);
+  const nameOf = (id: string | null) => people.find((person) => person.id === id)?.name;
+  const creator = item.reporterId ? (nameOf(item.reporterId) ?? "alguém que saiu do time") : "você";
   const { subtasks, done, total } = subtaskProgress(item, items);
   const progress = item.kind === "epic" ? epicProgress(item, items) : null;
   return (
@@ -217,6 +219,7 @@ function Card({ item, items, people, onOpen }: CardProps) {
           {subtasks.map((subtask) => (
             <span key={subtask.id} className="subtask-line" data-done={subtask.status === "done"}>
               {subtask.status === "done" ? "✓" : "○"} {subtask.title}
+              <small> · {nameOf(subtask.assigneeId) ?? "sem responsável"}</small>
             </span>
           ))}
         </span>
@@ -229,6 +232,7 @@ function Card({ item, items, people, onOpen }: CardProps) {
           <progress value={progress.done} max={progress.total} aria-hidden="true" />
         </span>
       )}
+      <small className="work-creator">Criado por {creator}</small>
       <Assignee person={assignee} />
     </button>
   );
