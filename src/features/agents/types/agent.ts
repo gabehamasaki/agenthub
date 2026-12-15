@@ -1,4 +1,5 @@
 export type Provider = "claude" | "antigravity";
+export type Gender = "female" | "male";
 export type Voice =
   | "cadu"
   | "cadu-high"
@@ -27,6 +28,8 @@ export interface AgentInput {
   /** Absent, as the voice: the app picks one when the agent is hired. */
   outfit?: string;
   voice?: Voice;
+  /** Absent for a new agent: the app guesses it from the name. */
+  gender?: Gender;
   reportsTo: string | null;
 }
 
@@ -34,6 +37,7 @@ export interface Agent extends AgentInput {
   id: string;
   outfit: string;
   voice: Voice;
+  gender: Gender;
   /** `null` for the CEO, who works on every project. */
   teamId: string | null;
 }
@@ -44,6 +48,11 @@ export const CAST: Record<string, string[]> = {
   Friends: ["Rachel", "Monica", "Phoebe", "Joey", "Chandler", "Ross"],
   "How I Met Your Mother": ["Ted", "Barney", "Robin", "Lily", "Marshall"],
   "Brooklyn Nine-Nine": ["Jake", "Amy", "Rosa", "Holt", "Terry", "Charles", "Gina"],
+};
+
+export const GENDER_LABELS: Record<Gender, string> = {
+  female: "Feminino",
+  male: "Masculino",
 };
 
 export const VOICE_LABELS: Record<Voice, string> = {

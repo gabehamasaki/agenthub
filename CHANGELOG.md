@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Cada guaxinim agora é feminino ou masculino, definido pelo nome na contratação e editável no perfil (campo Gênero). O visual e a voz que lê as respostas acompanham o gênero: nomes femininos ganham roupa e voz femininas, e os masculinos, masculinas. Quem já existia recebe o gênero pelo nome.
+
 ## [1.14.1] - 2026-12-15
 
 ### Corrigido

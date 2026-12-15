@@ -23,6 +23,7 @@ use crate::{
         },
         hiring::{Candidate, NewMember, Proposal},
         memory::Memory,
+        gender::Gender,
         outfit::Outfit,
         project::Project,
         project_skill::ProjectSkill,
@@ -238,6 +239,31 @@ impl From<VoiceDto> for Voice {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GenderDto {
+    Female,
+    Male,
+}
+
+impl From<Gender> for GenderDto {
+    fn from(gender: Gender) -> Self {
+        match gender {
+            Gender::Female => Self::Female,
+            Gender::Male => Self::Male,
+        }
+    }
+}
+
+impl From<GenderDto> for Gender {
+    fn from(gender: GenderDto) -> Self {
+        match gender {
+            GenderDto::Female => Self::Female,
+            GenderDto::Male => Self::Male,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
 pub struct OutfitDto(Outfit);
@@ -343,6 +369,7 @@ pub struct AgentDto {
     provider: ProviderDto,
     model: Option<ModelChoiceDto>,
     voice: VoiceDto,
+    gender: GenderDto,
     reports_to: Option<Uuid>,
 }
 
@@ -360,6 +387,7 @@ impl From<Agent> for AgentDto {
             provider: profile.provider.into(),
             model: profile.model.map(Into::into),
             voice: agent.voice().into(),
+            gender: agent.gender().into(),
             reports_to: agent.reports_to().map(|id| id.0),
         }
     }
@@ -457,6 +485,9 @@ pub struct ProfileInput {
     /// Candidates proposed by the CEO have no outfit and no voice.
     outfit: Option<OutfitDto>,
     voice: Option<VoiceDto>,
+    /// Absent for a new agent: the app guesses it from the name.
+    #[serde(default)]
+    gender: Option<GenderDto>,
 }
 
 impl From<ProfileInput> for AgentProfile {
@@ -470,6 +501,7 @@ impl From<ProfileInput> for AgentProfile {
             provider: input.provider.into(),
             model: input.model.map(Into::into),
             voice: input.voice.map(Into::into),
+            gender: input.gender.map(Into::into),
         }
     }
 }

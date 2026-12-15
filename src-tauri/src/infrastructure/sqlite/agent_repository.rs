@@ -6,6 +6,7 @@ use crate::domain::{
     outfit::Outfit,
     repositories::{AgentRepository, RepositoryError},
     team::TeamId,
+    gender::Gender,
     voice::Voice,
 };
 
@@ -30,7 +31,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort, voice, area
+                        model, effort, voice, area, gender
                  FROM agents WHERE id = ?1",
                 [id.0.to_string()],
                 read_agent,
@@ -43,7 +44,7 @@ impl AgentRepository for SqliteDatabase {
             .connection()
             .query_row(
                 "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort, voice, area
+                        model, effort, voice, area, gender
                  FROM agents WHERE team_id IS NULL",
                 [],
                 read_agent,
@@ -55,7 +56,7 @@ impl AgentRepository for SqliteDatabase {
         let connection = self.connection();
         let mut statement = connection.prepare(
             "SELECT id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                        model, effort, voice, area
+                        model, effort, voice, area, gender
              FROM agents WHERE team_id = ?1 ORDER BY created_at, rowid",
         )?;
         let agents = statement
@@ -70,7 +71,7 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO agents
                  (id, team_id, name, role_title, instructions, outfit, provider, reports_to,
-                  model, effort, voice, area)
+                  model, effort, voice, area, gender)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
              ON CONFLICT (id) DO UPDATE SET
                  name = excluded.name,
@@ -82,7 +83,8 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                  model = excluded.model,
                  effort = excluded.effort,
                  voice = excluded.voice,
-                 area = excluded.area",
+                 area = excluded.area,
+                 gender = excluded.gender",
         params![
             agent.id().0.to_string(),
             agent.team_id().map(|id| id.0.to_string()),
@@ -99,6 +101,7 @@ fn save_agent(connection: &Connection, agent: &Agent) -> rusqlite::Result<()> {
                 .and_then(|choice| choice.effort.as_ref()),
             profile.voice.map(voice_text),
             profile.area,
+            profile.gender.map(gender_text),
         ],
     )?;
     Ok(())
@@ -125,6 +128,15 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
                 .ok_or_else(|| invalid_column(10, format!("unknown voice: {voice}")))
         })
         .transpose()?;
+    let gender: Option<String> = row.get(12)?;
+    let gender = gender
+        .map(|gender| {
+            Gender::ALL
+                .into_iter()
+                .find(|known| gender_text(*known) == gender)
+                .ok_or_else(|| invalid_column(12, format!("unknown gender: {gender}")))
+        })
+        .transpose()?;
     let profile = AgentProfile {
         name: row.get(2)?,
         role_title: row.get(3)?,
@@ -134,6 +146,7 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         provider: read_provider(row, 6)?,
         model: model.map(|model| ModelChoice { model, effort }),
         voice,
+        gender,
     };
     let team_id = team_id
         .map(|id| parse_uuid(1, &id).map(TeamId))
@@ -147,6 +160,13 @@ fn read_agent(row: &Row) -> rusqlite::Result<Agent> {
         profile,
         reports_to,
     ))
+}
+
+fn gender_text(gender: Gender) -> &'static str {
+    match gender {
+        Gender::Female => "female",
+        Gender::Male => "male",
+    }
 }
 
 fn voice_text(voice: Voice) -> &'static str {
