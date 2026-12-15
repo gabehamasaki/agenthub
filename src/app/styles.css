@@ -416,6 +416,86 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.steps li details {
+  flex: 1;
+  min-width: 0;
+}
+
+.steps li details[open] summary {
+  margin-bottom: 6px;
+}
+
+.file-diff {
+  display: grid;
+  margin: 0 0 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  font-size: 13px;
+}
+
+.file-diff figcaption {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--bar);
+  color: var(--text);
+}
+
+.file-diff figcaption code {
+  overflow: hidden;
+  /* Long paths keep their end, which names the file. */
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-diff figcaption span {
+  flex: none;
+}
+
+.file-diff ins {
+  color: var(--code-value);
+  text-decoration: none;
+}
+
+.file-diff del {
+  color: var(--danger-text);
+  text-decoration: none;
+}
+
+.file-diff pre {
+  display: grid;
+  /* Changed lines stay colored when a long line scrolls sideways. */
+  grid-auto-columns: minmax(100%, max-content);
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  background: none;
+}
+
+.file-diff pre span {
+  padding: 0 8px;
+  white-space: pre;
+}
+
+.file-diff [data-line="added"] {
+  background: color-mix(in srgb, var(--code-value) 18%, transparent);
+  color: var(--text);
+}
+
+.file-diff [data-line="removed"] {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--text);
+}
+
+.file-diff .skipped {
+  color: var(--soft);
+  font-style: italic;
+}
+
 .steps [data-failed="true"],
 .steps [data-failed="true"] code {
   color: var(--danger-text);
@@ -509,7 +589,8 @@ textarea {
   background: var(--well);
 }
 
-.permission pre {
+.permission > pre,
+.permission .file-diff {
   flex: 0 1 auto;
   min-height: 48px;
   max-height: 220px;

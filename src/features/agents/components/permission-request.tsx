@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FileDiff } from "../../../components/file-diff";
 import { useAnswerPermission } from "../api/live-agents";
 import type { ToolKind } from "../../../types/tool-kind";
 import type { Permission, PermissionKind } from "../types/live-agent";
@@ -48,7 +49,7 @@ export function PermissionRequest({
   children,
 }: PermissionRequestProps) {
   const answer = useAnswerPermission(projectId, agentId);
-  const { toolKind, title, detail, options } = permission;
+  const { toolKind, title, detail, changes, options } = permission;
 
   return (
     <section className="permission" aria-label={`Permissão para ${agentName}`}>
@@ -68,7 +69,9 @@ export function PermissionRequest({
           )}
         </div>
       </header>
-      {detail && <pre>{detail}</pre>}
+      {changes.length > 0
+        ? changes.map((change, index) => <FileDiff key={index} change={change} />)
+        : detail && <pre>{detail}</pre>}
       <div className="actions">
         {options.map((option) => (
           <button

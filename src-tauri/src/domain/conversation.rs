@@ -24,6 +24,15 @@ pub enum ToolStatus {
     Failed,
 }
 
+/// A file as an agent changed it, or asks to change it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileChange {
+    pub path: String,
+    /// `None` when the file is new.
+    pub old_text: Option<String>,
+    pub new_text: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EntryContent {
     Text(String),
@@ -31,6 +40,7 @@ pub enum EntryContent {
         kind: ToolKind,
         title: String,
         status: ToolStatus,
+        changes: Vec<FileChange>,
     },
     /// The previous chat could not be resumed, so the agent lost its memory of it.
     ChatLost,

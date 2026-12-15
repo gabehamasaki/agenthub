@@ -21,7 +21,7 @@ use super::{
 use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
-    conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+    conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
     project::{Project, ProjectBrief, ProjectId},
     repositories::{
         AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
@@ -752,6 +752,14 @@ struct TurnRecorder<S, R, E> {
     notes: Mutex<Notes>,
 }
 
+/// One update of a tool call. Absent fields keep their value.
+struct ToolFields {
+    kind: Option<ToolKind>,
+    title: Option<String>,
+    status: Option<ToolStatus>,
+    changes: Option<Vec<FileChange>>,
+}
+
 #[derive(Default)]
 struct Notes {
     chat: Option<Chat>,
@@ -771,7 +779,17 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 kind,
                 title,
                 status,
-            } => self.update_tool(notes, call_id, kind, title, status),
+                changes,
+            } => self.update_tool(
+                notes,
+                call_id,
+                ToolFields {
+                    kind,
+                    title,
+                    status,
+                    changes,
+                },
+            ),
             TurnUpdate::ContextMeasured(usage) => {
                 let Some(chat) = &mut notes.chat else {
                     return Ok(());
@@ -823,9 +841,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
         &self,
         notes: &mut Notes,
         call_id: String,
-        new_kind: Option<ToolKind>,
-        new_title: Option<String>,
-        new_status: Option<ToolStatus>,
+        update: ToolFields,
     ) -> Result<(), RepositoryError> {
         notes.open_text = None;
         let entry = notes.tools.entry(call_id).or_insert_with(|| {
@@ -833,6 +849,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 kind: ToolKind::Other,
                 title: String::new(),
                 status: ToolStatus::Running,
+                changes: Vec::new(),
             };
             Entry::new(self.task_id, content)
         });
@@ -840,18 +857,22 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
             kind,
             title,
             status,
+            changes,
         } = &mut entry.content
         else {
             return Ok(());
         };
-        if let Some(new_kind) = new_kind {
+        if let Some(new_kind) = update.kind {
             *kind = new_kind;
         }
-        if let Some(new_title) = new_title {
+        if let Some(new_title) = update.title {
             *title = new_title;
         }
-        if let Some(new_status) = new_status {
+        if let Some(new_status) = update.status {
             *status = new_status;
+        }
+        if let Some(new_changes) = update.changes {
+            *changes = new_changes;
         }
         let activity = match status {
             ToolStatus::Running => AgentActivity::UsingTool {
