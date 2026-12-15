@@ -1,3 +1,4 @@
+import { PluginsSection } from "../../plugins/components/plugins-section";
 import { ProviderIcon } from "../../../components/provider-icon";
 import {
   type CliExtension,
@@ -36,6 +37,7 @@ export function CliExtensionsPage({ projectId }: CliExtensionsPageProps) {
 
   return (
     <main className="stage-scroll cli-extensions">
+      <PluginsSection projectId={projectId} />
       <p className="hint cli-extensions-intro">
         Os guaxinins já usam tudo isto: cada CLI carrega sozinha o que você instalou nela. Para instalar ou
         remover, use a própria CLI. A lista se atualiza quando você volta para o app.

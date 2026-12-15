@@ -9,6 +9,7 @@ pub mod hiring;
 pub mod meeting;
 pub mod memory;
 pub mod outfit;
+pub mod plugin;
 pub mod project;
 pub mod project_skill;
 pub mod repositories;

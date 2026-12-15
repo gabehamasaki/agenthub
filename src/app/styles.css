@@ -3525,6 +3525,29 @@ dialog.window:not([open]) {
   align-items: stretch;
 }
 
+.plugins ul {
+  display: grid;
+  gap: 6px;
+}
+
+.plugins li {
+  padding: 7px 10px;
+  background: var(--well);
+}
+
+.plugins label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plugins li p {
+  margin: 2px 0 0 24px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
 .cli-extensions-intro {
   max-width: 72ch;
 }

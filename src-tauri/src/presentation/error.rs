@@ -86,6 +86,10 @@ impl CommandError {
         Self::new("agentNotFound", &"agent not found")
     }
 
+    pub fn plugin_not_found() -> Self {
+        Self::new("pluginNotFound", &"plugin not found")
+    }
+
     pub fn not_main_window() -> Self {
         Self::new("notMainWindow", &"only the main window installs updates")
     }

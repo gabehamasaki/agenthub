@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   managerOutsideTeam: "O gestor precisa ser do mesmo time.",
   reportingCycle: "Esse gestor já responde a este guaxinim. Escolha outro.",
   agentNotFound: "Esse guaxinim não existe mais.",
+  pluginNotFound: "Esse plugin não existe mais.",
   blankDescription: "Escreva o que o guaxinim deve fazer.",
   blankReport: "O relatório não pode ficar vazio.",
   taskNotFound: "Essa tarefa não existe mais.",

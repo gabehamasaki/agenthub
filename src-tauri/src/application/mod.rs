@@ -12,6 +12,7 @@ pub mod hub;
 pub mod investor_update;
 pub mod meetings;
 mod permissions;
+pub mod plugins;
 pub mod ports;
 mod project_files;
 pub mod project_skills;
