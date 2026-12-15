@@ -720,6 +720,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
     ) -> Result<(), TaskRunnerError> {
         self.pass_on(seat, to, description).map(|_| ())
     }
+
+    fn start_task(&self, seat: Seat, description: &str) -> Result<(), TaskRunnerError> {
+        self.assign_task(seat, description).map(|_| ())
+    }
 }
 
 fn describe_brief(brief: &ProjectBrief) -> String {
