@@ -1631,42 +1631,61 @@ pre {
   margin-top: 10px;
 }
 
+/* Left to right: each boss on the left and the people who report to them stacked on the right. */
 .org-chart {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.org-chart .org-chart {
-  margin: 18px 0 0 24px;
-  padding-left: 28px;
+.org-chart > li {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
-.org-chart .org-chart > li {
+.org-chart .org-chart {
   position: relative;
+  margin-left: 56px;
+}
+
+.org-chart .org-chart::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -56px;
+  width: 28px;
+  border-top: 3px solid var(--soft);
 }
 
 .org-chart .org-chart > li::before {
   content: "";
   position: absolute;
-  top: 26px;
+  top: 50%;
   left: -28px;
-  width: 25px;
+  width: 28px;
   border-top: 3px solid var(--soft);
 }
 
 .org-chart .org-chart > li::after {
   content: "";
   position: absolute;
-  top: -18px;
-  bottom: 0;
+  top: -9px;
+  bottom: -9px;
   left: -28px;
   border-left: 3px solid var(--soft);
 }
 
+.org-chart .org-chart > li:first-child::after {
+  top: 50%;
+}
+
 .org-chart .org-chart > li:last-child::after {
-  bottom: auto;
-  height: 47px;
+  bottom: 50%;
+}
+
+.org-chart .org-chart > li:only-child::after {
+  display: none;
 }
 
 .nameplate {
