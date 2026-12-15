@@ -40,6 +40,11 @@ use crate::{
         attachments::PastedImageError, cli_installer::InstallError, git::GitError,
         voice::VoiceError,
     },
+    orchestration::{
+        dependency_graph::{AddDependencyError, DependencyError},
+        merge_queue::MergeError,
+        workflow_engine::WorkflowError,
+    },
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -82,6 +87,13 @@ impl CommandError {
 
     pub fn project_not_found() -> Self {
         Self::new("projectNotFound", &"project not found")
+    }
+
+    pub fn invalid_autonomy_mode(key: &str) -> Self {
+        Self::new(
+            "invalidAutonomyMode",
+            &format!("not an autonomy mode: {key}"),
+        )
     }
 
     pub fn agent_not_found() -> Self {
@@ -159,6 +171,41 @@ impl From<CommitError> for CommandError {
             CommitError::Storage(error) => return error.into(),
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<AddDependencyError> for CommandError {
+    fn from(error: AddDependencyError) -> Self {
+        match error {
+            AddDependencyError::Refused(DependencyError::SelfDependency) => {
+                Self::new("selfDependency", &error)
+            }
+            AddDependencyError::Refused(DependencyError::Cycle) => {
+                Self::new("dependencyCycle", &error)
+            }
+            AddDependencyError::Storage(error) => error.into(),
+        }
+    }
+}
+
+impl From<WorkflowError> for CommandError {
+    fn from(error: WorkflowError) -> Self {
+        match error {
+            WorkflowError::Storage(error) => error.into(),
+            WorkflowError::Workspace(_) => Self::new("workspaceFailure", &error),
+            WorkflowError::NoSuchRun => Self::new("runNotFound", &error),
+            WorkflowError::WrongStatus(_) => Self::new("runWrongStatus", &error),
+        }
+    }
+}
+
+impl From<MergeError> for CommandError {
+    fn from(error: MergeError) -> Self {
+        match error {
+            MergeError::Storage(error) => error.into(),
+            MergeError::Workspace(_) => Self::new("workspaceFailure", &error),
+            MergeError::Verification(_) => Self::new("verificationFailure", &error),
+        }
     }
 }
 

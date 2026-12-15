@@ -1,12 +1,13 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
+use super::workspace_manager::{WorkspaceError, WorkspaceManager, git};
 use crate::domain::{
     agent::AgentId, project::ProjectId, repositories::RepositoryError, work_item::WorkItemId,
 };
 
-/// How much the agent may do on its own. Only the first two keys are read by the engine so far.
+/// How much the agent may do on its own. `Ask` only answers: no workspace, gates or pull request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutonomyMode {
     Ask,
@@ -153,12 +154,211 @@ pub trait WorkRunRepository {
     fn finish_cleanup(&self, run_id: Uuid) -> Result<(), RepositoryError>;
     fn runs_pending_cleanup(&self) -> Result<Vec<PendingCleanup>, RepositoryError>;
 
+    /// `now` is in unix seconds. A run that stops touching itself is a stalled one.
+    fn touch_run(&self, id: Uuid, now: i64) -> Result<(), RepositoryError>;
+    /// Runs that hold a slot of the scheduler: provisioning, running or verifying.
+    fn active_run_count(&self, project_id: ProjectId) -> Result<usize, RepositoryError>;
+    /// Running runs whose last activity came before `quiet_since`.
+    fn stalled_runs(
+        &self,
+        project_id: ProjectId,
+        quiet_since: i64,
+    ) -> Result<Vec<WorkRun>, RepositoryError>;
+    fn queue_for_merge(&self, id: Uuid, now: i64) -> Result<(), RepositoryError>;
+    /// The run that waited longest in the merge queue.
+    fn next_in_merge_queue(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Option<WorkRun>, RepositoryError>;
+
     fn protected_paths(&self, project_id: ProjectId) -> Result<Vec<String>, RepositoryError>;
     fn set_protected_paths(
         &self,
         project_id: ProjectId,
         patterns: &[String],
     ) -> Result<(), RepositoryError>;
+}
+
+/// What a project and its cards allow the engine to do.
+pub trait WorkflowSettings {
+    /// `Supervised` unless the card says otherwise.
+    fn autonomy_of(&self, item: WorkItemId) -> Result<AutonomyMode, RepositoryError>;
+    fn set_autonomy(&self, item: WorkItemId, mode: AutonomyMode) -> Result<(), RepositoryError>;
+    /// Off unless the user turned it on.
+    fn auto_merge_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError>;
+    fn set_auto_merge_enabled(
+        &self,
+        project_id: ProjectId,
+        enabled: bool,
+    ) -> Result<(), RepositoryError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum WorkflowError {
+    #[error(transparent)]
+    Storage(#[from] RepositoryError),
+    #[error(transparent)]
+    Workspace(#[from] WorkspaceError),
+    #[error("there is no such run")]
+    NoSuchRun,
+    #[error("a run that is {0} cannot do that")]
+    WrongStatus(&'static str),
+}
+
+/// How a failed run comes back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reopen {
+    /// Keeps the worktree and what the agent already did; only the fix counter starts again.
+    SameWorktree,
+    /// Throws the worktree away and starts from the project's current commit.
+    FreshWorktree,
+}
+
+pub struct WorkflowEngine<'a, R> {
+    pub repository: &'a R,
+    pub workspaces: &'a WorkspaceManager,
+}
+
+impl<R: WorkRunRepository + WorkflowSettings> WorkflowEngine<'_, R> {
+    /// Opens a run for a card. `Ask` gets no worktree: it reads, answers and writes nothing.
+    pub fn start_run(
+        &self,
+        project_root: &Path,
+        run: NewRun,
+        now: i64,
+    ) -> Result<WorkRun, WorkflowError> {
+        let mode = self.repository.autonomy_of(run.work_item_id)?;
+        let id = Uuid::new_v4();
+        let (branch_name, base_commit, worktree_path) = match mode {
+            AutonomyMode::Ask => (None, None, None),
+            _ => {
+                let workspace = self.workspaces.provision(project_root, id)?;
+                (
+                    Some(workspace.branch),
+                    Some(workspace.base_commit),
+                    Some(workspace.path),
+                )
+            }
+        };
+        let run = WorkRun {
+            id,
+            project_id: run.project_id,
+            work_item_id: run.work_item_id,
+            agent_id: run.agent_id,
+            variant_label: None,
+            branch_name,
+            base_commit,
+            worktree_path,
+            status: RunStatus::Running,
+            fix_attempts: 0,
+        };
+        self.repository.save_run(&run)?;
+        self.repository.touch_run(id, now)?;
+        Ok(run)
+    }
+
+    /// An `Ask` run ends with the answer the agent reported. The card is not moved.
+    pub fn finish_ask(&self, run_id: Uuid) -> Result<(), WorkflowError> {
+        let run = self.find(run_id)?;
+        if run.worktree_path.is_some() {
+            return Err(WorkflowError::WrongStatus(run.status.key()));
+        }
+        self.repository
+            .set_run_status(run_id, RunStatus::Completed)?;
+        Ok(())
+    }
+
+    /// Brings a `Failed` run back to `Running`.
+    pub fn reopen(
+        &self,
+        project_root: &Path,
+        run_id: Uuid,
+        how: Reopen,
+        now: i64,
+    ) -> Result<WorkRun, WorkflowError> {
+        let mut run = self.find(run_id)?;
+        if run.status != RunStatus::Failed {
+            return Err(WorkflowError::WrongStatus(run.status.key()));
+        }
+        if how == Reopen::FreshWorktree {
+            if run.worktree_path.is_some() {
+                self.workspaces
+                    .cleanup_run(self.repository, project_root, &run)?;
+            }
+            // The new worktree takes the same branch name, so the abandoned branch goes.
+            if let Some(branch) = &run.branch_name {
+                let _ = git(project_root, &["branch", "-D", branch]);
+            }
+            let workspace = self.workspaces.provision(project_root, run.id)?;
+            run.branch_name = Some(workspace.branch);
+            run.base_commit = Some(workspace.base_commit);
+            run.worktree_path = Some(workspace.path);
+        }
+        if run.worktree_path.is_none() {
+            return Err(WorkspaceError::NoWorkspace.into());
+        }
+        run.fix_attempts = 0;
+        run.status = RunStatus::Running;
+        self.repository.save_run(&run)?;
+        self.repository.touch_run(run.id, now)?;
+        Ok(run)
+    }
+
+    /// After the gates pass: a merge by itself needs the card to be `Autonomous` and the project
+    /// to have opted in. Anything else waits for a person.
+    pub fn route_verified_run(&self, run_id: Uuid, now: i64) -> Result<RunStatus, WorkflowError> {
+        let run = self.find(run_id)?;
+        let autonomous = self.repository.autonomy_of(run.work_item_id)? == AutonomyMode::Autonomous;
+        if autonomous && self.repository.auto_merge_enabled(run.project_id)? {
+            self.repository.queue_for_merge(run_id, now)?;
+            return Ok(RunStatus::MergeQueued);
+        }
+        self.repository
+            .set_run_status(run_id, RunStatus::AwaitingReview)?;
+        Ok(RunStatus::AwaitingReview)
+    }
+
+    /// The person approved a run that waited for review.
+    pub fn approve_merge(&self, run_id: Uuid, now: i64) -> Result<(), WorkflowError> {
+        let run = self.find(run_id)?;
+        if run.status != RunStatus::AwaitingReview {
+            return Err(WorkflowError::WrongStatus(run.status.key()));
+        }
+        self.repository.queue_for_merge(run_id, now)?;
+        Ok(())
+    }
+
+    /// Fails the runs whose agent has been quiet for too long, so that a person can reopen them.
+    pub fn fail_stalled_runs(
+        &self,
+        project_id: ProjectId,
+        now: i64,
+        quiet_for_secs: i64,
+    ) -> Result<Vec<WorkRun>, WorkflowError> {
+        let stalled = self
+            .repository
+            .stalled_runs(project_id, now - quiet_for_secs)?;
+        for run in &stalled {
+            self.repository.set_run_status(run.id, RunStatus::Failed)?;
+            self.repository.set_pending_note(
+                run.id,
+                Some("<run_stalled>The agent stopped answering, so the run was failed.</run_stalled>"),
+            )?;
+        }
+        Ok(stalled)
+    }
+
+    fn find(&self, run_id: Uuid) -> Result<WorkRun, WorkflowError> {
+        self.repository
+            .find_run(run_id)?
+            .ok_or(WorkflowError::NoSuchRun)
+    }
+}
+
+pub struct NewRun {
+    pub project_id: ProjectId,
+    pub work_item_id: WorkItemId,
+    pub agent_id: AgentId,
 }
 
 #[cfg(test)]

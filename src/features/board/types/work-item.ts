@@ -61,3 +61,9 @@ export interface Comment {
   /** UTC, ISO 8601. */
   createdAt: string;
 }
+
+/** `itemId` waits for `dependsOnId` to be done. */
+export interface Dependency {
+  itemId: string;
+  dependsOnId: string;
+}

@@ -368,7 +368,7 @@ pub(crate) fn ignore_locally(project_root: &Path, entry: &str) -> Result<(), Wor
     Ok(())
 }
 
-fn git(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
+pub(crate) fn git(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
     Ok(git_raw(folder, arguments)?.trim().to_owned())
 }
 
