@@ -12,6 +12,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
 
+### Corrigido
+
+- O chat não ganha mais barra de rolagem lateral quando um agente edita arquivos de caminho longo: os cartões de arquivo editado agora cortam o nome e o caminho com reticências em vez de alargar a conversa.
+
 ## [1.23.0] - 2026-12-15
 
 ### Adicionado
