@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { reviewMessage } from "../utils/review-message";
 import { type ChangedFile, type ReviewComment, useFileDiff, useMarkdownFile, useProjectChanges, useReviewComments } from "../api/review";
 import { Markdown } from "../../../components/markdown";
 import { PixelIcon } from "../../../components/pixel-icon";
@@ -11,10 +12,28 @@ function splitPath(path: string) {
   return { folder: path.slice(0, Math.max(end, 0)), name: path.slice(end + 1) };
 }
 
+export interface Reviewer {
+  id: string;
+  name: string;
+  roleTitle: string;
+}
+
+interface ReviewPageProps {
+  projectId: string;
+  /** Who can receive the review. */
+  people: Reviewer[];
+  onSend: (agentId: string, message: string) => void;
+  isSending: boolean;
+  sendError?: string;
+}
+
 /** What the agents changed in the project since the last commit, file by file. */
-export function ReviewPage({ projectId }: { projectId: string }) {
+export function ReviewPage({ projectId, people, onSend, isSending, sendError }: ReviewPageProps) {
   const changes = useProjectChanges(projectId);
   const comments = useReviewComments(projectId);
+  const [reviewerId, setReviewerId] = useState<string | null>(null);
+  const reviewer = people.find(({ id }) => id === reviewerId) ?? people[0];
+  const openComments = (comments.data ?? []).filter((comment) => !comment.isResolved);
   const [chosen, setChosen] = useState<string | null>(null);
   const files = changes.data ?? [];
   const open = files.find(({ path }) => path === chosen) ?? files[0];
@@ -41,6 +60,30 @@ export function ReviewPage({ projectId }: { projectId: string }) {
   return (
     <main className="reader">
       <aside className="window document-list">
+        {openComments.length > 0 && reviewer && (
+          <form
+            className="review-send"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSend(reviewer.id, reviewMessage(openComments));
+            }}
+          >
+            <label>
+              <span>Enviar para</span>
+              <select value={reviewer.id} onChange={(event) => setReviewerId(event.target.value)}>
+                {people.map(({ id, name, roleTitle }) => (
+                  <option key={id} value={id}>
+                    {name}, {roleTitle}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="button primary" disabled={isSending}>
+              {openComments.length === 1 ? "Enviar 1 comentário" : `Enviar ${openComments.length} comentários`}
+            </button>
+            {sendError && <p className="error">{sendError}</p>}
+          </form>
+        )}
         <h2 className="window-title">
           {files.length === 1 ? "1 arquivo alterado" : `${files.length} arquivos alterados`}
         </h2>
