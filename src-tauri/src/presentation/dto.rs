@@ -71,6 +71,8 @@ pub struct ChangedFileDto {
     /// `None` for a binary file.
     added: Option<usize>,
     removed: Option<usize>,
+    /// A tracked file that the project's `protected_paths` keep out of commits.
+    protected: bool,
 }
 
 #[derive(Serialize)]
@@ -79,6 +81,16 @@ enum ChangeKindDto {
     Added,
     Modified,
     Deleted,
+}
+
+impl ChangedFileDto {
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn mark_protected(&mut self) {
+        self.protected = true;
+    }
 }
 
 impl From<ChangedFile> for ChangedFileDto {
@@ -92,6 +104,7 @@ impl From<ChangedFile> for ChangedFileDto {
             },
             added: file.lines.map(|lines| lines.added),
             removed: file.lines.map(|lines| lines.removed),
+            protected: false,
         }
     }
 }

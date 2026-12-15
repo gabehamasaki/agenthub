@@ -4,6 +4,7 @@ use crate::{
     application::{
         change_team::ChangeTeamError,
         cli_extensions::CliExtensionsError,
+        commit_changes::CommitError,
         create_agent::CreateAgentError,
         create_ceo::CreateCeoError,
         create_project::CreateProjectError,
@@ -141,6 +142,21 @@ impl From<GitError> for CommandError {
             GitError::BlankCommitMessage => "blankCommitMessage",
             GitError::SyncFailed(_) => "gitSyncFailed",
             GitError::Unavailable(_) | GitError::Failed(_) => "gitFailure",
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<CommitError> for CommandError {
+    fn from(error: CommitError) -> Self {
+        let code = match error {
+            CommitError::NoFilesChosen => "noFilesChosen",
+            CommitError::InvalidPath(_) => "invalidCommitPath",
+            CommitError::RunNotFound | CommitError::RunWithoutWorkspace => "runWithoutWorkspace",
+            CommitError::ProtectedFiles(_) => "protectedFiles",
+            CommitError::Git(error) => return error.into(),
+            CommitError::Workspace(_) => "workspaceFailure",
+            CommitError::Storage(error) => return error.into(),
         };
         Self::new(code, &error)
     }
