@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { showContextMenu } from "../../../lib/context-menu";
 import { type Sprites, useSprites } from "../api/sprites";
 import type { RoomMember, TeamArea } from "../types/room-member";
 import { Balloon } from "./balloon";
@@ -288,6 +289,9 @@ function Floor({ ceo, areas, areaId, onAreaChange, selectedId, onSelect, sprites
             aria-label={`${member.name}, ${member.roleTitle}: ${member.status}`}
             title={`${member.roleTitle}: ${member.status}`}
             onClick={() => onSelect(member.id, home)}
+            onContextMenu={(event) =>
+              showContextMenu(event, [{ label: `Abrir conversa com ${member.name}`, onSelect: () => onSelect(member.id, home) }])
+            }
           >
             <span className="labels">
               {member.isWorking && <Balloon mood={member.mood} status={member.status} />}
