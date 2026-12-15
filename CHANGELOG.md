@@ -12,6 +12,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Em janelas estreitas (até 1280 px), a barra superior não corta mais o nome do projeto, nem esconde os botões Uso, Prompts e tema, e os rótulos das abas não quebram em duas linhas.
 - No tema escuro, os ícones de tipo dos cards do quadro e o texto de contexto da conversa ganharam contraste legível.
+- O ditado não trava mais depois de parar a gravação.
 
 ## [1.9.0] - 2026-12-15
 
