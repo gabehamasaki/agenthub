@@ -129,6 +129,8 @@ pub fn run() {
             commands::save_prompt,
             commands::reset_prompt,
             commands::list_cli_extensions,
+            commands::list_plugins,
+            commands::set_plugin_enabled,
             commands::read_project_git,
             commands::list_project_changes,
             commands::read_project_diff,

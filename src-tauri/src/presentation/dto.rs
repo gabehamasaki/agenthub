@@ -25,6 +25,7 @@ use crate::{
         hiring::{Candidate, NewMember, Proposal},
         memory::Memory,
         outfit::Outfit,
+        plugin::Plugin,
         project::{Permissions, Project},
         project_skill::ProjectSkill,
         review_comment::{DiffSide, ReviewComment},
@@ -1399,6 +1400,26 @@ impl From<&ProjectSkill> for ProjectSkillDto {
             name: skill.name().to_owned(),
             description: skill.description().to_owned(),
             steps: skill.steps().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginDto {
+    id: &'static str,
+    name: &'static str,
+    description: &'static str,
+    enabled: bool,
+}
+
+impl From<(Plugin, bool)> for PluginDto {
+    fn from((plugin, enabled): (Plugin, bool)) -> Self {
+        Self {
+            id: plugin.id(),
+            name: plugin.name(),
+            description: plugin.description(),
+            enabled,
         }
     }
 }

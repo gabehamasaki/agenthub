@@ -4,6 +4,7 @@ mod chat_repository;
 mod conversation_repository;
 mod memory_repository;
 mod model_cache;
+mod plugin_repository;
 mod project_repository;
 mod project_skill_repository;
 mod prompt_repository;
@@ -54,6 +55,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0027_project_permissions.sql"),
     include_str!("migrations/0028_agent_gender.sql"),
     include_str!("migrations/0029_task_work_items.sql"),
+    include_str!("migrations/0030_project_plugins.sql"),
     include_str!("migrations/0030_memory_usage.sql"),
     include_str!("migrations/0031_task_report.sql"),
     include_str!("migrations/0032_token_usage_task.sql"),

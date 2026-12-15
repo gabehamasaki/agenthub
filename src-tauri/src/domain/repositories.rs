@@ -7,6 +7,7 @@ use super::{
     conversation::Entry,
     hiring::Proposal,
     memory::Memory,
+    plugin::Plugin,
     project::{Project, ProjectId},
     project_skill::ProjectSkill,
     review_comment::{ReviewComment, ReviewCommentId},
@@ -193,4 +194,15 @@ pub trait UsageRepository {
         days: Option<u32>,
         utc_offset_minutes: i32,
     ) -> Result<Vec<DailySpend>, RepositoryError>;
+}
+
+/// The plugins that the owner turned on, for each project. A project starts with none.
+pub trait PluginRepository {
+    fn enabled_plugins_of(&self, project_id: ProjectId) -> Result<Vec<Plugin>, RepositoryError>;
+    fn set_plugin_enabled(
+        &self,
+        project_id: ProjectId,
+        plugin: Plugin,
+        enabled: bool,
+    ) -> Result<(), RepositoryError>;
 }

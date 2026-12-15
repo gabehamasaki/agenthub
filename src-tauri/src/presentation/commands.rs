@@ -12,9 +12,9 @@ use super::{
         AgentDto, AgentInput, AttachmentDto, ChangedFileDto, CliExtensionsDto, CommentDraftInput,
         ContextUsageDto, DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto,
         LiveAgentDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PermissionsDto, PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto,
-        ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput,
-        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto, ProjectSkillDto,
+        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto,
+        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -30,11 +30,13 @@ use crate::{
         agent_name,
         hiring::Proposal,
         memory::Memory,
+        plugin::Plugin,
         project::ProjectId,
         repositories::{
             AgentRepository, AttachmentRepository, ChatRepository, ConversationRepository,
-            MemoryRepository, ProjectRepository, ProjectSkillRepository, ProposalRepository,
-            ReviewRepository, TaskRepository, TeamRepository, UsageRepository, WorkItemRepository,
+            MemoryRepository, PluginRepository, ProjectRepository, ProjectSkillRepository,
+            ProposalRepository, ReviewRepository, TaskRepository, TeamRepository, UsageRepository,
+            WorkItemRepository,
         },
         review_comment::ReviewCommentId,
         seat::Seat,
@@ -533,6 +535,27 @@ pub fn list_cli_extensions(
         &home,
     )?;
     Ok(found.into())
+}
+
+#[tauri::command(async)]
+pub fn list_plugins(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<PluginDto>, CommandError> {
+    let plugins = application::plugins::list_plugins(&**database, ProjectId(project_id))?;
+    Ok(plugins.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn set_plugin_enabled(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    plugin_id: String,
+    enabled: bool,
+) -> Result<(), CommandError> {
+    let plugin = Plugin::from_id(&plugin_id).ok_or_else(CommandError::plugin_not_found)?;
+    database.set_plugin_enabled(ProjectId(project_id), plugin, enabled)?;
+    Ok(())
 }
 
 #[tauri::command(async)]
