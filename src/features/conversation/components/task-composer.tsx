@@ -3,6 +3,7 @@ import {
   type ClipboardEvent,
   type ComponentType,
   type KeyboardEvent,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -32,6 +33,8 @@ interface TaskComposerProps {
   /** A control that puts spoken words at the caret, showing them as they are heard. */
   Dictation?: ComponentType<{ onText: (text: string) => void; onDraft: (text: string | null) => void }>;
   onAssigned: () => void;
+  /** A message taken back from the queue; each new `id` puts its text in the box to edit. */
+  restored?: { text: string; id: number } | null;
 }
 
 export function TaskComposer({
@@ -41,6 +44,7 @@ export function TaskComposer({
   skills,
   Dictation,
   onAssigned,
+  restored,
 }: TaskComposerProps) {
   const assignTask = useAssignTask(projectId, agentId);
   const savePastedImage = useSavePastedImage();
@@ -71,6 +75,18 @@ export function TaskComposer({
     textarea.current.setSelectionRange(nextCaret.current, nextCaret.current);
     nextCaret.current = null;
   }, [description]);
+
+  const restoredId = useRef(restored?.id);
+  useEffect(() => {
+    if (!restored || restored.id === restoredId.current) return;
+    restoredId.current = restored.id;
+    const text = description === "" ? restored.text : `${description}\n${restored.text}`;
+    nextCaret.current = text.length;
+    write(text, text.length);
+    textarea.current?.focus();
+    // Only a new message taken back writes; typing must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored]);
 
   function write(text: string, at: number) {
     setDescription(text);

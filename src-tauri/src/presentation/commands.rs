@@ -487,6 +487,14 @@ pub fn recovered_task_count(runner: State<'_, Arc<OfficeRunner>>) -> usize {
     runner.recovered_count()
 }
 
+#[tauri::command]
+pub async fn send_task_now(
+    runner: State<'_, Arc<OfficeRunner>>,
+    task_id: Uuid,
+) -> Result<(), CommandError> {
+    Ok(runner.send_now(TaskId(task_id))?)
+}
+
 #[tauri::command(async)]
 pub fn cancel_all_tasks(runner: State<'_, Arc<OfficeRunner>>) -> Result<(), CommandError> {
     Ok(runner.cancel_all()?)
