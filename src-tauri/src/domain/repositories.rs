@@ -177,8 +177,15 @@ pub trait ReviewRepository {
 }
 
 pub trait UsageRepository {
-    /// Records what a turn spent, dated now.
-    fn record_spend(&self, seat: Seat, spends: &[TokenSpend]) -> Result<(), RepositoryError>;
+    /// Records what a turn of the task spent, dated now.
+    fn record_spend(
+        &self,
+        seat: Seat,
+        task_id: TaskId,
+        spends: &[TokenSpend],
+    ) -> Result<(), RepositoryError>;
+    /// What the task spent, summed by model.
+    fn spends_of_task(&self, task_id: TaskId) -> Result<Vec<TokenSpend>, RepositoryError>;
     /// Summed by day, project, agent and model. `days` counts back from now; `None` reads
     /// everything. Days begin at midnight `utc_offset_minutes` away from UTC.
     fn daily_spends(

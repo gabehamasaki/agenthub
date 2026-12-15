@@ -988,7 +988,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             .await;
         let spends =
             std::mem::take(&mut *listener.spends.lock().expect("a handoff update panicked"));
-        self.store.record_spend(seat, &spends)?;
+        self.store.record_spend(seat, task_id, &spends)?;
         let note = listener.note().trim().to_owned();
         if !matches!(outcome, Ok(TurnOutcome::Completed))
             || cancel.is_cancelled()
@@ -1238,7 +1238,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnRecorder<S, R, E> {
                 }
                 Ok(())
             }
-            TurnUpdate::TokensSpent(spends) => self.runner.store.record_spend(self.seat, &spends),
+            TurnUpdate::TokensSpent(spends) => {
+                self.runner
+                    .store
+                    .record_spend(self.seat, self.task_id, &spends)
+            }
             TurnUpdate::SessionCost(micros) => {
                 self.runner.events.session_cost_changed(self.seat, micros);
                 Ok(())

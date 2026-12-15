@@ -8,6 +8,8 @@ export type ReportedTask = Task & {
   agentName: string | null;
   roleTitle: string | null;
   entries: Entry[];
+  /** Estimated, in millionths of a dollar. `null` when nothing was spent or a model has no price. */
+  costMicros: number | null;
 };
 
 export const cycleReportKey = (taskId: string) => ["cycle-report", taskId];
