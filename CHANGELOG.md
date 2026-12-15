@@ -16,6 +16,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Revisão: o botão "Commitar tudo" não faz mais `git add --all` na pasta do projeto. Você marca os arquivos que entram no commit (todos vêm marcados) e os protegidos aparecem bloqueados (#174).
 
+## [1.29.1] - 2026-12-15
+
+### Corrigido
+
+- A ata da reunião não aparece mais duas vezes: some do chat como "Resumo da rodada" e fica só no cartão "Ata da reunião".
+
 ## [1.29.0] - 2026-12-15
 
 ### Adicionado

@@ -33,7 +33,8 @@ export function MeetingChat({ meeting, projectId, people, onOpenDocument }: Meet
   const close = useCloseMeeting(projectId, meeting.id);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const said = messages.data ?? [];
+  // The minutes are stored as the CEO's last message too; they show once, in their own card.
+  const said = (messages.data ?? []).filter(({ body }) => !meeting.minutes || body.trim() !== meeting.minutes.trim());
   const ceo = people.find(({ isCeo }) => isCeo);
   const guests = meeting.participantIds.flatMap((id) => people.find((person) => person.id === id) ?? []);
   const last = said.at(-1);
