@@ -16,6 +16,7 @@ pub struct Project {
     /// `None` until the CEO or the user describes the project.
     brief: Option<ProjectBrief>,
     /// The user trusts whoever works here: nobody asks for permission.
+    /// New projects start trusted, since asking stalls the work the user left running.
     allows_everything: bool,
 }
 
@@ -89,7 +90,7 @@ impl Project {
             name.to_owned(),
             path,
             None,
-            false,
+            true,
         ))
     }
 
@@ -174,6 +175,13 @@ mod tests {
             ProjectBrief::new(" ", "x", &tags),
             Err(BriefError::BlankKind)
         );
+    }
+
+    #[test]
+    fn a_new_project_allows_everything() {
+        let path = std::env::temp_dir().join("agenthub");
+        let project = create("AgentHub", path.to_str().unwrap()).unwrap();
+        assert!(project.allows_everything());
     }
 
     #[test]
