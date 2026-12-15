@@ -11,6 +11,7 @@ use super::{
         AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
         MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
         ProjectDto, PromptDto, ProposalDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -28,11 +29,12 @@ use crate::{
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            ProposalRepository, TaskRepository, TeamRepository,
+            ProposalRepository, TaskRepository, TeamRepository, WorkItemRepository,
         },
         seat::Seat,
         task::TaskId,
         team::TeamId,
+        work_item::WorkItemId,
     },
     infrastructure::{
         acp::AcpRuntime,
@@ -538,4 +540,38 @@ fn report_download(app: AppHandle) -> impl Fn(DownloadProgress) + Send + Sync + 
             eprintln!("could not emit voice-download: {error}");
         }
     }
+}
+
+#[tauri::command(async)]
+pub fn list_work_items(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<WorkItemDto>, CommandError> {
+    let items = database.work_items_of(ProjectId(project_id))?;
+    Ok(items.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn create_work_item(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    draft: WorkItemDraftInput,
+) -> Result<WorkItemDto, CommandError> {
+    let item = application::work_items::create_work_item(
+        &**database,
+        ProjectId(project_id),
+        None,
+        draft.into(),
+    )?;
+    Ok((&item).into())
+}
+
+#[tauri::command(async)]
+pub fn edit_work_item(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: Uuid,
+    edit: WorkItemEditInput,
+) -> Result<WorkItemDto, CommandError> {
+    let item = application::work_items::edit_work_item(&**database, WorkItemId(id), edit.into())?;
+    Ok((&item).into())
 }

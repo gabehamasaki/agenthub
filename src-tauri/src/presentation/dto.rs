@@ -9,9 +9,10 @@ use crate::{
         },
         prompts::{CurrentPrompt, PromptKind},
         team_choice::TeamChoice,
+        work_items::{WorkItemDraft, WorkItemEdit},
     },
     domain::{
-        agent::{Agent, AgentProfile, ModelChoice, Provider},
+        agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
         conversation::{Entry, EntryContent, ToolKind, ToolStatus},
         hiring::{Candidate, NewMember, Proposal},
@@ -21,6 +22,7 @@ use crate::{
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
         voice::Voice,
+        work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
     infrastructure::voice::DownloadProgress,
 };
@@ -730,6 +732,143 @@ impl From<CurrentPrompt> for PromptDto {
             placeholders: prompt.placeholders,
             text,
             is_edited,
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkItemDto {
+    id: Uuid,
+    project_id: Uuid,
+    number: u32,
+    kind: WorkItemKindDto,
+    title: String,
+    description: String,
+    status: WorkItemStatusDto,
+    parent_id: Option<Uuid>,
+    assignee_id: Option<Uuid>,
+    /// Absent when the user created it.
+    reporter_id: Option<Uuid>,
+}
+
+impl From<&WorkItem> for WorkItemDto {
+    fn from(item: &WorkItem) -> Self {
+        Self {
+            id: item.id().0,
+            project_id: item.project_id().0,
+            number: item.number(),
+            kind: item.kind().into(),
+            title: item.title().to_owned(),
+            description: item.description().to_owned(),
+            status: item.status().into(),
+            parent_id: item.parent_id().map(|id| id.0),
+            assignee_id: item.assignee_id().map(|id| id.0),
+            reporter_id: item.reporter_id().map(|id| id.0),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkItemKindDto {
+    Epic,
+    Story,
+    Task,
+    Subtask,
+    Bug,
+}
+
+impl From<WorkItemKind> for WorkItemKindDto {
+    fn from(kind: WorkItemKind) -> Self {
+        match kind {
+            WorkItemKind::Epic => Self::Epic,
+            WorkItemKind::Story => Self::Story,
+            WorkItemKind::Task => Self::Task,
+            WorkItemKind::Subtask => Self::Subtask,
+            WorkItemKind::Bug => Self::Bug,
+        }
+    }
+}
+
+impl From<WorkItemKindDto> for WorkItemKind {
+    fn from(kind: WorkItemKindDto) -> Self {
+        match kind {
+            WorkItemKindDto::Epic => Self::Epic,
+            WorkItemKindDto::Story => Self::Story,
+            WorkItemKindDto::Task => Self::Task,
+            WorkItemKindDto::Subtask => Self::Subtask,
+            WorkItemKindDto::Bug => Self::Bug,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkItemStatusDto {
+    Todo,
+    InProgress,
+    Done,
+}
+
+impl From<WorkItemStatus> for WorkItemStatusDto {
+    fn from(status: WorkItemStatus) -> Self {
+        match status {
+            WorkItemStatus::Todo => Self::Todo,
+            WorkItemStatus::InProgress => Self::InProgress,
+            WorkItemStatus::Done => Self::Done,
+        }
+    }
+}
+
+impl From<WorkItemStatusDto> for WorkItemStatus {
+    fn from(status: WorkItemStatusDto) -> Self {
+        match status {
+            WorkItemStatusDto::Todo => Self::Todo,
+            WorkItemStatusDto::InProgress => Self::InProgress,
+            WorkItemStatusDto::Done => Self::Done,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkItemDraftInput {
+    kind: WorkItemKindDto,
+    title: String,
+    description: String,
+    parent_id: Option<Uuid>,
+    assignee_id: Option<Uuid>,
+}
+
+impl From<WorkItemDraftInput> for WorkItemDraft {
+    fn from(input: WorkItemDraftInput) -> Self {
+        Self {
+            kind: input.kind.into(),
+            title: input.title,
+            description: input.description,
+            parent_id: input.parent_id.map(WorkItemId),
+            assignee_id: input.assignee_id.map(AgentId),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkItemEditInput {
+    title: String,
+    description: String,
+    status: WorkItemStatusDto,
+    assignee_id: Option<Uuid>,
+}
+
+impl From<WorkItemEditInput> for WorkItemEdit {
+    fn from(input: WorkItemEditInput) -> Self {
+        Self {
+            title: input.title,
+            description: input.description,
+            status: input.status.into(),
+            assignee_id: input.assignee_id.map(AgentId),
         }
     }
 }
