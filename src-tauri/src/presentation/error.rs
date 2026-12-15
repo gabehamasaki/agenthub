@@ -27,7 +27,7 @@ use crate::{
         team::TeamError,
         work_item::WorkItemError,
     },
-    infrastructure::{cli_installer::InstallError, voice::VoiceError},
+    infrastructure::{cli_installer::InstallError, git::GitError, voice::VoiceError},
 };
 
 /// The frontend translates `code`; `detail` carries the technical cause.
@@ -53,6 +53,10 @@ impl CommandError {
 
     pub fn home_not_found(error: &tauri::Error) -> Self {
         Self::new("homeNotFound", error)
+    }
+
+    pub fn project_not_found() -> Self {
+        Self::new("projectNotFound", &"project not found")
     }
 
     pub fn agent_not_found() -> Self {
@@ -98,6 +102,12 @@ impl From<ReadAloudError> for CommandError {
             ReadAloudError::Speech(SpeechError::Failed(_)) => Self::new("voiceFailed", &error),
             ReadAloudError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<GitError> for CommandError {
+    fn from(error: GitError) -> Self {
+        Self::new("gitFailure", &error)
     }
 }
 
