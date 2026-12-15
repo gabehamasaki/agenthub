@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
+
 ### Alterado
 
 - Pedidos de colegas que chegam enquanto o agente trabalha agora aparecem na fila acima da caixa de mensagem ("Pedido de Fulana: …"), com "Enviar agora" e apagar, em vez de aparecerem soltos no fim da conversa. Quando o agente começa a ler o pedido, ele passa para a conversa.
