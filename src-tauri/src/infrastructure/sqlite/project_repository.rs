@@ -104,9 +104,8 @@ fn read_project(row: &Row) -> rusqlite::Result<Project> {
         .transpose()
         .map_err(|error| invalid_column(4, error))?;
     let permissions: String = row.get(6)?;
-    let permissions = read_permissions(&permissions).ok_or_else(|| {
-        invalid_column(6, format!("unknown permissions: {permissions}"))
-    })?;
+    let permissions = read_permissions(&permissions)
+        .ok_or_else(|| invalid_column(6, format!("unknown permissions: {permissions}")))?;
     Ok(Project::restore(
         ProjectId(parse_uuid(0, &id)?),
         TeamId(parse_uuid(1, &team_id)?),
