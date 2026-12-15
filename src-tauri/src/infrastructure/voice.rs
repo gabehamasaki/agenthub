@@ -3,7 +3,10 @@ use std::{
     io::{self, Read, Write},
     path::{Path, PathBuf},
     process::Stdio,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use tokio::{io::AsyncWriteExt, process::Command};
@@ -177,6 +180,10 @@ pub struct VoiceKit {
     /// Loading Whisper takes a moment, so it stays in memory after the first dictation.
     whisper: Mutex<Option<Arc<WhisperContext>>>,
     installing: tokio::sync::Mutex<()>,
+    /// Whisper uses every core it is given, so two runs at once make each other crawl.
+    running: tokio::sync::Mutex<()>,
+    /// Set while the final text waits for its turn, so a draft still running gives it up.
+    finishing: Arc<AtomicBool>,
 }
 
 impl VoiceKit {
@@ -185,6 +192,8 @@ impl VoiceKit {
             folder,
             whisper: Mutex::default(),
             installing: tokio::sync::Mutex::default(),
+            running: tokio::sync::Mutex::default(),
+            finishing: Arc::default(),
         }
     }
 
@@ -241,31 +250,30 @@ impl VoiceKit {
 
     /// `audio` is mono, at 16 kHz.
     pub async fn transcribe(&self, audio: Vec<f32>) -> Result<String, VoiceError> {
-        let beam_search = SamplingStrategy::BeamSearch {
-            beam_size: 5,
-            patience: -1.0,
-        };
-        self.run_whisper(audio, beam_search, threads()).await
+        self.finishing.store(true, Ordering::Relaxed);
+        let _running = self.running.lock().await;
+        self.finishing.store(false, Ordering::Relaxed);
+        self.run_whisper(audio, threads(), None).await
     }
 
     /// A quick guess at the recording so far, shown while the user is still speaking. Only the
     /// last 30 seconds are read, so each guess takes about the same time however long the user
     /// talks.
     pub async fn transcribe_draft(&self, mut audio: Vec<f32>) -> Result<String, VoiceError> {
+        // A guess made while another run is busy would only slow that one down.
+        let Ok(_running) = self.running.try_lock() else {
+            return Err(VoiceError::NothingHeard);
+        };
         audio.drain(..audio.len().saturating_sub(DRAFT_SAMPLES));
-        self.run_whisper(
-            audio,
-            SamplingStrategy::Greedy { best_of: 1 },
-            draft_threads(),
-        )
-        .await
+        self.run_whisper(audio, draft_threads(), Some(Arc::clone(&self.finishing)))
+            .await
     }
 
     async fn run_whisper(
         &self,
         mut audio: Vec<f32>,
-        strategy: SamplingStrategy,
         threads: i32,
+        give_up: Option<Arc<AtomicBool>>,
     ) -> Result<String, VoiceError> {
         let context = self.whisper()?;
         // Whisper skips anything under a second, so a quick "sim" would come back as nothing heard.
@@ -274,7 +282,7 @@ impl VoiceKit {
             let mut state = context
                 .create_state()
                 .map_err(|error| VoiceError::Engine(error.to_string()))?;
-            let mut params = FullParams::new(strategy);
+            let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
             params.set_language(Some("pt"));
             params.set_initial_prompt(DICTATION_PROMPT);
             params.set_n_threads(threads);
@@ -283,6 +291,12 @@ impl VoiceKit {
             params.set_print_timestamps(false);
             params.set_suppress_blank(true);
             params.set_no_context(true);
+            // Without this, a segment that looks wrong is decoded again up to five times, which on
+            // a slow processor can take minutes.
+            params.set_temperature_inc(0.0);
+            if let Some(give_up) = give_up {
+                params.set_abort_callback_safe(move || give_up.load(Ordering::Relaxed));
+            }
             state
                 .full(params, &audio)
                 .map_err(|error| VoiceError::Engine(error.to_string()))?;
