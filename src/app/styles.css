@@ -2221,13 +2221,6 @@ small {
   padding: 0;
 }
 
-.prompts-toggle {
-  align-self: center;
-}
-
-.prompts-toggle[aria-pressed="true"] {
-  background: var(--bar);
-}
 
 .popover {
   position: fixed;
@@ -3683,4 +3676,80 @@ dialog.window:not([open]) {
 
 .review-send select {
   padding: 4px;
+}
+
+.settings-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-top: auto;
+  padding: 0;
+}
+
+.settings-button[aria-pressed="true"] {
+  background: var(--lamp);
+  border-bottom-color: var(--lamp-shade);
+  color: var(--on-lamp);
+}
+
+.settings-button[data-update]::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line);
+  background: var(--danger);
+}
+
+.settings {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 19px;
+}
+
+.settings-tabs {
+  flex: none;
+  min-height: 0;
+}
+
+.settings-general,
+.whats-new {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+  overflow-y: auto;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.whats-new .window-title small {
+  margin-left: 8px;
+  font: 400 14px/1 var(--body, inherit);
+  opacity: 0.7;
+}
+
+.current-version {
+  float: right;
+  font: 600 13px/1.6 var(--body, inherit);
+  color: var(--lamp-shade);
+}
+
+.settings-general > .window,
+.whats-new > .window {
+  flex: none;
 }

@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Configurações no canto inferior esquerdo, com o tema, a versão e a atualização, as novidades de cada versão (o changelog), os prompts e o uso. Ao abrir o app numa versão nova, as novidades aparecem sozinhas.
+
 ### Corrigido
 
 - O ditado não trava mais depois de parar a gravação.

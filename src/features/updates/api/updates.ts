@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { getVersion } from "@tauri-apps/api/app";
 import { callCommand } from "../../../lib/tauri";
 
 const MINUTE = 60 * 1000;
@@ -24,4 +25,9 @@ export function useAvailableUpdate() {
 /** Never resolves on success: the app closes and opens the new version. */
 export function useInstallUpdate() {
   return useMutation({ mutationFn: () => callCommand<null>("install_update") });
+}
+
+/** The version running now. */
+export function useAppVersion() {
+  return useQuery({ queryKey: ["app-version"], queryFn: getVersion, staleTime: Infinity });
 }
