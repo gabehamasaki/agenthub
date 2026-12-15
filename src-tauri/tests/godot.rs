@@ -4,7 +4,8 @@ use agenthub_lib::{
     application::{
         create_project::create_project,
         godot::{
-            GodotError, SceneRequest, godot_status, run_scene, run_tests, set_godot_executable,
+            GodotError, SceneRequest, godot_status, run_scene, run_tests, scene_tree,
+            set_godot_executable,
         },
         ports::{GodotOutput, GodotRun, GodotRunner},
         team_choice::TeamChoice,
@@ -212,4 +213,31 @@ fn the_real_runner_reads_the_log_and_kills_a_godot_that_does_not_quit() {
         .unwrap();
     assert!(hung.timed_out);
     assert_eq!(hung.exit_code, None);
+}
+
+#[test]
+fn reads_the_tree_of_a_scene_without_running_godot() {
+    let (_dir, db, project) = godot_game(true, None);
+    let scene = project.path().join("game/tests/ok.tscn");
+    std::fs::write(
+        &scene,
+        "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node2D\"]\n\n[node name=\"Hero\" type=\"Sprite2D\" parent=\".\"]\nz_index = 2\n",
+    )
+    .unwrap();
+
+    let tree = scene_tree(&db, &project, "tests/ok.tscn", None).unwrap();
+    assert!(
+        tree.contains("2 nodes") && tree.contains("  Hero (Sprite2D)"),
+        "{tree}"
+    );
+    let hero = scene_tree(&db, &project, "res://tests/ok.tscn", Some("Hero")).unwrap();
+    assert!(hero.contains("z_index = 2"), "{hero}");
+    assert!(scene_tree(&db, &project, "tests/ok.png", None).is_err());
+
+    let (_dir, db, project) = godot_game(false, None);
+    assert!(
+        scene_tree(&db, &project, "tests/ok.tscn", None)
+            .unwrap_err()
+            .contains("plugin is off")
+    );
 }

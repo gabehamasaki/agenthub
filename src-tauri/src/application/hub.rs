@@ -63,6 +63,7 @@ const COMMENT_WORK_ITEM: &str = "comment_work_item";
 const ASK_APPROVAL: &str = "ask_approval";
 const GODOT_RUN_SCENE: &str = "godot_run_scene";
 const GODOT_RUN_TESTS: &str = "godot_run_tests";
+const GODOT_SCENE_TREE: &str = "godot_scene_tree";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -89,6 +90,7 @@ pub const TOOL_NAMES: &[&str] = &[
     UPDATE_TEAM_MEMBER,
     GODOT_RUN_SCENE,
     GODOT_RUN_TESTS,
+    GODOT_SCENE_TREE,
 ];
 
 pub struct HubTool {
@@ -320,6 +322,11 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             GODOT_RUN_TESTS => {
                 self.godot_run_tests(&project, read_arguments(arguments)?)
                     .await
+            }
+            GODOT_SCENE_TREE => {
+                let input: GodotSceneTreeInput = read_arguments(arguments)?;
+                godot::scene_tree(&*self.store, &project, &input.scene, input.node.as_deref())
+                    .map_err(HubError::Refused)
             }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
             RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
@@ -1492,13 +1499,19 @@ struct GodotRunSceneInput {
 }
 
 #[derive(Deserialize)]
+struct GodotSceneTreeInput {
+    scene: String,
+    node: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct GodotRunTestsInput {
     folder: Option<String>,
     frames: Option<u32>,
     timeout_seconds: Option<u64>,
 }
 
-fn godot_tools() -> [HubTool; 2] {
+fn godot_tools() -> [HubTool; 3] {
     let limits = json!({
         "frames": {
             "type": "integer",
@@ -1550,6 +1563,30 @@ fn godot_tools() -> [HubTool; 2] {
                     "frames": limits["frames"],
                     "timeout_seconds": limits["timeout_seconds"],
                 },
+            }),
+        },
+        HubTool {
+            name: GODOT_SCENE_TREE,
+            description: "Shows the nodes of a text scene (.tscn) of the Godot game as a tree: \
+                          name, type, script, instanced scene and groups of each node, and the \
+                          signal connections. With `node` it shows that node's properties \
+                          instead. It reads the file, so it is instant and does not run Godot: \
+                          use it instead of opening the .tscn to find a node, its script or how \
+                          it is set up."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "scene": {
+                        "type": "string",
+                        "description": "res://path/to/scene.tscn, or the path without res://",
+                    },
+                    "node": {
+                        "type": "string",
+                        "description": "A node's path from the root (Player/Sprite; . is the root): shows its properties",
+                    },
+                },
+                "required": ["scene"],
             }),
         },
     ]
