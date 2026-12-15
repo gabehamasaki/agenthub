@@ -34,6 +34,12 @@ React (canvas + painéis) ⇄ comandos/eventos Tauri ⇄ Rust ⇄ ACP via stdio 
 - No chat, `/` abre a lista de skills que aquele guaxinim pode usar e `@` busca arquivos do projeto pelo caminho (até 30, os mais curtos primeiro). As CLIs tomam uma mensagem que começa com `/` por um comando delas, então o app manda antes da mensagem uma linha com as skills pedidas.
 - As instruções de cada guaxinim listam as skills que ele pode usar. Ele lê o passo a passo pela ferramenta `use_skill`, então a versão editada vale na próxima vez que ele a pedir. Onboarding e contratação são só do CEO.
 
+### Skills, plugins e MCP das CLIs
+- As CLIs já carregam o que o usuário instalou nelas: o adaptador do Claude lê as configurações de usuário, projeto e local. O app só lê os mesmos arquivos para mostrar o que cada guaxinim tem, com `list_cli_extensions`.
+- **Claude:** skills em `~/.claude/skills` e `.claude/skills`, comandos em `commands/` (contam como skills), plugins de `~/.claude/plugins/installed_plugins.json` ligados em `enabledPlugins` (usuário < projeto < local), e MCP de `~/.claude.json` (usuário e do projeto), `.mcp.json` e dos plugins.
+- **Antigravity:** skills em `.agents/skills`, `~/.gemini/config/skills`, `~/.agents/skills`, `~/.gemini/antigravity-cli/skills` e `~/.gemini/skills`, plugins em `~/.gemini/config/plugins` (com as skills deles) e MCP em `~/.gemini/config/mcp_config.json`.
+- Com o mesmo nome, vale o primeiro, na ordem acima. Um arquivo que existe mas não abre (JSON quebrado, sem permissão) é listado como ilegível, e o resto continua aparecendo.
+
 ### Harness de contexto (ciclo de sessões)
 Evita que o contexto cresça sem limite, limpando-o como se abrisse novos chats.
 

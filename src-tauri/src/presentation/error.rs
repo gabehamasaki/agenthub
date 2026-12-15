@@ -3,6 +3,7 @@ use serde::Serialize;
 use crate::{
     application::{
         change_team::ChangeTeamError,
+        cli_extensions::CliExtensionsError,
         create_agent::CreateAgentError,
         create_ceo::CreateCeoError,
         create_project::CreateProjectError,
@@ -48,6 +49,10 @@ impl CommandError {
 impl CommandError {
     pub fn invalid_audio() -> Self {
         Self::new("invalidAudio", &"the recording is not 32-bit floats")
+    }
+
+    pub fn home_not_found(error: &tauri::Error) -> Self {
+        Self::new("homeNotFound", error)
     }
 
     pub fn agent_not_found() -> Self {
@@ -247,6 +252,15 @@ impl From<PromptError> for CommandError {
             PromptError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<CliExtensionsError> for CommandError {
+    fn from(error: CliExtensionsError) -> Self {
+        match error {
+            CliExtensionsError::ProjectNotFound => Self::new("projectNotFound", &error),
+            CliExtensionsError::Repository(error) => error.into(),
+        }
     }
 }
 
