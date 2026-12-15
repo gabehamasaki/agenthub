@@ -22,6 +22,8 @@ pub struct Project {
     resumes_after_limit: bool,
     /// Whether the CEO reports on the board to the user from time to time.
     ceo_updates: bool,
+    /// Share of the context limit at which an idle agent swaps its chat for a note. 0: never.
+    idle_renewal_percent: u8,
 }
 
 /// What the agents of a project may do without asking the user.
@@ -92,6 +94,8 @@ pub enum ProjectError {
 }
 
 impl Project {
+    pub const DEFAULT_IDLE_RENEWAL_PERCENT: u8 = 25;
+
     pub fn create(name: &str, path: PathBuf, team_id: TeamId) -> Result<Self, ProjectError> {
         let name = name.trim();
         if name.is_empty() {
@@ -129,6 +133,7 @@ impl Project {
             cycle_cost_cap_micros: None,
             resumes_after_limit: true,
             ceo_updates: true,
+            idle_renewal_percent: Self::DEFAULT_IDLE_RENEWAL_PERCENT,
         }
     }
 
@@ -160,6 +165,20 @@ impl Project {
 
     pub fn set_ceo_updates(&mut self, on: bool) {
         self.ceo_updates = on;
+    }
+
+    #[must_use]
+    pub fn with_idle_renewal_percent(mut self, percent: u8) -> Self {
+        self.idle_renewal_percent = percent.min(100);
+        self
+    }
+
+    pub fn set_idle_renewal_percent(&mut self, percent: u8) {
+        self.idle_renewal_percent = percent.min(100);
+    }
+
+    pub fn idle_renewal_percent(&self) -> u8 {
+        self.idle_renewal_percent
     }
 
     pub fn ceo_updates(&self) -> bool {
