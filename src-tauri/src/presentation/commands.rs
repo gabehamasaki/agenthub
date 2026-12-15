@@ -38,7 +38,7 @@ use crate::{
         seat::Seat,
         task::TaskId,
         team::TeamId,
-        work_item::WorkItemId,
+        work_item::{WorkItem, WorkItemId, WorkItemStatus},
     },
     infrastructure::{
         acp::AcpRuntime,
@@ -780,9 +780,10 @@ pub fn list_work_items(
     Ok(items.iter().map(Into::into).collect())
 }
 
-#[tauri::command(async)]
-pub fn create_work_item(
+#[tauri::command]
+pub async fn create_work_item(
     database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
     project_id: Uuid,
     draft: WorkItemDraftInput,
 ) -> Result<WorkItemDto, CommandError> {
@@ -792,15 +793,54 @@ pub fn create_work_item(
         None,
         draft.into(),
     )?;
+    let item = start_if_assigned(&database, &runner, item)?;
     Ok((&item).into())
 }
 
-#[tauri::command(async)]
-pub fn edit_work_item(
+#[tauri::command]
+pub async fn edit_work_item(
     database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
     id: Uuid,
     edit: WorkItemEditInput,
 ) -> Result<WorkItemDto, CommandError> {
     let item = application::work_items::edit_work_item(&**database, WorkItemId(id), edit.into())?;
+    let item = start_if_assigned(&database, &runner, item)?;
     Ok((&item).into())
+}
+
+/// A to-do card that has an owner is work for them, so they start it without being asked.
+fn start_if_assigned(
+    database: &Arc<SqliteDatabase>,
+    runner: &Arc<OfficeRunner>,
+    item: WorkItem,
+) -> Result<WorkItem, CommandError> {
+    let Some(assignee_id) = item
+        .assignee_id()
+        .filter(|_| item.status() == WorkItemStatus::Todo)
+    else {
+        return Ok(item);
+    };
+    let description = format!(
+        "{}\n\nEste é o card #{} do quadro, \"{}\".",
+        item.description(),
+        item.number(),
+        item.title()
+    );
+    let seat = Seat {
+        project_id: item.project_id(),
+        agent_id: assignee_id,
+    };
+    runner.assign_task(seat, description.trim())?;
+    let edit = application::work_items::WorkItemEdit {
+        title: item.title().to_owned(),
+        description: item.description().to_owned(),
+        status: WorkItemStatus::InProgress,
+        assignee_id: Some(assignee_id),
+    };
+    Ok(application::work_items::edit_work_item(
+        &**database,
+        item.id(),
+        edit,
+    )?)
 }

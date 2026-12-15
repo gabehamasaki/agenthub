@@ -99,6 +99,11 @@ impl Delegation for RecordedEvents {
         self.0.lock().unwrap().push("delegation");
         Ok(())
     }
+
+    fn start_task(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
+        self.0.lock().unwrap().push("start");
+        Ok(())
+    }
 }
 
 struct Office {
@@ -564,7 +569,6 @@ async fn managers_plan_on_the_board_and_pass_cards_on() {
         "title": "Pagar com Pix",
         "description": "QR code na tela.",
         "parent": 1,
-        "assignee": "Zeca",
     });
     office
         .call(&office.ceo, "create_work_item", story)
@@ -710,4 +714,28 @@ async fn the_ceo_switches_the_model_of_someone_within_what_the_cli_lists() {
         .unwrap();
     assert_eq!(zeca().profile().provider, Provider::Antigravity);
     assert_eq!(zeca().profile().model, None);
+}
+
+#[tokio::test]
+async fn a_card_assigned_to_someone_else_puts_them_to_work() {
+    let office = Office::open(true);
+    let own = json!({ "kind": "task", "title": "Meu", "assignee": "Bento" });
+    office
+        .call(&office.ceo, "create_work_item", own)
+        .await
+        .unwrap();
+    let theirs = json!({ "kind": "task", "title": "Testes", "assignee": "Zeca" });
+    office
+        .call(&office.ceo, "create_work_item", theirs)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        *office.events.0.lock().unwrap(),
+        ["work item", "work item", "start", "work item"]
+    );
+    let list = office
+        .call(&office.ceo, "list_work_items", json!({ "number": 2 }))
+        .await;
+    assert!(list.unwrap().contains("in_progress"));
 }

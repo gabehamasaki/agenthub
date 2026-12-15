@@ -103,6 +103,9 @@ pub trait Delegation: Send + Sync {
         to: AgentId,
         description: &str,
     ) -> Result<(), TaskRunnerError>;
+
+    /// Queues a task for someone without waiting on it: nobody gets the result back.
+    fn start_task(&self, seat: Seat, description: &str) -> Result<(), TaskRunnerError>;
 }
 
 pub struct Hub<S, A, M, E> {
@@ -243,8 +246,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         })?;
         let item = self.take_work_item(project, number, assignee)?;
         let description = format!(
-            "{}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com update_work_item quando \
-             terminar.",
+            "{}\n\nEste é o card #{} do quadro, \"{}\".",
             input.task,
             item.number(),
             item.title()
@@ -516,6 +518,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         let item = create_work_item(&*self.store, project.id(), Some(agent.id()), draft)
             .map_err(refuse_work_item)?;
         self.events.work_item_changed(&item);
+        let item = self.start_if_assigned(agent, project, item)?;
         Ok(format!("Created card #{}.", item.number()))
     }
 
@@ -557,7 +560,49 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         };
         let item = edit_work_item(&*self.store, item.id(), edit).map_err(refuse_work_item)?;
         self.events.work_item_changed(&item);
+        let item = self.start_if_assigned(agent, project, item)?;
         Ok(format!("Updated card #{}.", item.number()))
+    }
+
+    /// A card to do that belongs to someone else is work for them: they take it without waiting
+    /// to be asked, in parallel with everyone else. Cards you keep for yourself stay as they are.
+    fn start_if_assigned(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        item: WorkItem,
+    ) -> Result<WorkItem, HubError> {
+        let Some(assignee_id) = item.assignee_id().filter(|id| *id != agent.id()) else {
+            return Ok(item);
+        };
+        if item.status() != WorkItemStatus::Todo {
+            return Ok(item);
+        }
+        let description = format!(
+            "{}\n\nEste é o card #{} do quadro, \"{}\".",
+            item.description(),
+            item.number(),
+            item.title()
+        );
+        let seat = Seat {
+            project_id: project.id(),
+            agent_id: assignee_id,
+        };
+        self.delegation
+            .start_task(seat, description.trim())
+            .map_err(|error| match error {
+                TaskRunnerError::Repository(error) => HubError::Repository(error),
+                error => HubError::Refused(error.to_string()),
+            })?;
+        let edit = WorkItemEdit {
+            title: item.title().to_owned(),
+            description: item.description().to_owned(),
+            status: WorkItemStatus::InProgress,
+            assignee_id: Some(assignee_id),
+        };
+        let item = edit_work_item(&*self.store, item.id(), edit).map_err(refuse_work_item)?;
+        self.events.work_item_changed(&item);
+        Ok(item)
     }
 
     async fn view_project(&self, agent: &Agent, project: &Project) -> Result<String, HubError> {
@@ -853,9 +898,12 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 3] {
         HubTool {
             name: CREATE_WORK_ITEM,
             description: "Adds a card to the board to plan work. Epics group stories, tasks and \
-                          bugs; a subtask splits a story, task or bug. A card does not start any \
-                          work: pass it on with delegate_task and its item. Write in the owner's \
-                          language."
+                          bugs; a subtask splits a story, task or bug. A card with no \
+                          assignee only plans. Giving a to-do card to someone else starts their work \
+                          on it right away, in parallel with the others, and moves it to \
+                          in_progress: do that only once the plan is approved, and do not also \
+                          delegate_task the same card. Use delegate_task when you need the result \
+                          back. Write in the owner's language."
                 .into(),
             input: json!({
                 "type": "object",

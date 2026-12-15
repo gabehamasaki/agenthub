@@ -1312,6 +1312,29 @@ pre {
   min-width: 0;
 }
 
+.zoom-controls {
+  position: absolute;
+  top: 16px;
+  /* The panel on the right covers the last 28px of the room. */
+  right: 44px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  background: var(--window);
+  box-shadow:
+    0 -3px var(--line),
+    0 3px var(--line),
+    -3px 0 var(--line),
+    3px 0 var(--line);
+}
+
+.zoom-controls .button {
+  min-width: 40px;
+  padding: 2px 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
 .room-canvas {
   position: absolute;
   inset: 0;
@@ -2298,6 +2321,12 @@ dialog.window:not([open]) {
   padding: 72px 24px 124px;
   overflow: auto;
   scrollbar-width: none;
+  cursor: grab;
+}
+
+.room[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .room-floor {
