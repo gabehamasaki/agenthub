@@ -5,7 +5,7 @@ use agenthub_lib::{
     domain::{
         agent::{AgentProfile, Provider},
         chat::{Chat, ContextUsage},
-        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+        conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure},
@@ -84,6 +84,11 @@ fn updating_an_entry_keeps_its_place_in_the_conversation() {
         kind: ToolKind::Execute,
         title: "cargo build".into(),
         status,
+        changes: vec![FileChange {
+            path: "/project/Cargo.toml".into(),
+            old_text: None,
+            new_text: "[package]".into(),
+        }],
     };
     let mut entries = vec![
         Entry::new(task.id(), EntryContent::ChatLost),

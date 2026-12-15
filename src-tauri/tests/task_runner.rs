@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, Mutex},
+    sync::{Arc, LazyLock, Mutex},
     time::Duration,
 };
 
@@ -23,7 +23,7 @@ use agenthub_lib::{
     domain::{
         agent::{Agent, AgentProfile, Provider},
         chat::ContextUsage,
-        conversation::{Entry, EntryContent, ToolKind, ToolStatus},
+        conversation::{Entry, EntryContent, FileChange, ToolKind, ToolStatus},
         project::{Project, ProjectId},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
@@ -85,6 +85,7 @@ impl ScriptedRuntime {
                     kind: None,
                     title: None,
                     status: None,
+                    changes: None,
                 });
                 let answer = observer.ask_permission(permission_question()).await;
                 assert_eq!(answer.as_deref(), Some("no"));
@@ -96,6 +97,12 @@ impl ScriptedRuntime {
         Ok(TurnOutcome::Completed)
     }
 }
+
+static CHANGE: LazyLock<FileChange> = LazyLock::new(|| FileChange {
+    path: "/project/src/lib.rs".into(),
+    old_text: Some("old".into()),
+    new_text: "new".into(),
+});
 
 fn is_handoff(prompt: &str) -> bool {
     prompt.starts_with("This chat is about to be replaced")
@@ -111,6 +118,7 @@ fn permission_question() -> PermissionQuestion {
         tool_kind: ToolKind::Execute,
         title: "mkdir docs".into(),
         detail: None,
+        changes: Vec::new(),
         options: vec![
             option("yes", PermissionKind::AllowOnce),
             option("no", PermissionKind::RejectOnce),
@@ -146,6 +154,7 @@ impl AgentRuntime for ScriptedRuntime {
             kind: (status == ToolStatus::Running).then_some(ToolKind::Execute),
             title: (status == ToolStatus::Running).then(|| "cargo test".into()),
             status: Some(status),
+            changes: (status == ToolStatus::Running).then(|| vec![CHANGE.clone()]),
         };
         match script {
             "wait" => {
@@ -335,7 +344,8 @@ async fn records_the_conversation_in_order() {
             EntryContent::Tool {
                 kind: ToolKind::Execute,
                 title: "cargo test".into(),
-                status: ToolStatus::Completed
+                status: ToolStatus::Completed,
+                changes: vec![CHANGE.clone()],
             },
             EntryContent::Text("Passou.".into()),
         ]
@@ -529,7 +539,8 @@ async fn cancels_running_waiting_and_queued_tasks() {
         [EntryContent::Tool {
             kind: ToolKind::Execute,
             title: "cargo test".into(),
-            status: ToolStatus::Failed
+            status: ToolStatus::Failed,
+            changes: vec![CHANGE.clone()],
         }]
     );
     assert!(matches!(

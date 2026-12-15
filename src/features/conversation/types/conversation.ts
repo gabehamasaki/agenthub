@@ -1,3 +1,4 @@
+import type { FileChange } from "../../../types/file-change";
 import type { ToolKind } from "../../../types/tool-kind";
 
 export type TaskFailure =
@@ -18,7 +19,13 @@ export type Task = {
 
 export type Entry = { id: string; projectId: string; agentId: string; taskId: string } & (
   | { kind: "text"; text: string }
-  | { kind: "tool"; toolKind: ToolKind; title: string; status: "running" | "completed" | "failed" }
+  | {
+      kind: "tool";
+      toolKind: ToolKind;
+      title: string;
+      status: "running" | "completed" | "failed";
+      changes: FileChange[];
+    }
   | { kind: "chatLost" }
   | { kind: "handoff"; note: string }
 );

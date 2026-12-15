@@ -63,6 +63,12 @@ function prompt(id, { sessionId, prompt: [{ text }] }) {
     return say(sessionId, "working");
   }
   if (text.startsWith("hub ")) return callHub(sessionId, text.slice(4), end);
+  if (text === "edit") {
+    const content = [{ type: "diff", path: "/project/a.txt", oldText: "old\n", newText: "new\n" }];
+    update(sessionId, { sessionUpdate: "tool_call", toolCallId: "call", title: "Edit a.txt", kind: "edit", status: "pending", content });
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "call", status: "completed", content: [] });
+    return end("end_turn");
+  }
   if (text.startsWith("permission")) {
     // "permission <name>" tells the name like Claude, "permission input <server> <tool>" like
     // Antigravity.
@@ -75,7 +81,13 @@ function prompt(id, { sessionId, prompt: [{ text }] }) {
       method: "session/request_permission",
       params: {
         sessionId,
-        toolCall: { toolCallId: "call", title: "Terminal", ...named, rawInput },
+        toolCall: {
+          toolCallId: "call",
+          title: "Terminal",
+          ...named,
+          rawInput,
+          content: name === "edit" ? [{ type: "diff", path: "/project/b.txt", newText: "hi\n" }] : [],
+        },
         options: [
           { optionId: "yes", name: "Allow", kind: "allow_once" },
           { optionId: "no", name: "Deny", kind: "reject_once" },

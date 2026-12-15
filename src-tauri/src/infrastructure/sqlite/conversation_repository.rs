@@ -1,8 +1,9 @@
 use rusqlite::{OptionalExtension, Row, params};
+use serde::{Deserialize, Serialize};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid, seat_params};
 use crate::domain::{
-    conversation::{Entry, EntryContent, EntryId, ToolKind, ToolStatus},
+    conversation::{Entry, EntryContent, EntryId, FileChange, ToolKind, ToolStatus},
     repositories::{ConversationRepository, RepositoryError},
     seat::Seat,
     task::TaskId,
@@ -16,28 +17,40 @@ impl ConversationRepository for SqliteDatabase {
                 kind,
                 title,
                 status,
+                changes,
             } => (
                 "tool",
                 title.as_str(),
-                Some((tool_kind_text(*kind), tool_status_text(*status))),
+                Some((
+                    tool_kind_text(*kind),
+                    tool_status_text(*status),
+                    changes_text(changes),
+                )),
             ),
             EntryContent::ChatLost => ("chat_lost", "", None),
             EntryContent::Handoff(note) => ("handoff", note.as_str(), None),
         };
+        let (tool_kind, tool_status, tool_changes) = match tool {
+            Some((kind, status, changes)) => (Some(kind), Some(status), changes),
+            None => (None, None, None),
+        };
         self.connection().execute(
-            "INSERT INTO conversation_entries (id, task_id, kind, content, tool_kind, tool_status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO conversation_entries
+                 (id, task_id, kind, content, tool_kind, tool_status, tool_changes)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT (id) DO UPDATE SET
                  content = excluded.content,
                  tool_kind = excluded.tool_kind,
-                 tool_status = excluded.tool_status",
+                 tool_status = excluded.tool_status,
+                 tool_changes = excluded.tool_changes",
             params![
                 entry.id.0.to_string(),
                 entry.task_id.0.to_string(),
                 kind,
                 content,
-                tool.map(|(kind, _)| kind),
-                tool.map(|(_, status)| status),
+                tool_kind,
+                tool_status,
+                tool_changes,
             ],
         )?;
         Ok(())
@@ -47,7 +60,7 @@ impl ConversationRepository for SqliteDatabase {
         let connection = self.connection();
         let mut statement = connection.prepare(
             "SELECT entry.id, entry.task_id, entry.kind, entry.content, entry.tool_status,
-                    entry.tool_kind
+                    entry.tool_kind, entry.tool_changes
              FROM conversation_entries AS entry
              JOIN tasks AS task ON task.id = entry.task_id
              WHERE task.project_id = ?1 AND task.assignee_id = ?2
@@ -85,6 +98,7 @@ fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
             kind: read_tool_kind(row)?,
             title: row.get(3)?,
             status: read_tool_status(row)?,
+            changes: read_changes(row)?,
         },
         "chat_lost" => EntryContent::ChatLost,
         "handoff" => EntryContent::Handoff(row.get(3)?),
@@ -95,6 +109,46 @@ fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
         task_id: TaskId(parse_uuid(1, &task_id)?),
         content,
     })
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredChange {
+    path: String,
+    old_text: Option<String>,
+    new_text: String,
+}
+
+/// `None` keeps calls without changes as small as before.
+fn changes_text(changes: &[FileChange]) -> Option<String> {
+    if changes.is_empty() {
+        return None;
+    }
+    let stored: Vec<_> = changes
+        .iter()
+        .map(|change| StoredChange {
+            path: change.path.clone(),
+            old_text: change.old_text.clone(),
+            new_text: change.new_text.clone(),
+        })
+        .collect();
+    Some(serde_json::to_string(&stored).expect("file changes are plain strings"))
+}
+
+fn read_changes(row: &Row) -> rusqlite::Result<Vec<FileChange>> {
+    let Some(text) = row.get::<_, Option<String>>(6)? else {
+        return Ok(Vec::new());
+    };
+    let stored: Vec<StoredChange> = serde_json::from_str(&text)
+        .map_err(|error| invalid_column(6, format!("unreadable file changes: {error}")))?;
+    Ok(stored
+        .into_iter()
+        .map(|change| FileChange {
+            path: change.path,
+            old_text: change.old_text,
+            new_text: change.new_text,
+        })
+        .collect())
 }
 
 fn read_tool_status(row: &Row) -> rusqlite::Result<ToolStatus> {
