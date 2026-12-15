@@ -33,7 +33,7 @@ use crate::domain::{
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
     usage::TokenSpend,
-    work_item::{WorkItemId, WorkItemStatus},
+    work_item::{WorkItemId, WorkItemKind, WorkItemStatus},
 };
 
 pub trait WorkStore:
@@ -786,8 +786,39 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             return Ok(prompt);
         };
         let delegator = self.describe_agent(origin.delegator_id)?;
+        let card = self.describe_card(task)?;
+        render(
+            &*self.store,
+            prompts::DELEGATION,
+            &[
+                ("delegator", &delegator),
+                ("card", &card),
+                ("task", &prompt),
+            ],
+        )
+    }
+
+    /// The card that the task carries out, as a line of the request. Empty when it has none.
+    fn describe_card(&self, task: &Task) -> Result<String, RepositoryError> {
+        let Some(card) = task
+            .work_item()
+            .map(|id| self.store.find_work_item(id))
+            .transpose()?
+            .flatten()
+        else {
+            return Ok(String::new());
+        };
+        let kind = match card.kind() {
+            WorkItemKind::Epic => "épico",
+            WorkItemKind::Story => "história",
+            WorkItemKind::Task => "task",
+            WorkItemKind::Subtask => "subtask",
+            WorkItemKind::Bug => "bug",
+        };
         Ok(format!(
-            "{delegator} passou esta tarefa para você e vai ler a sua última mensagem.\n\n{prompt}"
+            "Card #{} ({kind}): {}",
+            card.number(),
+            card.title()
         ))
     }
 

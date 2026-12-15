@@ -148,7 +148,12 @@ impl AgentRuntime for ScriptedRuntime {
         ));
         let resumed = request.prompt.contains("limite de uso voltou");
         // Delegated work comes after a line that tells who passed it on.
-        let script = request.prompt.rsplit("\n\n").next().unwrap_or_default();
+        // A task from a colleague ends with how to report, after the task itself.
+        let task = request
+            .prompt
+            .split_once("\n\nAo terminar, leia a skill")
+            .map_or(request.prompt.as_str(), |(task, _)| task);
+        let script = task.rsplit("\n\n").next().unwrap_or_default();
         if is_handoff(&request.prompt) {
             let session_id = request.session_id.expect("a handoff needs a chat");
             return self.write_handoff(session_id, cancel, observer).await;
@@ -1097,6 +1102,19 @@ async fn the_card_follows_the_task_that_carries_it_out() {
             office.status(request) == TaskStatus::Done
         })
         .await;
+
+    let requests = office.runtime.requests.lock().unwrap();
+    let envelope = requests
+        .iter()
+        .map(|request| request.0.as_str())
+        .find(|prompt| prompt.contains("passou esta tarefa para você"))
+        .expect("a colleague's request");
+    assert!(
+        envelope.contains("Card #1 (task): Passes\n\ntest it"),
+        "{envelope}"
+    );
+    assert!(envelope.ends_with("no formato dela."));
+    drop(requests);
 
     let status = |item: &WorkItem| {
         office
