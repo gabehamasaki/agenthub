@@ -1,4 +1,7 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// An optional integration of the app that the owner turns on for each project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,7 +26,7 @@ impl Plugin {
     /// `project.godot` in the folder of the game, which may be a subfolder of the repository.
     pub fn is_for(self, project_directory: &Path) -> bool {
         match self {
-            Plugin::Godot => has_godot_project(project_directory),
+            Plugin::Godot => godot_project_directory(project_directory).is_some(),
         }
     }
 
@@ -42,16 +45,19 @@ impl Plugin {
     }
 }
 
-fn has_godot_project(directory: &Path) -> bool {
-    if directory.join("project.godot").is_file() {
-        return true;
+/// The folder with `project.godot`: the one of the project, or one right inside it.
+pub fn godot_project_directory(root: &Path) -> Option<PathBuf> {
+    if root.join("project.godot").is_file() {
+        return Some(root.to_path_buf());
     }
-    let Ok(entries) = fs::read_dir(directory) else {
-        return false;
-    };
-    entries
+    let mut folders: Vec<PathBuf> = fs::read_dir(root)
+        .ok()?
         .flatten()
-        .any(|entry| entry.path().join("project.godot").is_file())
+        .map(|entry| entry.path())
+        .filter(|path| path.join("project.godot").is_file())
+        .collect();
+    folders.sort();
+    folders.into_iter().next()
 }
 
 #[cfg(test)]

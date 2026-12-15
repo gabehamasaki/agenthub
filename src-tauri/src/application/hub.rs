@@ -10,8 +10,9 @@ use uuid::Uuid;
 use super::{
     approvals::{ApprovalAnswer, Approvals},
     describe_project::{DescribeProjectError, describe_project},
+    godot,
     hire_team::{HireTeamError, build_agents},
-    ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
+    ports::{GodotRunner, Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
     project_files::{find_in_project, list_folder},
     project_skills::{SaveSkillError, save_project_skill},
     prompts::{render, skills_for},
@@ -26,12 +27,13 @@ use crate::domain::{
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
     memory::{Memory, cited_by, resolve_link},
+    plugin::Plugin,
     project::Project,
     project_skill::ProjectSkill,
     repositories::{
-        AgentRepository, AttachmentRepository, CommentRepository, MemoryRepository,
-        ProjectRepository, ProjectSkillRepository, PromptRepository, ProposalRepository,
-        RepositoryError, WorkItemRepository,
+        AgentRepository, AttachmentRepository, CommentRepository, GodotSettingsRepository,
+        MemoryRepository, PluginRepository, ProjectRepository, ProjectSkillRepository,
+        PromptRepository, ProposalRepository, RepositoryError, WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -59,6 +61,8 @@ const UPDATE_WORK_ITEM: &str = "update_work_item";
 const ATTACH_DOCUMENT: &str = "attach_document";
 const COMMENT_WORK_ITEM: &str = "comment_work_item";
 const ASK_APPROVAL: &str = "ask_approval";
+const GODOT_RUN_SCENE: &str = "godot_run_scene";
+const GODOT_RUN_TESTS: &str = "godot_run_tests";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -83,6 +87,8 @@ pub const TOOL_NAMES: &[&str] = &[
     REPORT_BACK,
     REQUEST_STAFF,
     UPDATE_TEAM_MEMBER,
+    GODOT_RUN_SCENE,
+    GODOT_RUN_TESTS,
 ];
 
 pub struct HubTool {
@@ -111,6 +117,8 @@ pub trait HubStore:
     + WorkItemRepository
     + AttachmentRepository
     + CommentRepository
+    + PluginRepository
+    + GodotSettingsRepository
     + Send
     + Sync
     + 'static
@@ -127,6 +135,8 @@ impl<T> HubStore for T where
         + WorkItemRepository
         + AttachmentRepository
         + CommentRepository
+        + PluginRepository
+        + GodotSettingsRepository
         + Send
         + Sync
         + 'static
@@ -158,6 +168,8 @@ pub struct Hub<S, A, M, E> {
     events: E,
     delegation: Box<dyn Delegation>,
     approvals: Arc<Approvals>,
+    /// Without it the Godot tools do not exist, as when the app runs on a machine with no Godot.
+    godot: Option<Arc<dyn GodotRunner>>,
 }
 
 impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M, E> {
@@ -176,7 +188,13 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             events,
             delegation,
             approvals,
+            godot: None,
         }
+    }
+
+    pub fn with_godot(mut self, runner: Arc<dyn GodotRunner>) -> Self {
+        self.godot = Some(runner);
+        self
     }
 
     pub fn tools(&self, seat: Seat) -> Result<Vec<HubTool>, HubError> {
@@ -251,6 +269,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         ];
         tools.extend(memory_tools());
         tools.push(ask_approval_tool());
+        if self.godot.is_some() && self.has_plugin(&project, Plugin::Godot)? {
+            tools.extend(godot_tools());
+        }
         let reports = self.reports_of(&agent, &project)?;
         tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
@@ -292,6 +313,14 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 self.ask_approval(seat, &project, read_arguments(arguments)?)
                     .await
             }
+            GODOT_RUN_SCENE => {
+                self.godot_run_scene(&project, read_arguments(arguments)?)
+                    .await
+            }
+            GODOT_RUN_TESTS => {
+                self.godot_run_tests(&project, read_arguments(arguments)?)
+                    .await
+            }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
             RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
             FORGET => self.forget(&agent, &project, read_arguments(arguments)?),
@@ -322,6 +351,65 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             }
             _ => Err(HubError::Refused(format!("unknown tool: {name}"))),
         }
+    }
+
+    fn has_plugin(&self, project: &Project, plugin: Plugin) -> Result<bool, HubError> {
+        Ok(self
+            .store
+            .enabled_plugins_of(project.id())?
+            .contains(&plugin))
+    }
+
+    /// The run takes seconds, so it goes to a thread that may block.
+    async fn run_godot<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&S, &dyn GodotRunner) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, HubError> {
+        let runner = self
+            .godot
+            .clone()
+            .ok_or_else(|| HubError::Refused("unknown tool".into()))?;
+        let store = Arc::clone(&self.store);
+        tokio::task::spawn_blocking(move || work(&store, &*runner))
+            .await
+            .map_err(|error| HubError::Refused(error.to_string()))?
+            .map_err(HubError::Refused)
+    }
+
+    async fn godot_run_scene(
+        &self,
+        project: &Project,
+        input: GodotRunSceneInput,
+    ) -> Result<String, HubError> {
+        let project = project.clone();
+        self.run_godot(move |store, runner| {
+            let request = godot::SceneRequest {
+                scene: &input.scene,
+                frames: input.frames,
+                timeout_seconds: input.timeout_seconds,
+            };
+            godot::run_scene(store, runner, &project, &request)
+        })
+        .await
+    }
+
+    async fn godot_run_tests(
+        &self,
+        project: &Project,
+        input: GodotRunTestsInput,
+    ) -> Result<String, HubError> {
+        let project = project.clone();
+        self.run_godot(move |store, runner| {
+            godot::run_tests(
+                store,
+                runner,
+                &project,
+                input.folder.as_deref(),
+                input.frames,
+                input.timeout_seconds,
+            )
+        })
+        .await
     }
 
     fn agent(&self, seat: Seat) -> Result<Agent, HubError> {
@@ -1394,6 +1482,77 @@ fn scope_property(what: &str) -> Value {
         "enum": ["project", "me"],
         "description": what,
     })
+}
+
+#[derive(Deserialize)]
+struct GodotRunSceneInput {
+    scene: String,
+    frames: Option<u32>,
+    timeout_seconds: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct GodotRunTestsInput {
+    folder: Option<String>,
+    frames: Option<u32>,
+    timeout_seconds: Option<u64>,
+}
+
+fn godot_tools() -> [HubTool; 2] {
+    let limits = json!({
+        "frames": {
+            "type": "integer",
+            "description": "Godot quits after this many frames (default 60, at most 3600). More \
+                            frames when the scene needs time to do its work.",
+        },
+        "timeout_seconds": {
+            "type": "integer",
+            "description": "Godot is killed if it is still running after this long (default 60, at most 300).",
+        },
+    });
+    [
+        HubTool {
+            name: GODOT_RUN_SCENE,
+            description: "Runs one scene of the project's Godot game without a window and \
+                          tells whether it ran clean: the exit code, the errors and warnings \
+                          of the log (each once, with where it happened) and, if it failed, the \
+                          last lines. Use it instead of running Godot in the terminal and \
+                          reading its whole log."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "scene": {
+                        "type": "string",
+                        "description": "res://path/to/scene.tscn, or the path without res://",
+                    },
+                    "frames": limits["frames"],
+                    "timeout_seconds": limits["timeout_seconds"],
+                },
+                "required": ["scene"],
+            }),
+        },
+        HubTool {
+            name: GODOT_RUN_TESTS,
+            description: "Runs every .tscn scene of a folder of the Godot project (tests by \
+                          default), each without a window, and says which passed and which \
+                          failed (a non-zero exit or an error in the log), with the problems \
+                          of each. Use it instead of running the test scenes one by one in the \
+                          terminal."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "folder": {
+                        "type": "string",
+                        "description": "Folder with the test scenes, inside the Godot project (default tests)",
+                    },
+                    "frames": limits["frames"],
+                    "timeout_seconds": limits["timeout_seconds"],
+                },
+            }),
+        },
+    ]
 }
 
 fn memory_tools() -> [HubTool; 3] {

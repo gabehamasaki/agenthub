@@ -13,6 +13,7 @@ use infrastructure::{
     acp::{self, AcpRuntime},
     attachments::PastedImages,
     cli_installer::CliInstaller,
+    godot,
     hub_server::{self, HubDoor},
     microphone,
     models::{CachedModels, CliModels},
@@ -72,7 +73,8 @@ pub fn run() {
                 events,
                 Box::new(Arc::clone(&runner)),
                 Arc::clone(&approvals),
-            );
+            )
+            .with_godot(Arc::new(godot::GodotProcess));
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = hub_server::serve(listener, door, Arc::new(hub)).await {
                     eprintln!("the agents can no longer reach the app: {error}");

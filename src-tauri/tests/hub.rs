@@ -24,10 +24,11 @@ use agenthub_lib::{
         comment::Comment,
         conversation::Entry,
         hiring::{Candidate, NewMember},
+        plugin::Plugin,
         project::{Project, ProjectId},
         repositories::{
-            AgentRepository, MemoryRepository, ProjectRepository, ProposalRepository,
-            TaskRepository,
+            AgentRepository, MemoryRepository, PluginRepository, ProjectRepository,
+            ProposalRepository, TaskRepository,
         },
         seat::Seat,
         task::Task,
@@ -236,6 +237,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
     let for_the_ceo: Vec<_> = TOOL_NAMES
         .iter()
         .filter(|name| !["report_back", "request_staff"].contains(name))
+        .filter(|name| !name.starts_with("godot_"))
         .collect();
     assert_eq!(names(&office.ceo).iter().collect::<Vec<_>>(), for_the_ceo);
     assert!(names(&office.ceo).contains(&"update_team_member"));
@@ -1200,4 +1202,51 @@ async fn an_approval_without_a_title_or_with_a_missing_file_is_refused() {
         Err(HubError::Refused(_))
     ));
     assert!(office.approvals.pending().is_empty());
+}
+
+struct NoGodot;
+
+impl agenthub_lib::application::ports::GodotRunner for NoGodot {
+    fn run(
+        &self,
+        _: &agenthub_lib::application::ports::GodotRun,
+    ) -> Result<agenthub_lib::application::ports::GodotOutput, String> {
+        Err("not run in this test".into())
+    }
+}
+
+#[tokio::test]
+async fn the_godot_tools_exist_only_while_the_plugin_is_on() {
+    let office = Office::open(true);
+    let hub = Hub::new(
+        Arc::clone(&office.db),
+        FakeAccounts {
+            has_antigravity: true,
+        },
+        FakeModels,
+        office.events.clone(),
+        Box::new(office.events.clone()),
+        Arc::clone(&office.approvals),
+    )
+    .with_godot(Arc::new(NoGodot));
+    let seat = Seat {
+        project_id: office.project.id(),
+        agent_id: office.zeca.id(),
+    };
+    let godot_tools = |hub: &Hub<_, _, _, _>| -> Vec<&'static str> {
+        hub.tools(seat)
+            .unwrap()
+            .into_iter()
+            .map(|tool| tool.name)
+            .filter(|name| name.starts_with("godot_"))
+            .collect()
+    };
+
+    assert!(godot_tools(&hub).is_empty());
+    office
+        .db
+        .set_plugin_enabled(office.project.id(), Plugin::Godot, true)
+        .unwrap();
+    assert_eq!(godot_tools(&hub), ["godot_run_scene", "godot_run_tests"]);
+    assert!(godot_tools(&office.hub).is_empty());
 }
