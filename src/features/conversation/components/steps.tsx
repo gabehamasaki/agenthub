@@ -1,4 +1,6 @@
+import type { FileChange } from "../../../types/file-change";
 import { FileDiff } from "../../../components/file-diff";
+import { diffLines } from "../../../utils/line-diff";
 import { describeSteps, type ToolEntry } from "../utils/steps";
 
 interface StepsProps {
@@ -6,17 +8,41 @@ interface StepsProps {
   taskIsOpen: boolean;
 }
 
+function EditedFile({ change }: { change: FileChange }) {
+  const lines = diffLines(change.oldText, change.newText);
+  const added = lines.filter(({ type }) => type === "added").length;
+  const removed = lines.filter(({ type }) => type === "removed").length;
+  const name = change.path.split(/[\\/]/).pop();
+
+  return (
+    <details className="file-card">
+      <summary>
+        <strong>{name}</strong>
+        <code title={change.path}>{`\u200e${change.path}`}</code>
+        <span>
+          {change.oldText === null && "novo "}
+          <ins>+{added}</ins> <del>-{removed}</del>
+        </span>
+      </summary>
+      <FileDiff change={change} />
+    </details>
+  );
+}
+
 export function Steps({ tools, taskIsOpen }: StepsProps) {
   const isRunning = ({ status }: ToolEntry) => taskIsOpen && status === "running";
   const finished = tools.filter((tool) => !isRunning(tool));
+  const isEdit = ({ status, changes }: ToolEntry) => status === "completed" && changes.length > 0;
+  const plain = finished.filter((tool) => !isEdit(tool));
+  const edits = finished.filter(isEdit).flatMap(({ changes }) => changes);
 
   return (
     <div className="steps">
-      {finished.length > 0 && (
+      {plain.length > 0 && (
         <details>
-          <summary>{describeSteps(finished)}</summary>
+          <summary>{describeSteps(plain)}</summary>
           <ul>
-            {finished.map(({ id, title, status, changes }) => (
+            {plain.map(({ id, title, status, changes }) => (
               <li key={id} data-failed={status !== "completed"}>
                 {changes.length > 0 ? (
                   <details>
@@ -36,6 +62,9 @@ export function Steps({ tools, taskIsOpen }: StepsProps) {
           </ul>
         </details>
       )}
+      {edits.map((change, index) => (
+        <EditedFile key={`${change.path}-${index}`} change={change} />
+      ))}
       {tools.filter(isRunning).map(({ id, title }) => (
         <p key={id} className="running-step">
           <code>{title || "Usando uma ferramenta"}</code>

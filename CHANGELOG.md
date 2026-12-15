@@ -8,10 +8,27 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- No chat, os arquivos editados pelo agente aparecem como mini cards (nome, caminho e linhas +/-) fora do bloco recolhido de passos; clique no card para ver o diff.
+- Onde a interface mostrava o nome da CLI (Claude Code, Antigravity), agora aparece o logo oficial de cada uma, com o nome no tooltip.
+
+## [1.11.0] - 2026-12-15
+
 ### Adicionado
 
+- O fluxo de trabalho entre os guaxinins ganhou uma aba própria no organograma, em forma de fluxograma.
 - Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
 - Skills por projeto: a pedido do dono, o CEO cria skills do projeto (`create_skill`, `delete_skill`). Todo o time as lê com `use_skill` e o dono as chama digitando `/nome`.
+
+### Alterado
+
+- No quadro, as subtasks não aparecem mais como cards próprios: ficam dentro do card da história, tarefa ou bug, com o progresso e a lista.
+- O escritório e o organograma agora funcionam como um whiteboard: arraste para mover para qualquer lado e use Ctrl com a roda (ou o pinch) para aproximar e afastar à vontade, de 10% a 2000%, sem barras de rolagem nem limite de borda. No escritório, os nomes somem quando o zoom fica muito baixo.
+
+### Corrigido
+
+- Tabelas largas no chat não espremem mais as colunas nem quebram os trechos de código palavra por palavra: as colunas têm largura mínima e a tabela rola na horizontal.
 
 ## [1.10.0] - 2026-12-15
 
