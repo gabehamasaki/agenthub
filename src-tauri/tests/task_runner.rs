@@ -32,9 +32,11 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
+        memory::Memory,
         project::{Permissions, Project, ProjectId},
         repositories::{
-            ChatRepository, ConversationRepository, TaskRepository, WorkItemRepository,
+            ChatRepository, ConversationRepository, MemoryRepository, TaskRepository,
+            WorkItemRepository,
         },
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
@@ -868,6 +870,29 @@ async fn a_full_chat_is_replaced_by_a_note_before_the_next_task() {
             .collect()
     };
     assert_eq!(usage, [Some(400_001), None, Some(48_399), Some(48_399)]);
+}
+
+#[tokio::test]
+async fn a_new_chat_starts_knowing_the_current_state_and_the_notes() {
+    let office = Office::open();
+    let project = office.project.id();
+    let notes = [
+        Memory::new(project, "Mapa do projeto", "tudo em src", None).unwrap(),
+        Memory::personal(project, office.zeca.id(), "Estado atual", "Falta o login.").unwrap(),
+        Memory::personal(project, office.duda.id(), "Segredo", "da Duda").unwrap(),
+    ];
+    for note in &notes {
+        office.db.save_memory(note).unwrap();
+    }
+    office.assign(&office.zeca, "fill chat");
+    office.assign(&office.zeca, "next");
+    office.until_idle().await;
+
+    let requests = office.runtime.requests.lock().unwrap().clone();
+    let next = requests.iter().find(|turn| turn.0 == "next").unwrap();
+    assert!(next.2.contains("Seu \"Estado atual\":\nFalta o login."));
+    assert!(next.2.contains("Mapa do projeto"));
+    assert!(!next.2.contains("Segredo"));
 }
 
 #[tokio::test]

@@ -11,11 +11,11 @@ use super::{
     dto::{
         AgentDto, AgentInput, ApprovalRequestDto, AttachmentDto, ChangedFileDto, CliExtensionsDto,
         CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DownloadProgressDto,
-        EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MemoryDto, MissingVoicesDto,
-        ModelChoiceDto, ModelDto, NewMemberInput, PermissionsDto, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto,
-        ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
-        WorkItemEditInput,
+        EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MeetingDto, MeetingMessageDto,
+        MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PermissionsDto,
+        PlanLimitDto, ProjectBriefDto, ProjectDto, ProjectSkillDto, PromptDto, ProposalDto,
+        ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto,
+        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -24,6 +24,7 @@ use crate::{
     application::{
         self,
         approvals::{ApprovalAnswer, Approvals},
+        meetings::Meetings,
         ports::{ModelCatalog, PlanAccounts},
         task_runner::TaskRunner,
     },
@@ -31,13 +32,14 @@ use crate::{
         agent::AgentId,
         agent_name,
         hiring::Proposal,
+        meeting::MeetingId,
         memory::Memory,
         project::ProjectId,
         repositories::{
             AgentRepository, AttachmentRepository, ChatRepository, CommentRepository,
-            ConversationRepository, MemoryRepository, ProjectRepository, ProjectSkillRepository,
-            ProposalRepository, ReviewRepository, TaskRepository, TeamRepository, UsageRepository,
-            WorkItemRepository,
+            ConversationRepository, MeetingRepository, MemoryRepository, ProjectRepository,
+            ProjectSkillRepository, ProposalRepository, ReviewRepository, TaskRepository,
+            TeamRepository, UsageRepository, WorkItemRepository,
         },
         review_comment::ReviewCommentId,
         seat::Seat,
@@ -1104,4 +1106,79 @@ fn start_if_assigned(
         item.id(),
         edit,
     )?)
+}
+
+#[tauri::command(async)]
+pub fn list_meetings(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<MeetingDto>, CommandError> {
+    let meetings = database.meetings_of(ProjectId(project_id))?;
+    Ok(meetings.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn list_meeting_messages(
+    database: State<'_, Arc<SqliteDatabase>>,
+    meeting_id: Uuid,
+) -> Result<Vec<MeetingMessageDto>, CommandError> {
+    let messages = database.meeting_messages_of(MeetingId(meeting_id))?;
+    Ok(messages.iter().map(Into::into).collect())
+}
+
+#[tauri::command]
+pub async fn open_meeting(
+    database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    topic: String,
+    participant_ids: Vec<Uuid>,
+) -> Result<MeetingDto, CommandError> {
+    let participants = participant_ids.into_iter().map(AgentId).collect();
+    let meeting = Meetings {
+        store: &**database,
+        tasks: &*runner,
+    }
+    .open(ProjectId(project_id), &topic, participants)?;
+    Ok((&meeting).into())
+}
+
+#[tauri::command]
+pub async fn say_in_meeting(
+    database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
+    meeting_id: Uuid,
+    text: String,
+) -> Result<(), CommandError> {
+    let meetings = Meetings {
+        store: &**database,
+        tasks: &*runner,
+    };
+    Ok(meetings.owner_says(MeetingId(meeting_id), &text)?)
+}
+
+#[tauri::command]
+pub async fn request_meeting_minutes(
+    database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
+    meeting_id: Uuid,
+) -> Result<(), CommandError> {
+    let meetings = Meetings {
+        store: &**database,
+        tasks: &*runner,
+    };
+    Ok(meetings.request_minutes(MeetingId(meeting_id))?)
+}
+
+#[tauri::command]
+pub async fn approve_meeting_minutes(
+    database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
+    meeting_id: Uuid,
+) -> Result<(), CommandError> {
+    let meetings = Meetings {
+        store: &**database,
+        tasks: &*runner,
+    };
+    Ok(meetings.approve_minutes(MeetingId(meeting_id))?)
 }

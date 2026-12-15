@@ -7,7 +7,7 @@ use super::{
     comment::Comment,
     conversation::Entry,
     hiring::Proposal,
-    meeting::{Meeting, MeetingId, MeetingMessage},
+    meeting::{Meeting, MeetingId, MeetingMessage, MeetingTaskKind},
     memory::Memory,
     project::{Project, ProjectId},
     project_skill::ProjectSkill,
@@ -207,9 +207,17 @@ pub trait MeetingRepository {
     fn append_meeting_message(&self, message: &MeetingMessage) -> Result<(), RepositoryError>;
     /// In the order they were said.
     fn meeting_messages_of(&self, id: MeetingId) -> Result<Vec<MeetingMessage>, RepositoryError>;
-    /// Marks the task as the one that runs a round of the meeting.
-    fn link_round_task(&self, id: MeetingId, task_id: TaskId) -> Result<(), RepositoryError>;
-    fn meeting_of_round_task(&self, task_id: TaskId) -> Result<Option<MeetingId>, RepositoryError>;
+    /// Marks the task as one that the CEO runs for the meeting.
+    fn link_meeting_task(
+        &self,
+        id: MeetingId,
+        task_id: TaskId,
+        kind: MeetingTaskKind,
+    ) -> Result<(), RepositoryError>;
+    fn meeting_of_task(
+        &self,
+        task_id: TaskId,
+    ) -> Result<Option<(MeetingId, MeetingTaskKind)>, RepositoryError>;
 }
 
 pub trait UsageRepository {
