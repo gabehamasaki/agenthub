@@ -1443,6 +1443,13 @@ pub struct MemoryDto {
     recall_count: u32,
     last_recalled_at: Option<String>,
     updated_at: String,
+    /// How many of the recalls were the app handing the note over, not the agent asking for it.
+    injected_count: u32,
+    scope_paths: Vec<String>,
+    always_inject: bool,
+    /// The files of its scope changed since it was written, or it expired: it is no longer handed over.
+    stale: bool,
+    expires_at: Option<String>,
 }
 
 impl MemoryDto {
@@ -1458,6 +1465,11 @@ impl MemoryDto {
             recall_count: usage.recall_count,
             last_recalled_at: usage.last_recalled_at.clone(),
             updated_at: usage.updated_at.clone(),
+            injected_count: memory.push().injected_count,
+            scope_paths: memory.push().scope_paths.clone(),
+            always_inject: memory.push().always_inject,
+            stale: memory.push().stale,
+            expires_at: memory.push().expires_at.clone(),
         }
     }
 }
