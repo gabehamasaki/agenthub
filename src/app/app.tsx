@@ -16,6 +16,7 @@ import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
 import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
+import { UsageDashboard } from "../features/usage/components/usage-dashboard";
 import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
@@ -27,7 +28,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { WorkAlerts } from "./work-alerts";
 
 type ProjectPage = TeamPage | "board" | "documents";
-type Page = ProjectPage | "prompts";
+type Page = ProjectPage | "prompts" | "usage";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
 const PREPARED_KEY = "agenthub-prepared";
@@ -79,7 +80,7 @@ export function App() {
   );
 
   function choose(projectId: string) {
-    if (page === "prompts") setPage("room");
+    if (page === "prompts" || page === "usage") setPage("room");
     if (projectId === project?.id) return;
     setChosenId(projectId);
     setPanel(null);
@@ -153,6 +154,14 @@ export function App() {
         <button
           type="button"
           className="button prompts-toggle"
+          aria-pressed={page === "usage"}
+          onClick={() => setPage(page === "usage" ? "room" : "usage")}
+        >
+          Uso
+        </button>
+        <button
+          type="button"
+          className="button prompts-toggle"
           aria-pressed={page === "prompts"}
           onClick={() => setPage(page === "prompts" ? "room" : "prompts")}
         >
@@ -165,6 +174,7 @@ export function App() {
         {page === "prompts" && (
           <PromptEditor drafts={promptDrafts} onDraftsChange={setPromptDrafts} />
         )}
+        {page === "usage" && <UsageDashboard />}
         {project && page === "documents" && (
           <DocumentReader
             key={project.id}
@@ -184,7 +194,7 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
-        {project && page !== "documents" && page !== "board" && page !== "prompts" && (
+        {project && page !== "documents" && page !== "board" && page !== "prompts" && page !== "usage" && (
           <TeamView
             project={project}
             page={page}
@@ -199,7 +209,7 @@ export function App() {
             onOpenDocument={openDocument}
           />
         )}
-        {projects.data?.length === 0 && page !== "prompts" && (
+        {projects.data?.length === 0 && page !== "prompts" && page !== "usage" && (
           <main className="stage-scroll">
             <section className="window welcome">
               <h1 className="window-title">Abra sua primeira sala</h1>
