@@ -9,10 +9,10 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
-        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput,
-        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, GitStatusDto,
+        LiveAgentDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto,
+        ProjectBriefDto, ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto,
+        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -41,6 +41,7 @@ use crate::{
         acp::AcpRuntime,
         attachments::{PastedImageError, PastedImages},
         cli_installer::CliInstaller,
+        git::read_git_status,
         models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
@@ -260,6 +261,17 @@ pub fn reset_prompt(
     id: String,
 ) -> Result<(), CommandError> {
     Ok(application::prompts::reset_prompt(&**database, &id)?)
+}
+
+/// `None` when the project's folder is not a git repository.
+#[tauri::command(async)]
+pub fn read_project_git(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Option<GitStatusDto>, CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    Ok(read_git_status(project.path())?.map(Into::into))
 }
 
 #[tauri::command(async)]

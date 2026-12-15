@@ -27,7 +27,8 @@ use crate::{
         work_item::WorkItemError,
     },
     infrastructure::{
-        attachments::PastedImageError, cli_installer::InstallError, voice::VoiceError,
+        attachments::PastedImageError, cli_installer::InstallError, git::GitError,
+        voice::VoiceError,
     },
 };
 
@@ -61,6 +62,10 @@ impl CommandError {
 impl CommandError {
     pub fn invalid_audio() -> Self {
         Self::new("invalidAudio", &"the recording is not 32-bit floats")
+    }
+
+    pub fn project_not_found() -> Self {
+        Self::new("projectNotFound", &"project not found")
     }
 
     pub fn agent_not_found() -> Self {
@@ -106,6 +111,12 @@ impl From<ReadAloudError> for CommandError {
             ReadAloudError::Speech(SpeechError::Failed(_)) => Self::new("voiceFailed", &error),
             ReadAloudError::Repository(error) => error.into(),
         }
+    }
+}
+
+impl From<GitError> for CommandError {
+    fn from(error: GitError) -> Self {
+        Self::new("gitFailure", &error)
     }
 }
 

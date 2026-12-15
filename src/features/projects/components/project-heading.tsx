@@ -1,3 +1,4 @@
+import { type GitStatus, useProjectGit } from "../api/git";
 import type { Project } from "../api/projects";
 import { useTeams } from "../api/teams";
 import { ProjectBrief } from "./project-brief";
@@ -10,21 +11,29 @@ const DETAILS_ID = "project-details";
 export function ProjectHeading({ project }: { project: Project }) {
   const teams = useTeams();
   const team = teams.data?.find(({ id }) => id === project.teamId);
+  const git = useProjectGit(project.id);
 
   return (
     <>
       <button type="button" className="project-heading" popoverTarget={DETAILS_ID} title="Ver descrição, pasta e time">
         <strong>{project.name}</strong>
         <span>{team ? `Time ${team.name}` : project.path}</span>
+        {git.data && <span>{describeGit(git.data)}</span>}
         {project.allowsEverything && <span className="trust-mark">Permite tudo sem perguntar</span>}
       </button>
       <section id={DETAILS_ID} popover="auto" className="window popover project-details" aria-label="Projeto">
         <h2 className="window-title">{project.name}</h2>
         <p className="path">{project.path}</p>
+        {git.error && <p className="error">{git.error.message}</p>}
         <ProjectBrief project={project} />
         <TrustToggle key={`trust-${project.id}`} project={project} />
         <ProjectTeam key={project.id} project={project} />
       </section>
     </>
   );
+}
+
+function describeGit({ branch, changedFiles }: GitStatus): string {
+  const changes = changedFiles === 1 ? "1 arquivo alterado" : `${changedFiles} arquivos alterados`;
+  return `${branch ?? "sem branch"} · ${changedFiles ? changes : "sem alterações"}`;
 }
