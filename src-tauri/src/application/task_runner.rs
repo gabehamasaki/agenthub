@@ -1032,7 +1032,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                 "## {} {outcome}\n\nTarefa: {}\n\nRelatório:\n{}",
                 self.describe_agent(delegated.seat().agent_id)?,
                 delegated.description(),
-                answer.as_deref().unwrap_or("(nenhuma)"),
+                answer.as_deref().map_or("(nenhuma)".into(), shorten_result),
             ));
         }
         Ok(format!(
@@ -1234,6 +1234,19 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
 /// `US$ 1,20`, as the user reads it.
 fn format_dollars(micros: u64) -> String {
     format!("US$ {:.2}", micros as f64 / 1_000_000.0).replace('.', ",")
+}
+
+/// What whoever passed work on reads of each result, so that a long answer does not grow the
+/// context of everyone who comes after it.
+const MAX_RESULT_CHARS: usize = 3_000;
+
+fn shorten_result(text: &str) -> String {
+    let text = text.trim();
+    if text.chars().count() <= MAX_RESULT_CHARS {
+        return text.to_owned();
+    }
+    let cut: String = text.chars().take(MAX_RESULT_CHARS).collect();
+    format!("{cut}\n[…cortado: o resto está na conversa de quem fez]")
 }
 
 fn describe_brief(brief: &ProjectBrief) -> String {
@@ -1636,5 +1649,19 @@ mod commit_message_tests {
             clean_commit_message(text),
             "feat(review): add push\n\n- why"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_result_is_cut_and_a_short_one_is_kept() {
+        assert_eq!(shorten_result("  Feito.  "), "Feito.");
+        let long = "á".repeat(MAX_RESULT_CHARS + 10);
+        let cut = shorten_result(&long);
+        assert!(cut.starts_with(&"á".repeat(MAX_RESULT_CHARS)));
+        assert!(cut.ends_with("quem fez]"));
     }
 }
