@@ -4,6 +4,7 @@ import { useTeams } from "../api/teams";
 import { ProjectBrief } from "./project-brief";
 import { ProjectTeam } from "./project-team";
 import { CostCap } from "./cost-cap";
+import { CeoUpdates } from "./ceo-updates";
 import { ResumeAfterLimit } from "./resume-after-limit";
 import { TrustToggle } from "./trust-toggle";
 
@@ -46,6 +47,7 @@ export function ProjectHeading({ project }: { project: Project }) {
           project={project}
         />
         <ResumeAfterLimit key={`resume-${project.id}`} project={project} />
+        <CeoUpdates key={`ceo-updates-${project.id}`} project={project} />
         <ProjectTeam key={project.id} project={project} />
       </section>
     </>

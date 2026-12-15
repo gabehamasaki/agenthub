@@ -139,6 +139,10 @@ fn report_projects(
     };
     let open_tasks = database.unfinished_tasks()?;
     for project in ProjectRepository::list(database)? {
+        if !project.ceo_updates() {
+            last_seen.remove(&project.id());
+            continue;
+        }
         let cards = database.work_items_of(project.id())?;
         let current = Snapshot::of(&cards);
         // The first look only records where the board stands.

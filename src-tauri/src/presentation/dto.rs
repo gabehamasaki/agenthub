@@ -122,6 +122,7 @@ pub struct ProjectDto {
     /// Estimated, in millionths of a dollar. Absent: no limit.
     cycle_cost_cap_micros: Option<u64>,
     resumes_after_limit: bool,
+    ceo_updates: bool,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -174,6 +175,7 @@ impl From<Project> for ProjectDto {
             permissions: project.permissions().into(),
             cycle_cost_cap_micros: project.cycle_cost_cap(),
             resumes_after_limit: project.resumes_after_limit(),
+            ceo_updates: project.ceo_updates(),
         }
     }
 }

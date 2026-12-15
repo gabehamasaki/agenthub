@@ -22,6 +22,8 @@ export interface Project {
   cycleCostCapMicros: number | null;
   /** Whether the agents go on by themselves when the plan's usage limit resets. */
   resumesAfterLimit: boolean;
+  /** Whether the CEO reports on the board from time to time. */
+  ceoUpdates: boolean;
 }
 
 export type Permissions = "ask" | "insideProject" | "everything";
@@ -89,6 +91,14 @@ export function useSetResumesAfterLimit(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (resumes: boolean) => callCommand<Project>("set_resumes_after_limit", { projectId, resumes }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+  });
+}
+
+export function useSetCeoUpdates(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => callCommand<Project>("set_ceo_updates", { projectId, on }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
   });
 }
