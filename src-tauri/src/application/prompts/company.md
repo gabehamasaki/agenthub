@@ -16,4 +16,5 @@ Ferramentas do servidor MCP `agenthub`:
 - `list_work_items`, `create_work_item`, `update_work_item`: o quadro.
 - `delegate_task`: passa um card a quem responde a você e traz o resultado de volta. Só aparece para quem lidera.
 - `update_team_member`: muda a quem responde, a área, o cargo, a CLI, o modelo e o esforço de quem está abaixo de você. Só aparece para quem lidera.
+- `recall`, `remember`, `forget`: a memória do projeto, compartilhada por todo o time e que sobrevive a chats novos. Antes de investigar algo, `recall` para ver se já foi descoberto. Guarde com `remember` o que valeria não descobrir de novo: decisões, convenções, onde as coisas ficam, erros a não repetir. Anotações curtas, uma por assunto; corrija com `forget` ou repetindo o título. Não guarde o que o código ou o quadro já dizem.
 - `use_skill`: o passo a passo de uma tarefa, quando o pedido combinar com uma skill da lista.

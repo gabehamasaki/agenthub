@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
+
 ### Alterado
 
 - No quadro, as subtasks não aparecem mais como cards próprios: ficam dentro do card da história, tarefa ou bug, com o progresso e a lista.
