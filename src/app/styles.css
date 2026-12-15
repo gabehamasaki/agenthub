@@ -1,4 +1,5 @@
 :root {
+  --title-bar: 32px;
   --lamp: #ffc94a;
   --lamp-shade: #d99a1f;
   /* Text over the lamp color, and over the selected name in the room. */
@@ -736,6 +737,11 @@ pre {
   resize: none;
 }
 
+.composer textarea.is-dictating {
+  color: var(--soft);
+  font-style: italic;
+}
+
 .composer .button {
   padding: 4px 12px;
   font-size: 14px;
@@ -1320,25 +1326,158 @@ pre {
 }
 
 .character .balloon {
+  --mood: var(--soft);
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 180px;
-  padding: 2px 8px;
+  max-width: 200px;
+  margin-bottom: 6px;
+  padding: 3px 8px 3px 6px;
   border: 2px solid var(--line);
+  border-left: 6px solid var(--mood);
   background: var(--well);
+  box-shadow: 2px 2px 0 var(--line);
   font-size: 13px;
 }
 
-.character .balloon[data-asking="true"] {
+/* The tail points at whoever speaks. */
+.character .balloon::after {
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 7px;
+  background: var(--line);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  content: "";
+}
+
+.character .balloon > .pixel-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--mood);
+}
+
+.character .balloon[data-mood="reading"] { --mood: #3b82c4; }
+.character .balloon[data-mood="editing"] { --mood: #d99a1f; }
+.character .balloon[data-mood="searching"] { --mood: #1f9e8f; }
+.character .balloon[data-mood="running"] { --mood: #2e9b4f; }
+.character .balloon[data-mood="testing"] { --mood: #9a4fb3; }
+.character .balloon[data-mood="browsing"] { --mood: #2f6fd0; }
+.character .balloon[data-mood="tidying"],
+.character .balloon[data-mood="working"] { --mood: #6b7894; }
+.character .balloon[data-mood="handingOff"] { --mood: var(--claude); }
+
+/* Thinking is a thought, not speech: puffs instead of a tail. */
+.character .balloon[data-mood="thinking"] {
+  margin-bottom: 16px;
+  border-left-width: 2px;
+  color: var(--soft);
+  font-style: italic;
+}
+
+.character .balloon[data-mood="thinking"]::before,
+.character .balloon[data-mood="thinking"]::after {
+  position: absolute;
+  border: 2px solid var(--line);
+  background: var(--well);
+  clip-path: none;
+  content: "";
+}
+
+.character .balloon[data-mood="thinking"]::before {
+  top: calc(100% + 1px);
+  left: calc(50% - 10px);
+  width: 8px;
+  height: 8px;
+}
+
+.character .balloon[data-mood="thinking"]::after {
+  top: calc(100% + 10px);
+  left: calc(50% - 2px);
+  width: 6px;
+  height: 6px;
+}
+
+.character .balloon .dots {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.character .balloon .dots i {
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  animation: balloon-dot 1.2s steps(1) infinite;
+}
+
+.character .balloon .dots i:nth-child(2) { animation-delay: 0.3s; }
+.character .balloon .dots i:nth-child(3) { animation-delay: 0.6s; }
+
+@keyframes balloon-dot {
+  0%, 60%, 100% { opacity: 0.25; }
+  20%, 40% { opacity: 1; }
+}
+
+.character .balloon .sparks {
+  position: absolute;
+  right: -6px;
+  bottom: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.character .balloon .sparks > span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0;
+  animation: balloon-spark 2.8s steps(10) infinite;
+}
+
+.character .balloon .sparks > span:nth-child(2) {
+  right: 14px;
+  animation-delay: 1.4s;
+}
+
+@keyframes balloon-spark {
+  0% { opacity: 0; transform: translate(0, 4px) scale(0.6); }
+  20% { opacity: 1; transform: translate(-2px, -4px) scale(1); }
+  70% { opacity: 1; transform: translate(3px, -16px) scale(1); }
+  100% { opacity: 0; transform: translate(0, -24px) scale(0.8); }
+}
+
+.character .balloon[data-mood="asking"] {
   max-width: none;
+  border-left-width: 2px;
   background: var(--danger);
   color: #fff;
   font-weight: 700;
 }
 
-.character .balloon strong {
+.character .balloon[data-mood="asking"] strong {
   font: 700 24px/1 var(--display);
+  animation: balloon-bounce 0.8s steps(2) infinite;
+}
+
+@keyframes balloon-bounce {
+  50% { transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character .balloon .sparks {
+    display: none;
+  }
+
+  .character .balloon .dots i,
+  .character .balloon[data-mood="asking"] strong {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 .onboarding > .button {
@@ -1528,7 +1667,7 @@ small {
 .office {
   display: grid;
   grid-template: auto minmax(0, 1fr) / 72px minmax(0, 1fr);
-  height: 100vh;
+  height: calc(100vh - var(--title-bar));
   overflow: hidden;
   /* Faint isometric floor, the same 2:1 tile as the room. */
   background:
@@ -1717,6 +1856,43 @@ small {
 .add-project:hover,
 .hire:hover {
   color: var(--text);
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  height: var(--title-bar);
+  border-bottom: 3px solid var(--line);
+  background: var(--bar);
+  user-select: none;
+}
+
+.title-bar-name {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font: 600 16px/1 var(--display);
+}
+
+.window-control {
+  align-self: stretch;
+  width: 46px;
+  border: 0;
+  border-left: 3px solid var(--line);
+  background: var(--key);
+  cursor: pointer;
+}
+
+.window-control:hover {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.window-control-close:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .top-bar {
@@ -2628,6 +2804,70 @@ dialog.window:not([open]) {
 .steps-summary {
   margin: 0;
 }
+
+.cli-extensions {
+  align-items: stretch;
+}
+
+.cli-extensions-intro {
+  max-width: 72ch;
+}
+
+.cli-extensions-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.cli-extensions-cli.claude .window-title {
+  box-shadow: inset 0 -4px var(--claude);
+}
+
+.cli-extensions-cli.antigravity .window-title {
+  box-shadow: inset 0 -4px var(--antigravity);
+}
+
+.cli-extensions-group h3 {
+  margin-bottom: 6px;
+  font: 600 17px/1.2 var(--display);
+}
+
+.cli-extensions-group h3 small {
+  color: var(--soft);
+}
+
+.cli-extensions-group ul {
+  display: grid;
+  gap: 6px;
+}
+
+.cli-extensions-group li {
+  padding: 7px 10px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+
+.cli-extensions-group li p {
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.cli-extension-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.cli-extension-origin {
+  padding: 1px 6px;
+  background: var(--bar);
+  font-size: 13px;
+  white-space: nowrap;
 
 .usage {
   align-items: stretch;

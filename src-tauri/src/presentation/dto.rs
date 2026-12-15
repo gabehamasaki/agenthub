@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     application::{
+        cli_extensions::{CliExtension, CliExtensions, ExtensionKind, ExtensionOrigin},
         cycle_report::ReportedTask,
         ports::{
             AgentActivity, LiveAgent, Model, PendingPermission, PermissionKind, PermissionOption,
@@ -715,7 +716,8 @@ pub struct LiveAgentDto {
 enum ActivityDto {
     Idle,
     Thinking,
-    UsingTool { title: String },
+    #[serde(rename_all = "camelCase")]
+    UsingTool { tool_kind: ToolKindDto, title: String },
     WritingHandoff,
 }
 
@@ -774,7 +776,8 @@ impl From<&LiveAgent> for LiveAgentDto {
             activity: match &agent.activity {
                 AgentActivity::Idle => ActivityDto::Idle,
                 AgentActivity::Thinking => ActivityDto::Thinking,
-                AgentActivity::UsingTool { title } => ActivityDto::UsingTool {
+                AgentActivity::UsingTool { kind, title } => ActivityDto::UsingTool {
+                    tool_kind: (*kind).into(),
                     title: title.clone(),
                 },
                 AgentActivity::WritingHandoff => ActivityDto::WritingHandoff,
@@ -1076,6 +1079,75 @@ impl From<WorkItemEditInput> for WorkItemEdit {
             description: input.description,
             status: input.status.into(),
             assignee_id: input.assignee_id.map(AgentId),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliExtensionsDto {
+    extensions: Vec<CliExtensionDto>,
+    unreadable: Vec<UnreadableSourceDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliExtensionDto {
+    provider: ProviderDto,
+    kind: &'static str,
+    name: String,
+    description: Option<String>,
+    /// `user`, `project` or the name of the plugin that brings it.
+    origin: OriginDto,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum OriginDto {
+    User,
+    Project,
+    Plugin { name: String },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableSourceDto {
+    path: String,
+    reason: String,
+}
+
+impl From<CliExtensions> for CliExtensionsDto {
+    fn from(found: CliExtensions) -> Self {
+        Self {
+            extensions: found.extensions.into_iter().map(Into::into).collect(),
+            unreadable: found
+                .unreadable
+                .into_iter()
+                .map(|source| UnreadableSourceDto {
+                    path: source.path.display().to_string(),
+                    reason: source.reason,
+                })
+                .collect(),
+        }
+    }
+}
+
+impl From<CliExtension> for CliExtensionDto {
+    fn from(extension: CliExtension) -> Self {
+        Self {
+            provider: extension.provider.into(),
+            kind: match extension.kind {
+                ExtensionKind::Skill => "skill",
+                ExtensionKind::Plugin => "plugin",
+                ExtensionKind::McpServer => "mcpServer",
+            },
+            name: extension.name,
+            description: extension.description,
+            origin: match extension.origin {
+                ExtensionOrigin::User => OriginDto::User,
+                ExtensionOrigin::Project => OriginDto::Project,
+                ExtensionOrigin::Plugin(name) => OriginDto::Plugin { name },
+            },
         }
     }
 }

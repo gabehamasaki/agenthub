@@ -15,6 +15,7 @@ use agenthub_lib::{
         task_runner::TaskRunnerError,
         team_choice::TeamChoice,
     },
+    domain::team::TeamId,
     domain::{
         agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
         chat::ContextUsage,
@@ -87,6 +88,9 @@ impl OfficeEvents for RecordedEvents {
     }
     fn work_item_changed(&self, _: &WorkItem) {
         self.0.lock().unwrap().push("work item");
+    }
+    fn team_changed(&self, _: TeamId) {
+        self.0.lock().unwrap().push("team");
     }
 }
 
@@ -200,6 +204,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
         tools.into_iter().map(|tool| tool.name).collect()
     };
     assert_eq!(names(&office.ceo), TOOL_NAMES);
+    assert!(names(&office.ceo).contains(&"update_team_member"));
     assert_eq!(
         names(&office.zeca),
         [
@@ -612,4 +617,66 @@ async fn managers_plan_on_the_board_and_pass_cards_on() {
             "work item"
         ]
     );
+}
+
+#[tokio::test]
+async fn the_ceo_reorganizes_the_chart_and_managers_only_their_branch() {
+    let office = Office::open(true);
+    let profile = |name: &str| AgentProfile {
+        name: name.into(),
+        role_title: "Dev".into(),
+        area: None,
+        instructions: String::new(),
+        outfit: None,
+        provider: Provider::Claude,
+        model: None,
+        voice: None,
+    };
+    let team_id = office.project.team_id();
+    let lead = create_agent(&*office.db, &*office.db, team_id, profile("Lia"), None).unwrap();
+    let dev = create_agent(
+        &*office.db,
+        &*office.db,
+        team_id,
+        profile("Davi"),
+        Some(lead.id()),
+    )
+    .unwrap();
+
+    let moved =
+        json!({ "name": "Zeca", "reportsTo": "Lia", "area": "Engenharia", "role": "Dev backend" });
+    let answer = office
+        .call(&office.ceo, "update_team_member", moved)
+        .await
+        .unwrap();
+    assert!(answer.contains("reporting to Lia"));
+    let zeca = AgentRepository::find(&*office.db, office.zeca.id())
+        .unwrap()
+        .unwrap();
+    assert_eq!(zeca.reports_to(), Some(lead.id()));
+    assert_eq!(zeca.profile().area.as_deref(), Some("Engenharia"));
+    assert_eq!(zeca.profile().role_title, "Dev backend");
+
+    let cycle = json!({ "name": "Lia", "reportsTo": "Davi" });
+    refusal(office.call(&office.ceo, "update_team_member", cycle).await);
+
+    let beside = json!({ "name": "Davi", "reportsTo": "Zeca" });
+    office
+        .call(&lead, "update_team_member", beside)
+        .await
+        .unwrap();
+    let outsider = json!({ "name": "Lia", "reportsTo": "Zeca" });
+    refusal(
+        office
+            .call(&dev, "update_team_member", outsider.clone())
+            .await,
+    );
+    refusal(office.call(&lead, "update_team_member", outsider).await);
+    let to_top = json!({ "name": "Davi", "reportsTo": "Bento" });
+    refusal(office.call(&lead, "update_team_member", to_top).await);
+    let top = json!({ "name": "Davi", "reportsTo": "Bento" });
+    office
+        .call(&office.ceo, "update_team_member", top)
+        .await
+        .unwrap();
 }

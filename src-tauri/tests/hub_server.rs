@@ -15,6 +15,7 @@ use agenthub_lib::{
         task_runner::TaskRunnerError,
         team_choice::TeamChoice,
     },
+    domain::team::TeamId,
     domain::{
         agent::{AgentId, Provider},
         chat::ContextUsage,
@@ -45,6 +46,7 @@ impl OfficeEvents for Silence {
     fn project_changed(&self, _: &Project) {}
     fn proposal_changed(&self, _: ProjectId) {}
     fn work_item_changed(&self, _: &WorkItem) {}
+    fn team_changed(&self, _: TeamId) {}
 }
 
 impl Delegation for Silence {

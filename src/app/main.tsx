@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import { TitleBar } from "./title-bar";
 import { startTheme } from "./theme";
 
 // Commands are local and deterministic: retrying or going "offline" only hides errors.
@@ -23,6 +24,7 @@ startTheme();
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <TitleBar />
       <App />
     </QueryClientProvider>
   </StrictMode>,

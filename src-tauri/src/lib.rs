@@ -3,7 +3,10 @@ pub mod domain;
 pub mod infrastructure;
 mod presentation;
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use application::{hub::Hub, task_runner::TaskRunner};
 use infrastructure::{
@@ -21,7 +24,17 @@ use presentation::{
     commands::{self, OfficeRunner},
     events::TauriEvents,
 };
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{
+    AppHandle, Manager, RunEvent, WindowEvent,
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+};
+
+/// Without a tray icon there is no way back to a hidden window, so closing must really close.
+static TRAY_READY: AtomicBool = AtomicBool::new(false);
+const MAIN_WINDOW: &str = "main";
+const OPEN_ITEM: &str = "open";
+const QUIT_ITEM: &str = "quit";
 
 pub fn run() {
     tauri::Builder::default()
@@ -72,7 +85,20 @@ pub fn run() {
             app.manage(models);
             app.manage(Arc::new(VoiceKit::new(data_directory.join("voice"))));
             microphone::allow_dictation(app)?;
+            if let Err(error) = keep_in_tray(app) {
+                eprintln!("closing the window will quit the app, the tray icon failed: {error}");
+            }
             Ok(())
+        })
+        // Closing the window only hides it, so the agents keep working and notifying.
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == MAIN_WINDOW
+                && TRAY_READY.load(Ordering::Relaxed)
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_projects,
@@ -93,6 +119,7 @@ pub fn run() {
             commands::list_prompts,
             commands::save_prompt,
             commands::reset_prompt,
+            commands::list_cli_extensions,
             commands::read_project_git,
             commands::list_project_changes,
             commands::read_project_diff,
@@ -106,6 +133,7 @@ pub fn run() {
             commands::install_dictation,
             commands::install_speech,
             commands::transcribe,
+            commands::transcribe_draft,
             commands::save_pasted_image,
             commands::read_aloud,
             commands::list_tasks,
@@ -153,4 +181,47 @@ async fn stop_agents(app: &AppHandle) {
     let runner = Arc::clone(&app.state::<Arc<OfficeRunner>>());
     runner.shut_down().await;
     app.state::<CliPlans>().shut_down().await;
+}
+
+fn show_main_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return;
+    };
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
+/// The tray icon is the only way back to a hidden window, and the only way to quit.
+fn keep_in_tray(app: &tauri::App) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, OPEN_ITEM, "Abrir o AgentHub", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT_ITEM, "Sair (para os agentes)", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("AgentHub")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            OPEN_ITEM => show_main_window(app),
+            QUIT_ITEM => {
+                tauri::async_runtime::spawn(stop_agents_and_exit(app.clone()));
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    TRAY_READY.store(true, Ordering::Relaxed);
+    Ok(())
 }

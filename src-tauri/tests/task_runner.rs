@@ -20,6 +20,7 @@ use agenthub_lib::{
         team_choice::TeamChoice,
         update_agent::update_agent,
     },
+    domain::team::TeamId,
     domain::{
         agent::{Agent, AgentProfile, Provider},
         chat::ContextUsage,
@@ -238,6 +239,7 @@ impl OfficeEvents for RecordedEvents {
         self.0.lock().unwrap().push(agent.clone());
     }
     fn work_item_changed(&self, _: &WorkItem) {}
+    fn team_changed(&self, _: TeamId) {}
 }
 
 struct Office {
@@ -396,6 +398,7 @@ async fn records_the_conversation_in_order() {
         events.iter().map(|live| live.activity.clone()).collect()
     };
     let using_tool = AgentActivity::UsingTool {
+        kind: ToolKind::Execute,
         title: "cargo test".into(),
     };
     assert_eq!(
