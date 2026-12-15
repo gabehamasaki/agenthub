@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.29.0] - 2026-12-15
+
 ### Adicionado
 
 - Reunião: "Encerrar sem passar ao time" (e "Encerrar sem ata"), para terminar a reunião sem criar cards. A ata, se já existir, fica guardada.
