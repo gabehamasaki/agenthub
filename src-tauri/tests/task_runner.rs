@@ -1496,7 +1496,7 @@ async fn an_idle_agent_with_a_heavy_chat_swaps_it_for_a_note() {
     // Half full is no reason to stop work, only to renew once there is nothing to do.
     assert!(!office.contents(&office.zeca).contains(&note()));
 
-    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 1);
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 1);
 
     assert_eq!(office.contents(&office.zeca).last(), Some(&note()));
     assert!(
@@ -1506,7 +1506,7 @@ async fn an_idle_agent_with_a_heavy_chat_swaps_it_for_a_note() {
             .unwrap()
             .is_none()
     );
-    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 0);
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 0);
     let prompts = office.prompts();
     assert_eq!(prompts.len(), 2);
     assert!(is_handoff(&prompts[1]));
@@ -1518,7 +1518,7 @@ async fn a_chat_that_is_not_heavy_is_kept_when_idle() {
     office.assign(&office.zeca, "plan");
     office.until_idle().await;
 
-    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 0);
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 0);
     assert!(
         office
             .db
@@ -1537,5 +1537,76 @@ async fn an_agent_with_a_task_waiting_keeps_its_chat() {
     // Whatever happened to be in the queue, an agent with open work is not idle.
     assert_eq!(office.status(queued), TaskStatus::Running);
 
-    assert_eq!(office.runner.renew_idle_chats().await.unwrap(), 0);
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn a_project_can_turn_off_the_automatic_renewal() {
+    let office = Office::open();
+    office
+        .runner
+        .set_idle_renewal_percent(office.project.id(), 0)
+        .unwrap();
+    office.assign(&office.zeca, "half full chat");
+    office.until_idle().await;
+
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 0);
+    assert!(
+        office
+            .db
+            .chat_of(office.seat(&office.zeca))
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn renewing_now_takes_any_idle_chat_of_the_project_and_nothing_else() {
+    let office = Office::open();
+    office.assign(&office.zeca, "plan");
+    office.until_idle().await;
+    let working = office.assign(&office.duda, "wait");
+    office
+        .until("Duda starts", || {
+            !office.prompts().is_empty()
+                && office
+                    .runner
+                    .working_agents()
+                    .iter()
+                    .any(|live| live.seat.agent_id == office.duda.id())
+        })
+        .await;
+
+    let renewed = office
+        .runner
+        .renew_idle_chats(Some(office.project.id()))
+        .await
+        .unwrap();
+
+    assert_eq!(renewed, 1);
+    assert!(
+        office
+            .db
+            .chat_of(office.seat(&office.zeca))
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(office.status(working), TaskStatus::Running);
+}
+
+#[tokio::test]
+async fn renewing_one_agent_says_when_it_is_not_idle() {
+    let office = Office::open();
+    office.assign(&office.zeca, "plan");
+    office.until_idle().await;
+    let busy = office.assign(&office.zeca, "wait");
+    assert_eq!(office.status(busy), TaskStatus::Running);
+
+    assert!(
+        !office
+            .runner
+            .renew_agent_chat(office.seat(&office.zeca))
+            .await
+            .unwrap()
+    );
 }

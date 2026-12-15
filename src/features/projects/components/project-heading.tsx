@@ -5,6 +5,7 @@ import { ProjectBrief } from "./project-brief";
 import { ProjectTeam } from "./project-team";
 import { CostCap } from "./cost-cap";
 import { CeoUpdates } from "./ceo-updates";
+import { IdleRenewal } from "./idle-renewal";
 import { ResumeAfterLimit } from "./resume-after-limit";
 import { TrustToggle } from "./trust-toggle";
 
@@ -48,6 +49,7 @@ export function ProjectHeading({ project }: { project: Project }) {
         />
         <ResumeAfterLimit key={`resume-${project.id}`} project={project} />
         <CeoUpdates key={`ceo-updates-${project.id}`} project={project} />
+        <IdleRenewal key={`idle-renewal-${project.id}`} project={project} />
         <ProjectTeam key={project.id} project={project} />
       </section>
     </>

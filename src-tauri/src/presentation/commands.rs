@@ -929,6 +929,35 @@ pub fn set_cycle_cost_cap(
 }
 
 #[tauri::command(async)]
+pub fn set_idle_renewal_percent(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    percent: u8,
+) -> Result<ProjectDto, CommandError> {
+    Ok(runner
+        .set_idle_renewal_percent(ProjectId(project_id), percent)?
+        .into())
+}
+
+/// Renews the chat of every idle agent of the project now. Returns how many were renewed.
+#[tauri::command]
+pub async fn renew_idle_chats(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+) -> Result<usize, CommandError> {
+    Ok(runner.renew_idle_chats(Some(ProjectId(project_id))).await?)
+}
+
+#[tauri::command]
+pub async fn renew_agent_chat(
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    agent_id: Uuid,
+) -> Result<bool, CommandError> {
+    Ok(runner.renew_agent_chat(seat(project_id, agent_id)).await?)
+}
+
+#[tauri::command(async)]
 pub fn set_ceo_updates(
     runner: State<'_, Arc<OfficeRunner>>,
     project_id: Uuid,

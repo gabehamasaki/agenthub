@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PixelIcon } from "../components/pixel-icon";
 import { ProviderIcon } from "../components/provider-icon";
-import { useClearChat } from "../features/conversation/api/conversation";
+import { useClearChat, useRenewChat } from "../features/conversation/api/conversation";
 import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
@@ -54,6 +54,7 @@ export function AgentPanel({
   const [isFull, setIsFull] = useState(() => localStorage.getItem(FULL_KEY) === "true");
   const [confirmsClear, setConfirmsClear] = useState(false);
   const clearChat = useClearChat(projectId, agent.id);
+  const renewChat = useRenewChat(projectId, agent.id);
   const prompts = usePrompts();
   const extensions = useCliExtensions(projectId);
   const sessionCost = useSessionCost().data?.find((cost) => cost.agentId === agent.id && cost.projectId === projectId);
@@ -153,6 +154,20 @@ export function AgentPanel({
               <PixelIcon name="trash" />
             </button>
           )}
+          <button
+            type="button"
+            data-resize
+            aria-label="Renovar contexto"
+            title={
+              live && live.activity.type !== "resting"
+                ? "Espere o agente terminar para renovar o contexto"
+                : "Renovar contexto: o agente deixa uma nota e o próximo chat começa leve"
+            }
+            disabled={renewChat.isPending || (live !== undefined && live.activity.type !== "resting")}
+            onClick={() => renewChat.mutate()}
+          >
+            <PixelIcon name="retry" />
+          </button>
           {!isFull && (
             <button
               type="button"
