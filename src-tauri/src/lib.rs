@@ -112,6 +112,9 @@ pub fn run() {
             commands::install_cli,
             commands::start_login,
             commands::finish_login,
+            commands::list_work_items,
+            commands::create_work_item,
+            commands::edit_work_item,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start AgentHub")

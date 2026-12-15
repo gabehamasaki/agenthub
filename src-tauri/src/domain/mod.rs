@@ -10,3 +10,4 @@ pub mod seat;
 pub mod task;
 pub mod team;
 pub mod voice;
+pub mod work_item;

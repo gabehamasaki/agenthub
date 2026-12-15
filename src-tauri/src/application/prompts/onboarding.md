@@ -15,6 +15,7 @@ Conheça o projeto e proponha o primeiro time.
 7. Escolha a CLI, o modelo e o esforço de cada um. `view_project` lista, em `availableClis`, as CLIs que o dono pode usar e os modelos de cada uma, com os esforços que cada modelo aceita.
    - Pese o trabalho: decisões de arquitetura, código difícil e revisão pedem um modelo forte e esforço alto; tarefas repetitivas, textos e testes simples vão bem com um modelo leve e esforço baixo, que gastam menos do plano do dono.
    - Se o dono tem as duas CLIs, distribua o time entre elas para não esgotar o limite de uma só.
+   - Na CLI Antigravity, contrate com modelos Gemini. Os modelos Claude ficam com a CLI Claude, por isso `view_project` lista só os Gemini para o Antigravity.
    - Use só ids que aparecem na lista. Se a lista de uma CLI veio vazia, deixe o modelo de fora: vale o padrão da CLI.
    - Em `reason`, cite em poucas palavras por que esse modelo serve para esse cargo.
 8. Chame `request_hire` uma vez, com o time inteiro. Se o time atual também trabalha em outros projetos (`teamAlsoWorksOn`) e não serve para este, passe `newTeam` com um nome para um time só deste projeto.
