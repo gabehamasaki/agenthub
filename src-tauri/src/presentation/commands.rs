@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use super::{
     dto::{
-        AgentDto, AgentInput, ChangedFileDto, CliExtensionsDto, ContextUsageDto, DailySpendDto,
-        DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto, MissingVoicesDto,
-        ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto, ProjectDto,
-        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput, TeamDto,
-        WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        AgentDto, AgentInput, ChangedFileDto, CliExtensionsDto, CommentDraftInput, ContextUsageDto,
+        DailySpendDto, DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, LiveAgentDto,
+        MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
+        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
+        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -31,9 +31,10 @@ use crate::{
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            ProposalRepository, TaskRepository, TeamRepository, UsageRepository,
+            ProposalRepository, ReviewRepository, TaskRepository, TeamRepository, UsageRepository,
             WorkItemRepository,
         },
+        review_comment::ReviewCommentId,
         seat::Seat,
         task::TaskId,
         team::TeamId,
@@ -323,6 +324,68 @@ pub fn read_project_diff(
     let project = ProjectRepository::find(&**database, ProjectId(project_id))?
         .ok_or_else(CommandError::project_not_found)?;
     Ok(read_file_diff(project.path(), &path)?.into())
+}
+
+#[tauri::command(async)]
+pub fn list_review_comments(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<ReviewCommentDto>, CommandError> {
+    let comments = database.review_comments_of(ProjectId(project_id))?;
+    Ok(comments.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn add_review_comment(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    draft: CommentDraftInput,
+) -> Result<ReviewCommentDto, CommandError> {
+    let comment = application::review_comments::add_review_comment(
+        &**database,
+        ProjectId(project_id),
+        draft.into(),
+    )?;
+    Ok((&comment).into())
+}
+
+#[tauri::command(async)]
+pub fn reword_review_comment(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: Uuid,
+    body: String,
+) -> Result<ReviewCommentDto, CommandError> {
+    let comment = application::review_comments::reword_review_comment(
+        &**database,
+        ReviewCommentId(id),
+        &body,
+    )?;
+    Ok((&comment).into())
+}
+
+#[tauri::command(async)]
+pub fn resolve_review_comment(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: Uuid,
+    is_resolved: bool,
+) -> Result<ReviewCommentDto, CommandError> {
+    let comment = application::review_comments::resolve_review_comment(
+        &**database,
+        ReviewCommentId(id),
+        is_resolved,
+    )?;
+    Ok((&comment).into())
+}
+
+#[tauri::command(async)]
+pub fn delete_review_comment(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: Uuid,
+) -> Result<(), CommandError> {
+    Ok(application::review_comments::delete_review_comment(
+        &**database,
+        ReviewCommentId(id),
+    )?)
 }
 
 #[tauri::command(async)]

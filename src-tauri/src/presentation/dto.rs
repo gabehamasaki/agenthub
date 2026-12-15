@@ -10,6 +10,7 @@ use crate::{
             PlanLimit, PlanWindow,
         },
         prompts::{CurrentPrompt, PromptKind},
+        review_comments::CommentDraft,
         team_choice::TeamChoice,
         work_items::{WorkItemDraft, WorkItemEdit},
     },
@@ -22,6 +23,7 @@ use crate::{
         hiring::{Candidate, NewMember, Proposal},
         outfit::Outfit,
         project::Project,
+        review_comment::{DiffSide, ReviewComment},
         seat::Seat,
         task::{Task, TaskFailure, TaskStatus},
         team::{Team, TeamId},
@@ -717,7 +719,10 @@ enum ActivityDto {
     Idle,
     Thinking,
     #[serde(rename_all = "camelCase")]
-    UsingTool { tool_kind: ToolKindDto, title: String },
+    UsingTool {
+        tool_kind: ToolKindDto,
+        title: String,
+    },
     WritingHandoff,
 }
 
@@ -1148,6 +1153,71 @@ impl From<CliExtension> for CliExtensionDto {
                 ExtensionOrigin::Project => OriginDto::Project,
                 ExtensionOrigin::Plugin(name) => OriginDto::Plugin { name },
             },
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewCommentDto {
+    id: Uuid,
+    path: String,
+    side: DiffSideDto,
+    first_line: u32,
+    last_line: u32,
+    quoted: String,
+    body: String,
+    is_resolved: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum DiffSideDto {
+    Old,
+    New,
+}
+
+impl From<&ReviewComment> for ReviewCommentDto {
+    fn from(comment: &ReviewComment) -> Self {
+        Self {
+            id: comment.id().0,
+            path: comment.path().to_owned(),
+            side: match comment.side() {
+                DiffSide::Old => DiffSideDto::Old,
+                DiffSide::New => DiffSideDto::New,
+            },
+            first_line: comment.first_line(),
+            last_line: comment.last_line(),
+            quoted: comment.quoted().to_owned(),
+            body: comment.body().to_owned(),
+            is_resolved: comment.is_resolved(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommentDraftInput {
+    path: String,
+    side: DiffSideDto,
+    first_line: u32,
+    last_line: u32,
+    quoted: String,
+    body: String,
+}
+
+impl From<CommentDraftInput> for CommentDraft {
+    fn from(input: CommentDraftInput) -> Self {
+        Self {
+            path: input.path,
+            side: match input.side {
+                DiffSideDto::Old => DiffSide::Old,
+                DiffSideDto::New => DiffSide::New,
+            },
+            first_line: input.first_line,
+            last_line: input.last_line,
+            quoted: input.quoted,
+            body: input.body,
         }
     }
 }
