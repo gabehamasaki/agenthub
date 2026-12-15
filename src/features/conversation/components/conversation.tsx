@@ -78,6 +78,7 @@ export function Conversation({
             avatar={avatar}
             onOpenDocument={onOpenDocument}
             listen={listen}
+            isLatest={task.id === tasks.data.at(-1)?.id}
           />
         ))}
       </div>

@@ -24,6 +24,8 @@ pub struct ModelChoice {
 pub struct AgentProfile {
     pub name: String,
     pub role_title: String,
+    /// The part of the team the agent works in, such as "Engenharia". `None` outside any area.
+    pub area: Option<String>,
     pub instructions: String,
     /// `None` gives the agent the costume of its name, or one picked from its id.
     pub outfit: Option<Outfit>,
@@ -62,6 +64,10 @@ impl AgentProfile {
         self.name = self.name.trim().to_owned();
         self.role_title = self.role_title.trim().to_owned();
         self.instructions = self.instructions.trim().to_owned();
+        self.area = self
+            .area
+            .map(|area| area.trim().to_owned())
+            .filter(|area| !area.is_empty());
         if self.name.is_empty() {
             return Err(AgentError::BlankName);
         }
@@ -90,6 +96,7 @@ impl Agent {
         let profile = AgentProfile {
             name,
             role_title: CEO_ROLE.into(),
+            area: None,
             instructions: String::new(),
             outfit: None,
             provider,
@@ -202,6 +209,7 @@ mod tests {
         AgentProfile {
             name: name.into(),
             role_title: "Dev".into(),
+            area: None,
             instructions: String::new(),
             outfit: None,
             provider: Provider::Claude,
@@ -316,5 +324,27 @@ mod tests {
         };
         agent.change_profile(chosen).unwrap();
         assert_eq!(agent.voice(), Voice::JeffLow);
+    }
+
+    #[test]
+    fn a_blank_area_means_no_area() {
+        let team_id = TeamId(Uuid::new_v4());
+        let blank = AgentProfile {
+            area: Some("  ".into()),
+            ..profile("Zeca")
+        };
+        let named = AgentProfile {
+            area: Some(" Engenharia ".into()),
+            ..profile("Zeca")
+        };
+        assert_eq!(Agent::create(team_id, blank).unwrap().profile().area, None);
+        assert_eq!(
+            Agent::create(team_id, named)
+                .unwrap()
+                .profile()
+                .area
+                .as_deref(),
+            Some("Engenharia")
+        );
     }
 }
