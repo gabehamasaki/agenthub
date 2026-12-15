@@ -17,8 +17,10 @@ import { NewProjectDialog } from "../features/projects/components/new-project-di
 import { ProjectForm } from "../features/projects/components/project-form";
 import { ProjectHeading } from "../features/projects/components/project-heading";
 import { type ProjectActivity, ProjectRail } from "../features/projects/components/project-rail";
-import { type PromptDrafts, PromptEditor } from "../features/prompts/components/prompt-editor";
-import { UsageDashboard } from "../features/usage/components/usage-dashboard";
+import type { PromptDrafts } from "../features/prompts/components/prompt-editor";
+import { SettingsPage, type SettingsTab } from "../features/settings/components/settings-page";
+import { readSeenVersion, saveSeenVersion } from "../features/settings/utils/seen-version";
+import { useAppVersion } from "../features/updates/api/updates";
 import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
@@ -32,7 +34,7 @@ import { RecoveryNotice } from "./recovery-notice";
 import { WorkAlerts } from "./work-alerts";
 
 type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions";
-type Page = ProjectPage | "prompts" | "usage";
+type Page = ProjectPage | "settings";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
 const PREPARED_KEY = "agenthub-prepared";
@@ -72,11 +74,25 @@ export function App() {
   const providers = useConnectedProviders();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [page, setPage] = useState<Page>("room");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [panel, setPanel] = useState<string | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [promptDrafts, setPromptDrafts] = useState<PromptDrafts>({});
   const [isAdding, setIsAdding] = useState(false);
   const startTask = useStartTask();
+  const appVersion = useAppVersion().data;
+
+  const [seenVersion, setSeenVersion] = useState(readSeenVersion);
+  // The update restarts the app by itself, so the first launch in a new version is where the user learns what changed.
+  // A first install only records the version: there is nothing to show yet.
+  if (appVersion && appVersion !== seenVersion) {
+    saveSeenVersion(appVersion);
+    setSeenVersion(appVersion);
+    if (seenVersion !== null) {
+      setSettingsTab("whatsNew");
+      setPage("settings");
+    }
+  }
   const project = projects.data?.find(({ id }) => id === chosenId) ?? projects.data?.[0];
   const founder = ceo.data;
   const error = projects.error ?? ceo.error ?? liveAgents.error ?? startTask.error;
@@ -91,7 +107,7 @@ export function App() {
   );
 
   function choose(projectId: string) {
-    if (page === "prompts" || page === "usage") setPage("room");
+    if (page === "settings") setPage("room");
     if (projectId === project?.id) return;
     setChosenId(projectId);
     setPanel(null);
@@ -151,6 +167,8 @@ export function App() {
         activity={projectActivity(liveAgents.data ?? [])}
         onSelect={choose}
         onAdd={() => setIsAdding(true)}
+        isSettingsOpen={page === "settings"}
+        onToggleSettings={() => setPage(page === "settings" ? "room" : "settings")}
       />
       <header className="top-bar">
         {project && <ProjectHeading project={project} />}
@@ -171,30 +189,18 @@ export function App() {
         <PlanMeters />
         <DownloadStatus />
         <UpdateButton />
-        <button
-          type="button"
-          className="button prompts-toggle"
-          aria-pressed={page === "usage"}
-          onClick={() => setPage(page === "usage" ? "room" : "usage")}
-        >
-          Uso
-        </button>
-        <button
-          type="button"
-          className="button prompts-toggle"
-          aria-pressed={page === "prompts"}
-          onClick={() => setPage(page === "prompts" ? "room" : "prompts")}
-        >
-          Prompts
-        </button>
-        <ThemeToggle />
       </header>
       <div className="workspace">
         {error && <p className="error app-error">{error.message}</p>}
-        {page === "prompts" && (
-          <PromptEditor drafts={promptDrafts} onDraftsChange={setPromptDrafts} />
+        {page === "settings" && (
+          <SettingsPage
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
+            themeControl={<ThemeToggle />}
+            promptDrafts={promptDrafts}
+            onPromptDraftsChange={setPromptDrafts}
+          />
         )}
-        {page === "usage" && <UsageDashboard />}
         {project && page === "documents" && (
           <DocumentReader
             key={project.id}
@@ -221,8 +227,7 @@ export function App() {
           page !== "board" &&
           page !== "review" &&
           page !== "extensions" &&
-          page !== "prompts" &&
-          page !== "usage" && (
+          page !== "settings" && (
           <TeamView
             project={project}
             page={page}
@@ -237,7 +242,7 @@ export function App() {
             onOpenDocument={openDocument}
           />
         )}
-        {projects.data?.length === 0 && page !== "prompts" && page !== "usage" && (
+        {projects.data?.length === 0 && page !== "settings" && (
           <main className="stage-scroll">
             <section className="window welcome">
               <h1 className="window-title">Abra sua primeira sala</h1>
