@@ -12,8 +12,11 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Visão "Cérebro" na aba Memória e skills: as notas do projeto viram pontos num mapa livre (arraste, Ctrl e a roda dão zoom), com tamanho pelas consultas e cor por quem escreveu. Mostra quantas notas existem, quantas foram consultadas nos últimos 30 dias e avisa das que nenhum agente nunca consultou.
 
+## [1.16.0] - 2026-12-15
+
 ### Alterado
 
+- O pedido que um agente recebe de um colega agora vem montado pelo app, dizendo quem passou a tarefa, qual card ela carrega e o que fazer, em vez de parecer uma mensagem solta do usuário. Nova skill `reporte` ensina o formato da última mensagem (Feito, Ficou de fora, Para conferir, Riscos e dúvidas), que é a única que quem delegou lê.
 - A memória do projeto passa a contar quantas vezes e quando cada nota foi consultada pelos agentes, e a lista de notas informa quem a escreveu.
 
 ## [1.15.0] - 2026-12-15
