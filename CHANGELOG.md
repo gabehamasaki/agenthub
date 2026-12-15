@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Corrigido
+
+- A página Skills e plugins não acusa mais erro quando um arquivo de configuração da CLI está vazio (como o `mcp_config.json` do Antigravity): vazio vale como sem itens. Os caminhos mostrados no Windows também usam só `\`.
+
 ## [1.16.0] - 2026-12-15
 
 ### Alterado

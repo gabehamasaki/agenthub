@@ -192,9 +192,9 @@ fn enabled_claude_plugins(
     project: &Path,
 ) -> Vec<(String, PathBuf)> {
     let settings = [
-        home.join(".claude/settings.json"),
-        project.join(".claude/settings.json"),
-        project.join(".claude/settings.local.json"),
+        home.join(".claude").join("settings.json"),
+        project.join(".claude").join("settings.json"),
+        project.join(".claude").join("settings.local.json"),
     ];
     // Later files win, as in Claude Code: local over project over user.
     let mut enabled = Map::new();
@@ -206,7 +206,13 @@ fn enabled_claude_plugins(
         };
         enabled.extend(plugins);
     }
-    let installed = read_json(found, &home.join(".claude/plugins/installed_plugins.json"));
+    let installed = read_json(
+        found,
+        &home
+            .join(".claude")
+            .join("plugins")
+            .join("installed_plugins.json"),
+    );
     let Some(installed) = installed
         .as_ref()
         .and_then(|file| file.get("plugins"))
@@ -253,18 +259,18 @@ fn read_antigravity(found: &mut Found, home: &Path, project: &Path) {
     read_skills(
         found,
         antigravity,
-        &project.join(".agents/skills"),
+        &project.join(".agents").join("skills"),
         &ExtensionOrigin::Project,
     );
     for folder in [
-        gemini.join("config/skills"),
-        home.join(".agents/skills"),
-        gemini.join("antigravity-cli/skills"),
+        gemini.join("config").join("skills"),
+        home.join(".agents").join("skills"),
+        gemini.join("antigravity-cli").join("skills"),
         gemini.join("skills"),
     ] {
         read_skills(found, antigravity, &folder, &ExtensionOrigin::User);
     }
-    let config = read_json(found, &gemini.join("config/mcp_config.json"));
+    let config = read_json(found, &gemini.join("config").join("mcp_config.json"));
     add_servers(
         found,
         antigravity,
@@ -272,9 +278,13 @@ fn read_antigravity(found: &mut Found, home: &Path, project: &Path) {
         &ExtensionOrigin::User,
     );
 
-    for folder in subfolders(found, &gemini.join("config/plugins")) {
-        let manifest = read_json(found, &folder.join("plugin.json"))
-            .or_else(|| read_json(found, &folder.join(".antigravity-plugin/plugin.json")));
+    for folder in subfolders(found, &gemini.join("config").join("plugins")) {
+        let manifest = read_json(found, &folder.join("plugin.json")).or_else(|| {
+            read_json(
+                found,
+                &folder.join(".antigravity-plugin").join("plugin.json"),
+            )
+        });
         let folder_name = folder
             .file_name()
             .unwrap_or_default()
@@ -489,6 +499,10 @@ fn read_text(found: &mut Found, path: &Path) -> Option<String> {
 
 fn read_json(found: &mut Found, path: &Path) -> Option<Value> {
     let text = read_text(found, path)?;
+    // A CLI may create the file empty; that means no entries, not a broken file.
+    if text.trim().is_empty() {
+        return None;
+    }
     match serde_json::from_str(&text) {
         Ok(value) => Some(value),
         Err(error) => {
@@ -533,16 +547,23 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let (home, project) = (home.path(), project.path());
         write(
-            home.join(".claude/skills/review/SKILL.md"),
+            home.join(".claude")
+                .join("skills")
+                .join("review")
+                .join("SKILL.md"),
             "---\nname: review\ndescription: \"Reviews a diff\"\n---\nSteps",
         );
         write(
-            project.join(".claude/skills/deploy/SKILL.md"),
+            project
+                .join(".claude")
+                .join("skills")
+                .join("deploy")
+                .join("SKILL.md"),
             "---\ndescription: >\n  Ships the app\n  to production\n---\n",
         );
-        let plugin = home.join("plugins/cache/docs");
+        let plugin = home.join("plugins").join("cache").join("docs");
         write(
-            plugin.join("skills/write-doc/SKILL.md"),
+            plugin.join("skills").join("write-doc").join("SKILL.md"),
             "---\nname: write-doc\n---\n",
         );
         write(
@@ -551,11 +572,13 @@ mod tests {
         );
         let installed = json_with_path("docs@market", &plugin);
         write(
-            home.join(".claude/plugins/installed_plugins.json"),
+            home.join(".claude")
+                .join("plugins")
+                .join("installed_plugins.json"),
             &installed,
         );
         write(
-            home.join(".claude/settings.json"),
+            home.join(".claude").join("settings.json"),
             r#"{"enabledPlugins":{"docs@market":true,"off@market":false}}"#,
         );
         let project_key = project.display().to_string().replace('\\', "/");
@@ -610,27 +633,48 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let (home, project) = (home.path(), project.path());
         write(
-            project.join(".agents/skills/lint/SKILL.md"),
+            project
+                .join(".agents")
+                .join("skills")
+                .join("lint")
+                .join("SKILL.md"),
             "---\ndescription: Lints\n---\n",
         );
         write(
-            home.join(".gemini/skills/lint/SKILL.md"),
+            home.join(".gemini")
+                .join("skills")
+                .join("lint")
+                .join("SKILL.md"),
             "---\ndescription: Shadowed\n---\n",
         );
         write(
-            home.join(".gemini/config/skills/plan/SKILL.md"),
+            home.join(".gemini")
+                .join("config")
+                .join("skills")
+                .join("plan")
+                .join("SKILL.md"),
             "no front matter",
         );
         write(
-            home.join(".gemini/config/mcp_config.json"),
+            home.join(".gemini").join("config").join("mcp_config.json"),
             r#"{"mcpServers":{"fs":{"command":"x"},"old":{"command":"y","disabled":true}}}"#,
         );
         write(
-            home.join(".gemini/config/plugins/cloud/plugin.json"),
+            home.join(".gemini")
+                .join("config")
+                .join("plugins")
+                .join("cloud")
+                .join("plugin.json"),
             r#"{"name":"google-cloud","description":"GCP tools"}"#,
         );
         write(
-            home.join(".gemini/config/plugins/cloud/skills/deploy-run/SKILL.md"),
+            home.join(".gemini")
+                .join("config")
+                .join("plugins")
+                .join("cloud")
+                .join("skills")
+                .join("deploy-run")
+                .join("SKILL.md"),
             "---\nname: deploy-run\n---\n",
         );
 
@@ -662,7 +706,11 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         write(home.path().join(".claude.json"), "{ not json");
         write(
-            home.path().join(".claude/skills/review/SKILL.md"),
+            home.path()
+                .join(".claude")
+                .join("skills")
+                .join("review")
+                .join("SKILL.md"),
             "---\nname: review\n---\n",
         );
 
@@ -674,6 +722,18 @@ mod tests {
             names(&found, Provider::Claude, ExtensionKind::Skill).len(),
             1
         );
+    }
+
+    #[test]
+    fn treats_an_empty_config_as_having_no_entries() {
+        let home = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        write(home.path().join(".gemini/config/mcp_config.json"), "");
+        write(home.path().join(".claude.json"), "  \n");
+
+        let found = read(home.path(), project.path());
+
+        assert_eq!(found, CliExtensions::default());
     }
 
     #[test]
