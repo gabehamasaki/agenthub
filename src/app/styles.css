@@ -1965,6 +1965,27 @@ small {
   font: 600 16px/1 var(--display);
 }
 
+.stop-all {
+  align-self: stretch;
+  padding: 0 14px;
+  border: 0;
+  border-left: 3px solid var(--line);
+  background: var(--key);
+  font: 600 14px/1 var(--display);
+  cursor: pointer;
+}
+
+.stop-all:hover:not(:disabled),
+.stop-all-confirming {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.stop-all:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .window-control {
   align-self: stretch;
   width: 46px;

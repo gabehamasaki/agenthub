@@ -1,6 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 
+import { useLiveAgents } from "../features/agents/api/live-agents";
+import { useCancelAllTasks } from "../features/conversation/api/conversation";
+
 const MINIMIZE = "M2 8h8v2H2z";
 const MAXIMIZE = "M2 2h8v8H2zM4 4v4h4V4z";
 const RESTORE = "M4 1h7v7h-2V3H4zM1 4h7v7H1zM3 6v3h3V6z";
@@ -11,6 +14,37 @@ function ControlIcon({ path }: { path: string }) {
     <svg viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" aria-hidden="true">
       <path d={path} fill="currentColor" fillRule="evenodd" />
     </svg>
+  );
+}
+
+/** Asks twice, since stopping cancels the work of every project. */
+function StopAllButton() {
+  const { data: working = [] } = useLiveAgents();
+  const cancelAll = useCancelAllTasks();
+  const [isConfirming, setIsConfirming] = useState(false);
+
+  useEffect(() => {
+    if (!isConfirming) return;
+    const timer = window.setTimeout(() => setIsConfirming(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [isConfirming]);
+
+  const stop = () => {
+    if (!isConfirming) return setIsConfirming(true);
+    setIsConfirming(false);
+    cancelAll.mutate();
+  };
+
+  return (
+    <button
+      type="button"
+      className={`stop-all${isConfirming ? " stop-all-confirming" : ""}`}
+      disabled={working.length === 0 || cancelAll.isPending}
+      title="Parar todos os agentes, em todos os projetos"
+      onClick={stop}
+    >
+      {isConfirming ? "Confirmar: parar tudo?" : "Parar tudo"}
+    </button>
   );
 }
 
@@ -34,6 +68,7 @@ export function TitleBar() {
       <div className="title-bar-name" data-tauri-drag-region>
         AgentHub
       </div>
+      <StopAllButton />
       <button type="button" className="window-control" aria-label="Minimizar" title="Minimizar" onClick={() => void appWindow.minimize()}>
         <ControlIcon path={MINIMIZE} />
       </button>

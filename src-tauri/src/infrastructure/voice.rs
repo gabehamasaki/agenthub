@@ -253,8 +253,12 @@ impl VoiceKit {
     /// talks.
     pub async fn transcribe_draft(&self, mut audio: Vec<f32>) -> Result<String, VoiceError> {
         audio.drain(..audio.len().saturating_sub(DRAFT_SAMPLES));
-        self.run_whisper(audio, SamplingStrategy::Greedy { best_of: 1 }, draft_threads())
-            .await
+        self.run_whisper(
+            audio,
+            SamplingStrategy::Greedy { best_of: 1 },
+            draft_threads(),
+        )
+        .await
     }
 
     async fn run_whisper(
