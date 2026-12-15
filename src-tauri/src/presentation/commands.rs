@@ -48,6 +48,7 @@ use crate::{
         cli_installer::CliInstaller,
         git::{GitError, clone_repository, read_git_status, repository_folder_name},
         git_changes::{read_changed_files, read_file_diff},
+        git_sync,
         models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
@@ -315,6 +316,37 @@ pub fn list_project_changes(
         .ok_or_else(CommandError::project_not_found)?;
     let files = read_changed_files(project.path())?;
     Ok(files.map(|files| files.into_iter().map(Into::into).collect()))
+}
+
+#[tauri::command(async)]
+pub fn commit_project_changes(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    message: String,
+) -> Result<(), CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    Ok(git_sync::commit_all(project.path(), &message)?)
+}
+
+#[tauri::command(async)]
+pub fn push_project(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<(), CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    Ok(git_sync::push(project.path())?)
+}
+
+#[tauri::command(async)]
+pub fn pull_project(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<(), CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    Ok(git_sync::pull(project.path())?)
 }
 
 #[tauri::command(async)]

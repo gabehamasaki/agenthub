@@ -8,10 +8,13 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.14.0] - 2026-12-15
+
 ### Adicionado
 
 - Os agentes ganham `find_files`, que acha arquivos pelo nome ou por um trecho do conteúdo sem abrir cada um, e `list_files` aceita uma pasta e avisa quando a lista foi cortada em 400 arquivos, o que gasta menos tokens em projetos grandes.
 - Na aba Revisão, arraste o mouse sobre várias linhas do diff para comentar um trecho de uma vez (Shift+clique continua estendendo a seleção).
+- Na aba Revisão, é possível commitar tudo o que mudou (com mensagem), fazer push e pull sem sair do app. Tudo roda na pasta do projeto, então já serve para worktrees quando cada card tiver o seu.
 
 ## [1.13.0] - 2026-12-15
 
