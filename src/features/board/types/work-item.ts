@@ -50,3 +50,14 @@ export interface Attachment {
   /** Null when the user wrote it. */
   authorId: string | null;
 }
+
+/** A note on a card, such as what an agent did to fix a bug. */
+export interface Comment {
+  id: string;
+  workItemId: string;
+  /** Null when the user wrote it. */
+  authorId: string | null;
+  body: string;
+  /** UTC, ISO 8601. */
+  createdAt: string;
+}

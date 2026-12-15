@@ -4,6 +4,7 @@ use super::{
     agent::{Agent, AgentId},
     attachment::Attachment,
     chat::Chat,
+    comment::Comment,
     conversation::Entry,
     hiring::Proposal,
     meeting::{Meeting, MeetingId, MeetingMessage},
@@ -160,6 +161,14 @@ pub trait WorkItemRepository {
     fn work_items_of(&self, project_id: ProjectId) -> Result<Vec<WorkItem>, RepositoryError>;
     /// The number that the project's next item takes.
     fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
+}
+
+/// The notes written on cards.
+pub trait CommentRepository {
+    /// Stores the comment and returns it with the time it was stored.
+    fn add_comment(&self, comment: &Comment) -> Result<Comment, RepositoryError>;
+    /// Oldest first.
+    fn comments_of(&self, work_item_id: WorkItemId) -> Result<Vec<Comment>, RepositoryError>;
 }
 
 /// The documents attached to cards.

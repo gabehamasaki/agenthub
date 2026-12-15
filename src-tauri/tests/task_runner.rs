@@ -28,6 +28,7 @@ use agenthub_lib::{
         agent::{Agent, AgentProfile, Provider},
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
@@ -277,6 +278,7 @@ impl OfficeEvents for RecordedEvents {
     fn agent_changed(&self, agent: &LiveAgent) {
         self.0.lock().unwrap().push(agent.clone());
     }
+    fn comment_added(&self, _: &Comment) {}
     fn attachment_changed(&self, _: &Attachment) {}
     fn approval_requested(&self, _: &ApprovalRequest) {}
     fn work_item_changed(&self, _: &WorkItem) {}
