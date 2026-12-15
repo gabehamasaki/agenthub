@@ -40,6 +40,8 @@ pub enum RuntimeError {
     LoginRequired,
     #[error("the CLI does not offer {0}")]
     ModelUnavailable(String),
+    #[error("the plan's usage limit was reached: {0}")]
+    UsageLimit(String),
     #[error("{0}")]
     Unexpected(String),
 }

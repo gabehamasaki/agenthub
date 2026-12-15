@@ -6,6 +6,7 @@ use crate::{
         create_agent::CreateAgentError,
         create_ceo::CreateCeoError,
         create_project::CreateProjectError,
+        cycle_report::CycleReportError,
         describe_project::DescribeProjectError,
         documents::DocumentError,
         hire_team::HireTeamError,
@@ -188,6 +189,7 @@ impl From<RuntimeError> for CommandError {
             RuntimeError::ProgramNotFound(_) => "programNotFound",
             RuntimeError::LoginRequired => "loginRequired",
             RuntimeError::ModelUnavailable(_) => "modelUnavailable",
+            RuntimeError::UsageLimit(_) => "usageLimit",
             RuntimeError::Unexpected(_) => "cliFailure",
         };
         Self::new(code, &error)
@@ -244,6 +246,15 @@ impl From<DocumentError> for CommandError {
             DocumentError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<CycleReportError> for CommandError {
+    fn from(error: CycleReportError) -> Self {
+        match error {
+            CycleReportError::TaskNotFound => Self::new("taskNotFound", &error),
+            CycleReportError::Repository(error) => error.into(),
+        }
     }
 }
 
