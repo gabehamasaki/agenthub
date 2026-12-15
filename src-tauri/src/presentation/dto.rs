@@ -25,8 +25,24 @@ use crate::{
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
-    infrastructure::voice::DownloadProgress,
+    infrastructure::{git::GitStatus, voice::DownloadProgress},
 };
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitStatusDto {
+    branch: Option<String>,
+    changed_files: usize,
+}
+
+impl From<GitStatus> for GitStatusDto {
+    fn from(status: GitStatus) -> Self {
+        Self {
+            branch: status.branch,
+            changed_files: status.changed_files,
+        }
+    }
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
