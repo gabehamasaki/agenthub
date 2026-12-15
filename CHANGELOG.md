@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.16.0] - 2026-12-15
+
 ### Alterado
 
 - O pedido que um agente recebe de um colega agora vem montado pelo app, dizendo quem passou a tarefa, qual card ela carrega e o que fazer, em vez de parecer uma mensagem solta do usuário. Nova skill `reporte` ensina o formato da última mensagem (Feito, Ficou de fora, Para conferir, Riscos e dúvidas), que é a única que quem delegou lê.
