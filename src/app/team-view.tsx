@@ -5,6 +5,7 @@ import type { LiveAgent } from "../features/agents/types/live-agent";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { OrgChart } from "../features/agents/components/org-chart";
 import { TeamDock } from "../features/agents/components/team-dock";
+import { useConnectedProviders } from "../features/plans/api/plans";
 import type { Project } from "../features/projects/api/projects";
 import { AgentPanel } from "./agent-panel";
 import { BuildingView } from "./building-view";
@@ -38,6 +39,7 @@ export function TeamView({
   onVisit,
   onOpenDocument,
 }: TeamViewProps) {
+  const providers = useConnectedProviders();
   const agents = useAgents(project.teamId);
   const ceo = useCeo();
   const contextUsage = useContextUsage();
@@ -130,6 +132,7 @@ export function TeamView({
               key={project.teamId}
               teamId={project.teamId}
               team={agents.data ?? []}
+              providers={providers}
               onSaved={(agent) => setPanel(agent.id)}
             />
           </div>

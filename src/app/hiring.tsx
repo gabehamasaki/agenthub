@@ -4,6 +4,7 @@ import { useTeamProposal } from "../features/agents/api/team-proposal";
 import { TeamReview } from "../features/agents/components/team-review";
 import type { Agent } from "../features/agents/types/agent";
 import { useAssignTask, useProjectFiles } from "../features/conversation/api/conversation";
+import { useConnectedProviders } from "../features/plans/api/plans";
 import { type Project, projectsKey, teamsKey } from "../features/projects/api/projects";
 import { ProjectBrief } from "../features/projects/components/project-brief";
 
@@ -24,6 +25,7 @@ export function Hiring({ project, ceo, team, isCeoWorking, isOffered, onAsked }:
   const proposal = useTeamProposal(project.id);
   const assignTask = useAssignTask(project.id, ceo.id);
   const files = useProjectFiles(project.id, "");
+  const providers = useConnectedProviders();
   const [wish, setWish] = useState("");
   const error = proposal.error ?? assignTask.error ?? files.error;
   const ask = (request: string) => assignTask.mutate(request, { onSuccess: onAsked });
@@ -43,6 +45,7 @@ export function Hiring({ project, ceo, team, isCeoWorking, isOffered, onAsked }:
           ceo={ceo}
           team={team}
           proposal={proposal.data}
+          providers={providers}
           brief={<ProjectBrief project={project} />}
           isCeoWorking={isCeoWorking}
           onAskForChanges={(request) =>

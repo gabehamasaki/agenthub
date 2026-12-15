@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSaveAgent, useSuggestedName } from "../api/agents";
-import type { Agent, AgentInput } from "../types/agent";
+import type { Agent, AgentInput, Provider } from "../types/agent";
 import { AgentFields } from "./agent-fields";
 import { NameField } from "./name-field";
 
@@ -9,24 +9,25 @@ interface AgentFormProps {
   teamId: string | null;
   team: Agent[];
   agent?: Agent;
+  /** The CLIs the user is logged in to; a new agent starts with the first. */
+  providers: Provider[];
   onSaved?: (agent: Agent) => void;
 }
 
 /** Without a name, the form shows the one the app suggested. */
 type Draft = Omit<AgentInput, "name"> & { name?: string };
 
-const EMPTY_AGENT: Draft = {
+const EMPTY_AGENT: Omit<Draft, "provider"> = {
   roleTitle: "",
   instructions: "",
-  provider: "claude",
   model: null,
   reportsTo: null,
 };
 
-export function AgentForm({ teamId, team, agent, onSaved }: AgentFormProps) {
+export function AgentForm({ teamId, team, agent, providers, onSaved }: AgentFormProps) {
   const saveAgent = useSaveAgent(teamId, agent?.id);
   const suggestedName = useSuggestedName(teamId, !agent);
-  const [draft, setDraft] = useState<Draft>(agent ?? EMPTY_AGENT);
+  const [draft, setDraft] = useState<Draft>(agent ?? { ...EMPTY_AGENT, provider: providers[0] });
   const name = draft.name ?? suggestedName.data ?? "";
 
   function change(values: Partial<Draft>) {
@@ -46,6 +47,7 @@ export function AgentForm({ teamId, team, agent, onSaved }: AgentFormProps) {
           agentId={agent?.id}
           value={{ ...draft, name }}
           team={team}
+          providers={providers}
           onChange={change}
           isCeo={teamId === null}
           nameField={
