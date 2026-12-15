@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorkItem, WorkItemKind } from "../types/work-item.ts";
-import { buildDelegations, epicOf, buildHierarchy, needsParent, possibleParents } from "./hierarchy.ts";
+import { buildDelegations, epicOf, buildHierarchy, needsParent, possibleParents, subtaskProgress } from "./hierarchy.ts";
 
 function item(number: number, kind: WorkItemKind): WorkItem {
   return {
@@ -73,4 +73,13 @@ test("finds the epic of a card, also through its parent", () => {
   assert.equal(epicOf(story, all), epic);
   assert.equal(epicOf(subtask, all), epic);
   assert.equal(epicOf(all[3], all), null);
+});
+
+test("subtask progress counts only the subtasks of that card", () => {
+  const story = item(2, "story");
+  const done = { ...item(4, "subtask"), parentId: "2", status: "done" as const };
+  const open = { ...item(6, "subtask"), parentId: "2" };
+  const other = { ...item(7, "subtask"), parentId: "3" };
+  const progress = subtaskProgress(story, [story, done, open, other]);
+  assert.deepEqual([progress.done, progress.total], [1, 2]);
 });
