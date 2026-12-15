@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- No onboarding, o CEO grava uma nota "Mapa do projeto" na memória (stack, pastas, build e testes), e o time passa a lê-la antes de abrir arquivos, o que gasta menos tokens.
+
 ## [1.14.1] - 2026-12-15
 
 ### Corrigido
