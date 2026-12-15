@@ -2292,3 +2292,31 @@ dialog.window:not([open]) {
 .steps-summary {
   margin: 0;
 }
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.source legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.form .source input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+.source label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
