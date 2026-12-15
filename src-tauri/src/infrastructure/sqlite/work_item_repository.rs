@@ -10,7 +10,7 @@ use crate::domain::{
 
 const SELECT_WORK_ITEMS: &str = "
     SELECT id, project_id, number, kind, title, description, status, parent_id, assignee_id,
-           reporter_id
+           reporter_id, tested_by_id
     FROM work_items";
 
 impl WorkItemRepository for SqliteDatabase {
@@ -18,13 +18,14 @@ impl WorkItemRepository for SqliteDatabase {
         self.connection().execute(
             "INSERT INTO work_items
                  (id, project_id, number, kind, title, description, status, parent_id,
-                  assignee_id, reporter_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                  assignee_id, reporter_id, tested_by_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (id) DO UPDATE SET
                  title = excluded.title,
                  description = excluded.description,
                  status = excluded.status,
-                 assignee_id = excluded.assignee_id",
+                 assignee_id = excluded.assignee_id,
+                 tested_by_id = excluded.tested_by_id",
             params![
                 item.id().0.to_string(),
                 item.project_id().0.to_string(),
@@ -36,6 +37,7 @@ impl WorkItemRepository for SqliteDatabase {
                 item.parent_id().map(|id| id.0.to_string()),
                 item.assignee_id().map(|id| id.0.to_string()),
                 item.reporter_id().map(|id| id.0.to_string()),
+                item.tested_by().map(|id| id.0.to_string()),
             ],
         )?;
         Ok(())
@@ -129,7 +131,8 @@ fn read_work_item(row: &Row) -> rusqlite::Result<WorkItem> {
         optional_id(7)?.map(WorkItemId),
         optional_id(8)?.map(AgentId),
         optional_id(9)?.map(AgentId),
-    ))
+    )
+    .with_tested_by(optional_id(10)?.map(AgentId)))
 }
 
 fn kind_key(kind: WorkItemKind) -> &'static str {

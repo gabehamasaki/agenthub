@@ -14,6 +14,8 @@ export interface WorkItem {
   assigneeId: string | null;
   /** Null when the user created it. */
   reporterId: string | null;
+  /** Null while the card waits for a tester. */
+  testedById: string | null;
 }
 
 export interface WorkItemDraft {

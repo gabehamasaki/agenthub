@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useCreateWorkItem, useEditWorkItem } from "../api/work-items";
-import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
+import type {
+  Person,
+  WorkItem,
+  WorkItemKind,
+  WorkItemStatus,
+} from "../types/work-item";
 import { Attachments } from "./attachments";
 import { needsParent, possibleParents } from "../utils/hierarchy";
 
@@ -32,23 +37,49 @@ interface WorkItemDialogProps {
   onClose: () => void;
 }
 
-export function WorkItemDialog({ projectId, item, items, people, onOpen, onClose }: WorkItemDialogProps) {
+export function WorkItemDialog({
+  projectId,
+  item,
+  items,
+  people,
+  onOpen,
+  onClose,
+}: WorkItemDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
-  const title = item ? `${KIND_LABELS[item.kind]} #${item.number}` : "Novo card";
+  const title = item
+    ? `${KIND_LABELS[item.kind]} #${item.number}`
+    : "Novo card";
 
   return (
-    <dialog ref={dialog} className="window work-item-dialog" aria-label={title} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="window work-item-dialog"
+      aria-label={title}
+      onClose={onClose}
+    >
       <h2 className="window-title">{title}</h2>
       {item ? (
         <>
-          <EditForm projectId={projectId} item={item} items={items} people={people} onOpen={onOpen} onDone={onClose} />
+          <EditForm
+            projectId={projectId}
+            item={item}
+            items={items}
+            people={people}
+            onOpen={onOpen}
+            onDone={onClose}
+          />
           <Attachments workItemId={item.id} people={people} />
         </>
       ) : (
-        <CreateForm projectId={projectId} items={items} people={people} onDone={onClose} />
+        <CreateForm
+          projectId={projectId}
+          items={items}
+          people={people}
+          onDone={onClose}
+        />
       )}
     </dialog>
   );
@@ -69,7 +100,9 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
   const [parentId, setParentId] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const parents = possibleParents(items, kind);
-  const chosenParent = parents.some(({ id }) => id === parentId) ? parentId : "";
+  const chosenParent = parents.some(({ id }) => id === parentId)
+    ? parentId
+    : "";
 
   return (
     <form
@@ -88,7 +121,10 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
     >
       <label>
         Tipo
-        <select value={kind} onChange={(event) => setKind(event.target.value as WorkItemKind)}>
+        <select
+          value={kind}
+          onChange={(event) => setKind(event.target.value as WorkItemKind)}
+        >
           {Object.entries(KIND_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -99,8 +135,13 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
       {kind !== "epic" && (
         <label>
           {needsParent(kind) ? "Card pai" : "Épico"}
-          <select value={chosenParent} onChange={(event) => setParentId(event.target.value)}>
-            <option value="">{needsParent(kind) ? "Escolha um card" : "Nenhum"}</option>
+          <select
+            value={chosenParent}
+            onChange={(event) => setParentId(event.target.value)}
+          >
+            <option value="">
+              {needsParent(kind) ? "Escolha um card" : "Nenhum"}
+            </option>
             {parents.map((parent) => (
               <option key={parent.id} value={parent.id}>
                 #{parent.number} {parent.title}
@@ -112,8 +153,17 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
           )}
         </label>
       )}
-      <TextFields title={title} description={description} onTitle={setTitle} onDescription={setDescription} />
-      <AssigneeField people={people} value={assigneeId} onChange={setAssigneeId} />
+      <TextFields
+        title={title}
+        description={description}
+        onTitle={setTitle}
+        onDescription={setDescription}
+      />
+      <AssigneeField
+        people={people}
+        value={assigneeId}
+        onChange={setAssigneeId}
+      />
       {create.error && <p className="error">{create.error.message}</p>}
       <div className="actions">
         <button
@@ -140,7 +190,14 @@ interface EditFormProps {
   onDone: () => void;
 }
 
-function EditForm({ projectId, item, items, people, onOpen, onDone }: EditFormProps) {
+function EditForm({
+  projectId,
+  item,
+  items,
+  people,
+  onOpen,
+  onDone,
+}: EditFormProps) {
   const edit = useEditWorkItem(projectId);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
@@ -149,24 +206,43 @@ function EditForm({ projectId, item, items, people, onOpen, onDone }: EditFormPr
   const parent = items.find(({ id }) => id === item.parentId);
   const children = items.filter(({ parentId }) => parentId === item.id);
   const reporter = people.find(({ id }) => id === item.reporterId);
+  const tester = people.find(({ id }) => id === item.testedById);
 
   return (
     <form
       className="form"
       onSubmit={(event) => {
         event.preventDefault();
-        const changes = { title, description, status, assigneeId: assigneeId || null };
+        const changes = {
+          title,
+          description,
+          status,
+          assigneeId: assigneeId || null,
+        };
         edit.mutate({ id: item.id, edit: changes }, { onSuccess: onDone });
       }}
     >
       <small>
-        Criado por {reporter?.name ?? (item.reporterId ? "alguém que saiu do time" : "você")}
+        Criado por{" "}
+        {reporter?.name ??
+          (item.reporterId ? "alguém que saiu do time" : "você")}
         {parent && ` · em #${parent.number} ${parent.title}`}
+        {item.status === "testing" &&
+          ` · ${tester ? `sendo testado por ${tester.name}` : "esperando quem teste"}`}
+        {item.status !== "testing" && tester && ` · testado por ${tester.name}`}
       </small>
-      <TextFields title={title} description={description} onTitle={setTitle} onDescription={setDescription} />
+      <TextFields
+        title={title}
+        description={description}
+        onTitle={setTitle}
+        onDescription={setDescription}
+      />
       <label>
         Status
-        <select value={status} onChange={(event) => setStatus(event.target.value as WorkItemStatus)}>
+        <select
+          value={status}
+          onChange={(event) => setStatus(event.target.value as WorkItemStatus)}
+        >
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -174,7 +250,11 @@ function EditForm({ projectId, item, items, people, onOpen, onDone }: EditFormPr
           ))}
         </select>
       </label>
-      <AssigneeField people={people} value={assigneeId} onChange={setAssigneeId} />
+      <AssigneeField
+        people={people}
+        value={assigneeId}
+        onChange={setAssigneeId}
+      />
       {children.length > 0 && (
         <div className="field">
           Dentro deste card
@@ -192,7 +272,11 @@ function EditForm({ projectId, item, items, people, onOpen, onDone }: EditFormPr
       )}
       {edit.error && <p className="error">{edit.error.message}</p>}
       <div className="actions">
-        <button type="submit" className="button primary" disabled={edit.isPending}>
+        <button
+          type="submit"
+          className="button primary"
+          disabled={edit.isPending}
+        >
           Salvar
         </button>
         <button type="button" className="button" onClick={onDone}>
@@ -210,12 +294,20 @@ interface TextFieldsProps {
   onDescription: (description: string) => void;
 }
 
-function TextFields({ title, description, onTitle, onDescription }: TextFieldsProps) {
+function TextFields({
+  title,
+  description,
+  onTitle,
+  onDescription,
+}: TextFieldsProps) {
   return (
     <>
       <label>
         Título
-        <input value={title} onChange={(event) => onTitle(event.target.value)} />
+        <input
+          value={title}
+          onChange={(event) => onTitle(event.target.value)}
+        />
       </label>
       <label>
         Descrição

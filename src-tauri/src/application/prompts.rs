@@ -32,6 +32,7 @@ pub const CONTINUATION: &Prompt = &PROMPTS[6];
 pub const HANDOFF: &Prompt = &PROMPTS[7];
 pub const COMPANY: &Prompt = &PROMPTS[8];
 pub const DELEGATION: &Prompt = &PROMPTS[9];
+pub const QA_CHECK: &Prompt = &PROMPTS[11];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -125,6 +126,15 @@ const PROMPTS: &[Prompt] = &[
                       de fora, o que conferir e riscos.",
         placeholders: &[],
         default_text: include_str!("prompts/reporte.md"),
+    },
+    Prompt {
+        id: "qa_check",
+        title: "Pedido ao QA",
+        kind: PromptKind::Base,
+        description: "O que o QA recebe quando um card entra em teste: o card, quem o entregou e o \
+                      relatório dessa pessoa.",
+        placeholders: &["developer", "card", "report"],
+        default_text: include_str!("prompts/qa_check.md"),
     },
     Prompt {
         id: "study",
