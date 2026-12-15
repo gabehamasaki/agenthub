@@ -6,6 +6,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
+## [1.21.0] - 2026-12-15
+
 ### Adicionado
 
 - Campo "testado por" nos cards: é preenchido quando o QA (ou quem testa) realmente pega a tarefa do card em teste, não enquanto ela espera na fila. O card em teste mostra "esperando quem teste" ou "sendo testado por X", e o nome fica depois que o card passa. Se o card volta para ser corrigido, o campo zera.
@@ -15,7 +17,6 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]
 
 - O botão "Pedir ao CEO que estude o projeto" agora usa a skill `study` (editável em Prompts): o CEO lê o código de verdade e grava várias notas, nada de só repetir decisões do dono: Mapa do projeto (com índice), Arquitetura, Como rodar e testar, Convenções, uma nota por módulo e por fluxo e Armadilhas, mais skills do projeto tiradas de scripts e do CI. Faz tudo sozinho, sem delegar.
 - Os cards do quadro mostram "Criado por", separado do responsável, e cada subtask na história mostra o próprio responsável. O prompt da empresa orienta que a história é uma entrega separada do épico, dividida em subtasks por tipo de trabalho e por agente.
-- O botão "Pedir ao CEO que estude o projeto" agora usa a skill `study` (editável em Prompts): o CEO lê o código de verdade e grava várias notas, nada de só repetir decisões do dono: Mapa do projeto (com índice), Arquitetura, Como rodar e testar, Convenções, uma nota por módulo e por fluxo e Armadilhas, mais skills do projeto tiradas de scripts e do CI. Faz tudo sozinho, sem delegar.
 
 ## [1.20.0] - 2026-12-15
 
