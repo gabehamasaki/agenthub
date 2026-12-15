@@ -1,5 +1,6 @@
 pub mod acp;
 pub mod cli_installer;
+pub mod git;
 pub mod hub_server;
 pub mod microphone;
 pub mod models;

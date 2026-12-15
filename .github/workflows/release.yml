@@ -4,11 +4,18 @@ on:
   push:
     tags:
       - 'v*.*.*'
-  # Builds without a release. A tag can only reuse the cache of main, so run it on main first.
+  # Publishes the version of the chosen branch, filling a draft release of the user's if there is one.
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar a release (desmarque para só buildar e aquecer o cache do main)
+        type: boolean
+        default: true
 
 jobs:
-  publish:
+  build:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -22,13 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check that the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Read the release tag
+        id: version
         run: |
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match the app version $version"
             exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] || [ "${{ inputs.publish }}" = true ]; then
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install system libraries
@@ -62,12 +72,26 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('AgentHub {0}', github.ref_name) || '' }}
+          tagName: ${{ steps.version.outputs.tag }}
+          releaseName: ${{ steps.version.outputs.tag && format('AgentHub {0}', steps.version.outputs.tag) || '' }}
+          releaseCommitish: ${{ github.sha }}
           releaseBody: |
             Linux: baixe o `.deb` e instale com `sudo apt install ./AgentHub_*_amd64.deb`.
             Windows: baixe e rode o `AgentHub_*_x64-setup.exe`.
             Quem já tem o AgentHub instalado recebe esta versão pelo botão Atualizar, no topo do app.
-          # The installed apps only see published releases, so a tag reaches them right away.
-          releaseDraft: false
+          # Stays a draft until every build is attached, so nobody downloads a half release.
+          releaseDraft: true
           uploadWorkflowArtifacts: true
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The installed apps only update to a published release. Publishing creates the tag when it is missing.
+      - run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest --target "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build.outputs.tag }}
