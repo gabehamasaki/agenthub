@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.26.0] - 2026-12-15
+
 ### Adicionado
 
 - Plugins do AgentHub: a aba "Skills e plugins" ganhou a seção "Plugins do AgentHub", com integrações opcionais que você liga ou desliga por projeto (começam desligadas). O primeiro é o do Godot.

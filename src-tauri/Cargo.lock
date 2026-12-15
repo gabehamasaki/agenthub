@@ -58,7 +58,7 @@ dependencies = [
 
 [[package]]
 name = "agenthub"
-version = "1.25.0"
+version = "1.26.0"
 dependencies = [
  "agent-client-protocol",
  "rusqlite",
