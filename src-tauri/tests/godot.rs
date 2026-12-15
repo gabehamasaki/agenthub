@@ -218,7 +218,7 @@ fn the_real_runner_reads_the_log_and_kills_a_godot_that_does_not_quit() {
 #[test]
 fn reads_the_tree_of_a_scene_without_running_godot() {
     let (_dir, db, project) = godot_game(true, None);
-    let scene = project.path().join("game/tests/ok.tscn");
+    let scene = project.path().join("tests/ok.tscn");
     std::fs::write(
         &scene,
         "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node2D\"]\n\n[node name=\"Hero\" type=\"Sprite2D\" parent=\".\"]\nz_index = 2\n",
