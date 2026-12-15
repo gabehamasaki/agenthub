@@ -14,6 +14,7 @@ use crate::{
             RepositoryError,
         },
         seat::Seat,
+        task::TaskId,
     },
 };
 
@@ -37,7 +38,7 @@ pub enum MeetingsError {
 
 /// Gives a task to the agent of the seat and wakes it up. The task runner does it.
 pub trait AssignTask {
-    fn assign_task(&self, seat: Seat, description: &str) -> Result<(), TaskRunnerError>;
+    fn assign_task(&self, seat: Seat, description: &str) -> Result<TaskId, TaskRunnerError>;
 }
 
 pub struct Meetings<'a, S, T> {
