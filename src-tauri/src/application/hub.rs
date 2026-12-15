@@ -243,8 +243,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         })?;
         let item = self.take_work_item(project, number, assignee)?;
         let description = format!(
-            "{}\n\nEste é o card #{} do quadro, \"{}\". Mova-o com update_work_item quando \
-             terminar.",
+            "{}\n\nEste é o card #{} do quadro, \"{}\".",
             input.task,
             item.number(),
             item.title()
