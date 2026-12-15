@@ -29,7 +29,11 @@ use crate::{
         voice::Voice,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
-    infrastructure::{git::GitStatus, voice::DownloadProgress},
+    infrastructure::{
+        git::GitStatus,
+        git_changes::{ChangeKind, ChangedFile, FileDiff},
+        voice::DownloadProgress,
+    },
 };
 
 #[derive(Serialize)]
@@ -44,6 +48,55 @@ impl From<GitStatus> for GitStatusDto {
         Self {
             branch: status.branch,
             changed_files: status.changed_files,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedFileDto {
+    path: String,
+    kind: ChangeKindDto,
+    /// `None` for a binary file.
+    added: Option<usize>,
+    removed: Option<usize>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+enum ChangeKindDto {
+    Added,
+    Modified,
+    Deleted,
+}
+
+impl From<ChangedFile> for ChangedFileDto {
+    fn from(file: ChangedFile) -> Self {
+        Self {
+            path: file.path,
+            kind: match file.kind {
+                ChangeKind::Added => ChangeKindDto::Added,
+                ChangeKind::Modified => ChangeKindDto::Modified,
+                ChangeKind::Deleted => ChangeKindDto::Deleted,
+            },
+            added: file.lines.map(|lines| lines.added),
+            removed: file.lines.map(|lines| lines.removed),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiffDto {
+    text: String,
+    truncated: bool,
+}
+
+impl From<FileDiff> for FileDiffDto {
+    fn from(diff: FileDiff) -> Self {
+        Self {
+            text: diff.text,
+            truncated: diff.truncated,
         }
     }
 }

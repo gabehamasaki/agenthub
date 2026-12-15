@@ -2,6 +2,7 @@ pub mod acp;
 pub mod attachments;
 pub mod cli_installer;
 pub mod git;
+pub mod git_changes;
 pub mod hub_server;
 pub mod microphone;
 pub mod models;

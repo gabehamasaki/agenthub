@@ -9,6 +9,7 @@ import { useConversationEvents, useStartTask } from "../features/conversation/ap
 import { useWorkItemEvents } from "../features/board/api/work-items";
 import { useTeamEvents } from "../features/agents/api/agents";
 import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
+import { ReviewPage } from "../features/review/components/review-page";
 import { DocumentReader } from "../features/documents/components/document-reader";
 import { useConnectedProviders } from "../features/plans/api/plans";
 import { PlanMeters } from "../features/plans/components/plan-meters";
@@ -29,7 +30,7 @@ import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "board" | "documents" | "extensions";
+type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions";
 type Page = ProjectPage | "prompts" | "usage";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
@@ -42,6 +43,7 @@ const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
   { id: "board", label: "Quadro" },
+  { id: "review", label: "Revisão" },
   { id: "documents", label: "Documentos" },
   { id: "extensions", label: "Skills e plugins" },
 ];
@@ -205,10 +207,12 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
+        {project && page === "review" && <ReviewPage key={project.id} projectId={project.id} />}
         {project && page === "extensions" && <CliExtensionsPage key={project.id} projectId={project.id} />}
         {project &&
           page !== "documents" &&
           page !== "board" &&
+          page !== "review" &&
           page !== "extensions" &&
           page !== "prompts" &&
           page !== "usage" && (
