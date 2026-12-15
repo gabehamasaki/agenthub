@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.23.0] - 2026-12-15
+
 ### Adicionado
 
 - Caixinha "Voltar sozinho quando o limite do plano renovar" nos ajustes de cada projeto (ligada por padrão). Desligada, a tarefa para ao esgotar o limite e avisa, em vez de esperar.
