@@ -156,6 +156,7 @@ pub fn run() {
             commands::assign_task,
             commands::cancel_task,
             commands::cancel_all_tasks,
+            commands::send_task_now,
             commands::recovered_task_count,
             commands::cycle_report,
             commands::list_working_agents,
