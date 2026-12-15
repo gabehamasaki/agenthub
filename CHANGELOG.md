@@ -19,6 +19,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - O fluxo de trabalho entre os guaxinins ganhou uma aba própria no organograma, em forma de fluxograma.
 - Memória por projeto: os agentes guardam o que descobriram (decisões, convenções, onde as coisas ficam) com `remember`, consultam com `recall` e corrigem com `forget`, e o time inteiro lembra disso em chats novos.
+- Skills por projeto: a pedido do dono, o CEO cria skills do projeto (`create_skill`, `delete_skill`). Todo o time as lê com `use_skill` e o dono as chama digitando `/nome`.
 
 ### Alterado
 

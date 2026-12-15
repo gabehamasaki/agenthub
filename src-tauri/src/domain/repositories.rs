@@ -7,6 +7,7 @@ use super::{
     hiring::Proposal,
     memory::Memory,
     project::{Project, ProjectId},
+    project_skill::ProjectSkill,
     review_comment::{ReviewComment, ReviewCommentId},
     seat::Seat,
     task::{Task, TaskId},
@@ -104,6 +105,28 @@ pub trait MemoryRepository {
     fn memories_of(&self, project_id: ProjectId) -> Result<Vec<Memory>, RepositoryError>;
     /// Whether there was one to delete.
     fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError>;
+}
+
+/// The skills that the owner taught to each project.
+pub trait ProjectSkillRepository {
+    /// A skill with the same name in the project (ignoring case) is replaced.
+    fn save_project_skill(&self, skill: &ProjectSkill) -> Result<(), RepositoryError>;
+    fn find_project_skill(
+        &self,
+        project_id: ProjectId,
+        name: &str,
+    ) -> Result<Option<ProjectSkill>, RepositoryError>;
+    /// By name.
+    fn project_skills_of(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Vec<ProjectSkill>, RepositoryError>;
+    /// Whether there was one to delete.
+    fn delete_project_skill(
+        &self,
+        project_id: ProjectId,
+        name: &str,
+    ) -> Result<bool, RepositoryError>;
 }
 
 /// The cards of each project's board.
