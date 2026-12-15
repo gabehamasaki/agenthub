@@ -5,6 +5,7 @@ use std::{fs, path::Path, sync::Arc};
 use agent_client_protocol::AcpAgentConfig;
 use agenthub_lib::{
     application::{
+        approvals::ApprovalRequest,
         create_ceo::create_ceo,
         create_project::create_project,
         hub::{Delegation, Hub},
@@ -48,6 +49,7 @@ impl OfficeEvents for Silence {
     fn project_changed(&self, _: &Project) {}
     fn proposal_changed(&self, _: ProjectId) {}
     fn attachment_changed(&self, _: &Attachment) {}
+    fn approval_requested(&self, _: &ApprovalRequest) {}
     fn work_item_changed(&self, _: &WorkItem) {}
     fn team_changed(&self, _: TeamId) {}
 }
@@ -95,7 +97,14 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     let program = env!("CARGO_BIN_EXE_agenthub");
     let (door, listener) = HubDoor::listen(program.into()).unwrap();
     let models = CachedModels::new(CliModels::default(), Arc::clone(&db));
-    let hub = Hub::new(db, CliPlans::default(), models, Silence, Box::new(Silence));
+    let hub = Hub::new(
+        db,
+        CliPlans::default(),
+        models,
+        Silence,
+        Box::new(Silence),
+        Arc::default(),
+    );
     tokio::spawn(hub_server::serve(listener, door.clone(), Arc::new(hub)));
 
     let log = directory.path().join("log");
@@ -124,7 +133,7 @@ async fn an_agent_reaches_the_app_only_during_its_turn() {
     }
 
     let log = fs::read_to_string(log).unwrap();
-    let answers = "hub 1 -32601\nhub 2 2025-11-25\nhub 3 15\nhub 4 \
+    let answers = "hub 1 -32601\nhub 2 2025-11-25\nhub 3 16\nhub 4 \
                    {\"content\":[{\"type\":\"text\",\"text\":\"index.ts\"}],\"isError\":false}";
     assert_eq!(log.matches(answers).count(), 2, "{log}");
 

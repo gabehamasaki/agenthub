@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use agenthub_lib::{
     application::{
+        approvals::{ApprovalAnswer, ApprovalRequest, Approvals},
         create_agent::create_agent,
         create_ceo::create_ceo,
         create_project::create_project,
@@ -92,6 +93,7 @@ impl OfficeEvents for RecordedEvents {
         self.0.lock().unwrap().push("proposal");
     }
     fn attachment_changed(&self, _: &Attachment) {}
+    fn approval_requested(&self, _: &ApprovalRequest) {}
     fn work_item_changed(&self, _: &WorkItem) {
         self.0.lock().unwrap().push("work item");
     }
@@ -126,6 +128,7 @@ struct Office {
     directory: TempDir,
     db: Arc<SqliteDatabase>,
     hub: Hub<SqliteDatabase, FakeAccounts, FakeModels, RecordedEvents>,
+    approvals: Arc<Approvals>,
     events: RecordedEvents,
     project: Project,
     ceo: Agent,
@@ -156,6 +159,7 @@ impl Office {
         };
         let zeca = create_agent(&*db, &*db, project.team_id(), profile, None).unwrap();
         let events = RecordedEvents::default();
+        let approvals = Arc::new(Approvals::default());
         let accounts = FakeAccounts { has_antigravity };
         let hub = Hub::new(
             Arc::clone(&db),
@@ -163,11 +167,13 @@ impl Office {
             FakeModels,
             events.clone(),
             Box::new(events.clone()),
+            Arc::clone(&approvals),
         );
         Self {
             directory,
             db,
             hub,
+            approvals,
             events,
             project,
             ceo,
@@ -241,6 +247,7 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "remember",
             "recall",
             "forget",
+            "ask_approval",
             "list_work_items",
             "create_work_item",
             "attach_document",
@@ -1146,4 +1153,48 @@ async fn a_card_assigned_to_someone_else_puts_them_to_work() {
         .call(&office.ceo, "list_work_items", json!({ "number": 2 }))
         .await;
     assert!(list.unwrap().contains("in_progress"));
+}
+
+#[tokio::test]
+async fn an_agent_waits_for_the_owner_and_gets_the_answer_with_the_comment() {
+    let office = Office::open(true);
+    std::fs::write(office.project.path().join("hero.png"), b"pixels").unwrap();
+    let input = json!({ "title": "Hero design", "files": ["hero.png"] });
+    let asking = office.call(&office.zeca, "ask_approval", input);
+    let answering = async {
+        let request = loop {
+            if let Some(request) = office.approvals.pending().pop() {
+                break request;
+            }
+            tokio::task::yield_now().await;
+        };
+        assert_eq!(request.title, "Hero design");
+        assert_eq!(request.seat, office.seat_of(&office.zeca));
+        assert!(request.files[0].ends_with("hero.png"));
+        let answer = ApprovalAnswer {
+            approved: false,
+            comment: "Make it blue".into(),
+        };
+        assert!(office.approvals.answer(request.id, answer));
+    };
+    let (answer, ()) = tokio::join!(asking, answering);
+    let answer = answer.unwrap();
+    assert!(answer.starts_with("NOT APPROVED."), "{answer}");
+    assert!(answer.contains("Make it blue"));
+}
+
+#[tokio::test]
+async fn an_approval_without_a_title_or_with_a_missing_file_is_refused() {
+    let office = Office::open(true);
+    let blank = json!({ "title": " " });
+    assert!(matches!(
+        office.call(&office.zeca, "ask_approval", blank).await,
+        Err(HubError::Refused(_))
+    ));
+    let missing = json!({ "title": "Hero", "files": ["nope.png"] });
+    assert!(matches!(
+        office.call(&office.zeca, "ask_approval", missing).await,
+        Err(HubError::Refused(_))
+    ));
+    assert!(office.approvals.pending().is_empty());
 }

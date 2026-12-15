@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     hub::{Delegation, describe_skills},
+    meetings::AssignTask,
     permissions::goes_ahead,
     ports::{
         AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
@@ -24,11 +25,12 @@ use crate::domain::{
     agent::{Agent, AgentId, Provider},
     chat::Chat,
     conversation::{Entry, EntryContent, FileChange, PlanStep, ToolKind, ToolStatus},
+    meeting::{Meeting, MeetingMessage, MeetingTaskKind, Speaker},
     project::{Permissions, Project, ProjectBrief, ProjectId},
     repositories::{
-        AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-        ProjectSkillRepository, PromptRepository, RepositoryError, TaskRepository, UsageRepository,
-        WorkItemRepository,
+        AgentRepository, ChatRepository, ConversationRepository, MeetingRepository,
+        ProjectRepository, ProjectSkillRepository, PromptRepository, RepositoryError,
+        TaskRepository, UsageRepository, WorkItemRepository,
     },
     seat::Seat,
     task::{Origin, Task, TaskError, TaskFailure, TaskId, TaskStatus},
@@ -46,6 +48,7 @@ pub trait WorkStore:
     + ProjectSkillRepository
     + UsageRepository
     + WorkItemRepository
+    + MeetingRepository
     + Send
     + Sync
     + 'static
@@ -62,6 +65,7 @@ impl<T> WorkStore for T where
         + ProjectSkillRepository
         + UsageRepository
         + WorkItemRepository
+        + MeetingRepository
         + Send
         + Sync
         + 'static
@@ -830,6 +834,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.save_task(&task)?;
         self.move_card_with(&task)?;
         self.ask_qa_to_check(&task)?;
+        self.record_meeting_round(&task)?;
         match task.origin() {
             // Everyone may have answered before this turn ended.
             _ if task.is_open() => self.resume_if_answered(task.id())?,
@@ -1027,21 +1032,84 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         ))
     }
 
+    /// When the CEO finishes what the meeting asked, it goes into the meeting: after a round, what
+    /// the directors answered and the CEO's summary, and the next round begins; after the minutes,
+    /// the draft for the owner to approve.
+    fn record_meeting_round(&self, task: &Task) -> Result<(), RepositoryError> {
+        if *task.status() != TaskStatus::Done {
+            return Ok(());
+        }
+        let Some((meeting_id, kind)) = self.store.meeting_of_task(task.id())? else {
+            return Ok(());
+        };
+        let Some(mut meeting) = self.store.find_meeting(meeting_id)? else {
+            return Ok(());
+        };
+        if kind == MeetingTaskKind::Minutes {
+            return self.record_minutes(&mut meeting, task);
+        }
+        for answered in self.store.tasks_delegated_from(task.id())? {
+            self.record_meeting_message(&meeting, answered.seat().agent_id, &answered)?;
+        }
+        self.record_meeting_message(&meeting, task.seat().agent_id, task)?;
+        // A meeting that ended meanwhile has no next round.
+        if meeting.start_next_round().is_ok() {
+            self.store.save_meeting(&meeting)?;
+        }
+        Ok(())
+    }
+
+    fn record_minutes(&self, meeting: &mut Meeting, task: &Task) -> Result<(), RepositoryError> {
+        let Some(minutes) = self.answer_of(task)? else {
+            return Ok(());
+        };
+        // A meeting that ended meanwhile keeps the minutes that were approved.
+        if meeting.propose_minutes(&minutes).is_ok() {
+            self.store.save_meeting(meeting)?;
+            self.record_meeting_message(meeting, task.seat().agent_id, task)?;
+        }
+        Ok(())
+    }
+
+    fn record_meeting_message(
+        &self,
+        meeting: &Meeting,
+        speaker: AgentId,
+        task: &Task,
+    ) -> Result<(), RepositoryError> {
+        let Some(body) = self.answer_of(task)? else {
+            return Ok(());
+        };
+        self.store.append_meeting_message(&MeetingMessage {
+            meeting_id: meeting.id(),
+            speaker: Speaker::Agent(speaker),
+            round: meeting.round(),
+            body,
+        })
+    }
+
+    /// What the agent reported for the task, or else the last thing it wrote in it.
+    fn answer_of(&self, task: &Task) -> Result<Option<String>, RepositoryError> {
+        if let Some(report) = task.report() {
+            return Ok(Some(report.to_owned()));
+        }
+        Ok(self
+            .store
+            .entries_of(task.seat())?
+            .into_iter()
+            .rev()
+            .filter(|entry| entry.task_id == task.id())
+            .find_map(|entry| match entry.content {
+                EntryContent::Text(text) => Some(text),
+                _ => None,
+            }))
+    }
+
     /// What everyone answered, for whoever delegated to go on from there.
     fn describe_results(&self, task: &Task, answered: &[Task]) -> Result<String, RepositoryError> {
         let mut results = Vec::new();
         for delegated in answered {
-            let entries = self.store.entries_of(delegated.seat())?;
-            let answer = delegated.report().map(str::to_owned).or_else(|| {
-                entries
-                    .into_iter()
-                    .rev()
-                    .filter(|entry| entry.task_id == delegated.id())
-                    .find_map(|entry| match entry.content {
-                        EntryContent::Text(text) => Some(text),
-                        _ => None,
-                    })
-            });
+            let answer = self.answer_of(delegated)?;
             let outcome = match delegated.status() {
                 TaskStatus::Done => "terminou",
                 TaskStatus::Cancelled => "teve a tarefa cancelada pelo dono",
@@ -1227,6 +1295,12 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
 
     fn floor(&self) -> MutexGuard<'_, Floor> {
         self.floor.lock().expect("a desk operation panicked")
+    }
+}
+
+impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> AssignTask for Arc<TaskRunner<S, R, E>> {
+    fn assign_task(&self, seat: Seat, description: &str) -> Result<TaskId, TaskRunnerError> {
+        Ok(TaskRunner::assign_task(self, seat, description)?.id())
     }
 }
 

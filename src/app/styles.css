@@ -3463,6 +3463,25 @@ dialog.window:not([open]) {
   color: var(--text);
 }
 
+.work-alert-reply {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.work-alert-reply textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: calc(2lh + 20px);
+  max-height: calc(6lh + 20px);
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  resize: none;
+}
+
 .work-alert p {
   margin: 0;
   color: var(--text);
@@ -4423,4 +4442,38 @@ button.note-link {
 
 .brain-panel .view-toggle .button {
   flex: none;
+
+.approval-from {
+  color: var(--soft);
+}
+
+.approval-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approval-dialog .image-strip {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.approval-comment {
+  display: flex;
+}
+
+.approval-comment textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: calc(2lh + 20px);
+  max-height: calc(6lh + 20px);
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  resize: none;
 }
