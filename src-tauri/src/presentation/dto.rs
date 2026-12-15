@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     application::{
+        approvals::ApprovalRequest,
         cli_extensions::{CliExtension, CliExtensions, ExtensionKind, ExtensionOrigin},
         cycle_report::ReportedTask,
         ports::{
@@ -18,11 +19,13 @@ use crate::{
         agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
         gender::Gender,
         hiring::{Candidate, NewMember, Proposal},
+        meeting::{Meeting, MeetingMessage, MeetingStatus, Speaker},
         memory::Memory,
         outfit::Outfit,
         plugin::Plugin,
@@ -120,6 +123,7 @@ pub struct ProjectDto {
     /// Estimated, in millionths of a dollar. Absent: no limit.
     cycle_cost_cap_micros: Option<u64>,
     resumes_after_limit: bool,
+    ceo_updates: bool,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -172,6 +176,7 @@ impl From<Project> for ProjectDto {
             permissions: project.permissions().into(),
             cycle_cost_cap_micros: project.cycle_cost_cap(),
             resumes_after_limit: project.resumes_after_limit(),
+            ceo_updates: project.ceo_updates(),
         }
     }
 }
@@ -1092,6 +1097,53 @@ impl From<&WorkItem> for WorkItemDto {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ApprovalRequestDto {
+    id: u64,
+    project_id: Uuid,
+    agent_id: Uuid,
+    title: String,
+    description: String,
+    files: Vec<String>,
+}
+
+impl From<&ApprovalRequest> for ApprovalRequestDto {
+    fn from(request: &ApprovalRequest) -> Self {
+        Self {
+            id: request.id,
+            project_id: request.seat.project_id.0,
+            agent_id: request.seat.agent_id.0,
+            title: request.title.clone(),
+            description: request.description.clone(),
+            files: request.files.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommentDto {
+    id: Uuid,
+    work_item_id: Uuid,
+    /// Absent when the user wrote it.
+    author_id: Option<Uuid>,
+    body: String,
+    created_at: String,
+}
+
+impl From<&Comment> for CommentDto {
+    fn from(comment: &Comment) -> Self {
+        Self {
+            id: comment.id().0,
+            work_item_id: comment.work_item_id().0,
+            author_id: comment.author_id().map(|id| id.0),
+            body: comment.body().to_owned(),
+            created_at: comment.created_at().to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AttachmentDto {
     id: Uuid,
     work_item_id: Uuid,
@@ -1367,18 +1419,26 @@ pub struct MemoryDto {
     text: String,
     /// Null when the owner wrote it, or when the agent no longer exists.
     author: Option<String>,
+    /// The agent whose note it is. Null for a note of the whole project.
+    owner_id: Option<Uuid>,
+    owner: Option<String>,
+    /// The titles written as `[[Title]]` in the text.
+    links: Vec<String>,
     recall_count: u32,
     last_recalled_at: Option<String>,
     updated_at: String,
 }
 
 impl MemoryDto {
-    pub fn new(memory: &Memory, author: Option<String>) -> Self {
+    pub fn new(memory: &Memory, author: Option<String>, owner: Option<String>) -> Self {
         let usage = memory.usage();
         Self {
             title: memory.title().to_owned(),
             text: memory.body().to_owned(),
             author,
+            owner_id: memory.owner_id().map(|id| id.0),
+            owner,
+            links: memory.links(),
             recall_count: usage.recall_count,
             last_recalled_at: usage.last_recalled_at.clone(),
             updated_at: usage.updated_at.clone(),
@@ -1400,6 +1460,55 @@ impl From<&ProjectSkill> for ProjectSkillDto {
             name: skill.name().to_owned(),
             description: skill.description().to_owned(),
             steps: skill.steps().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingDto {
+    id: Uuid,
+    project_id: Uuid,
+    topic: String,
+    is_open: bool,
+    round: u32,
+    /// A draft while the meeting is open, the approved ones once it is closed.
+    minutes: Option<String>,
+    participant_ids: Vec<Uuid>,
+}
+
+impl From<&Meeting> for MeetingDto {
+    fn from(meeting: &Meeting) -> Self {
+        Self {
+            id: meeting.id().0,
+            project_id: meeting.project_id().0,
+            topic: meeting.topic().to_owned(),
+            is_open: meeting.status() == MeetingStatus::Open,
+            round: meeting.round(),
+            minutes: meeting.minutes().map(str::to_owned),
+            participant_ids: meeting.participants().iter().map(|id| id.0).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingMessageDto {
+    /// Empty when the owner spoke.
+    agent_id: Option<Uuid>,
+    round: u32,
+    body: String,
+}
+
+impl From<&MeetingMessage> for MeetingMessageDto {
+    fn from(message: &MeetingMessage) -> Self {
+        Self {
+            agent_id: match message.speaker {
+                Speaker::Owner => None,
+                Speaker::Agent(id) => Some(id.0),
+            },
+            round: message.round,
+            body: message.body.clone(),
         }
     }
 }

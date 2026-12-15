@@ -6,6 +6,8 @@ import type { LiveAgent } from "../features/agents/types/live-agent";
 import { describeActivity } from "../features/agents/utils/describe-activity";
 import type { ToolKind } from "../types/tool-kind";
 import type { Project } from "../features/projects/api/projects";
+import { useMeetings } from "../features/meetings/api/meetings";
+import { useRefetchAfterTask } from "../lib/use-refetch-after-task";
 import { Building } from "../features/room/components/building";
 import type { Mood, RoomMember } from "../features/room/types/room-member";
 
@@ -19,6 +21,8 @@ interface BuildingViewProps {
   onVisit: (projectId: string, agentId: string | null) => void;
 }
 
+const MEETINGS_KEY = ["meetings"];
+
 /** The company's office, with everyone in sight whatever project is open. */
 export function BuildingView({
   project,
@@ -30,6 +34,9 @@ export function BuildingView({
   onVisit,
 }: BuildingViewProps) {
   const contextUsage = useContextUsage();
+  const meetings = useMeetings(project.id);
+  useRefetchAfterTask(MEETINGS_KEY);
+  const inMeeting = new Set(meetings.data?.filter(({ isOpen }) => isOpen).flatMap(({ participantIds }) => participantIds));
   const teamIds = [...new Set(projects.map(({ teamId }) => teamId))];
   const agents = useAgentsOfTeams(teamIds);
   const busy = liveAgents.filter(({ activity }) => activity.type !== "idle");
@@ -59,6 +66,7 @@ export function BuildingView({
       isWorking: current !== undefined && !isOnBreak,
       isResting: isOnBreak,
       isAsking: current !== undefined && current.permissions.length > 0,
+      isInMeeting: inMeeting.has(agent.id),
       status: workplace && workplace.id !== project.id ? `${workplace.name}: ${activity}` : activity,
       mood: moodOf(current),
       badge: (

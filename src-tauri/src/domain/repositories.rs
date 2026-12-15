@@ -4,8 +4,10 @@ use super::{
     agent::{Agent, AgentId},
     attachment::Attachment,
     chat::Chat,
+    comment::Comment,
     conversation::Entry,
     hiring::Proposal,
+    meeting::{Meeting, MeetingId, MeetingMessage, MeetingTaskKind},
     memory::Memory,
     plugin::Plugin,
     project::{Project, ProjectId},
@@ -98,19 +100,31 @@ pub trait PromptRepository {
 
 /// What the agents keep about each project.
 pub trait MemoryRepository {
-    /// A memory with the same title in the project (ignoring case) is replaced.
+    /// A memory with the same owner and title in the project (ignoring case) is replaced.
     fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError>;
+    /// `owner` is the agent whose note it is, or `None` for the project's.
     fn find_memory(
         &self,
         project_id: ProjectId,
+        owner: Option<AgentId>,
         title: &str,
     ) -> Result<Option<Memory>, RepositoryError>;
-    /// By title.
+    /// Everyone's, the project's and each agent's, by title.
     fn memories_of(&self, project_id: ProjectId) -> Result<Vec<Memory>, RepositoryError>;
-    /// Counts a consultation of the memory with this title, if there is one.
-    fn record_recall(&self, project_id: ProjectId, title: &str) -> Result<(), RepositoryError>;
+    /// Counts a consultation of the memory with this owner and title, if there is one.
+    fn record_recall(
+        &self,
+        project_id: ProjectId,
+        owner: Option<AgentId>,
+        title: &str,
+    ) -> Result<(), RepositoryError>;
     /// Whether there was one to delete.
-    fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError>;
+    fn delete_memory(
+        &self,
+        project_id: ProjectId,
+        owner: Option<AgentId>,
+        title: &str,
+    ) -> Result<bool, RepositoryError>;
 }
 
 /// The skills that the owner taught to each project.
@@ -150,6 +164,14 @@ pub trait WorkItemRepository {
     fn next_work_item_number(&self, project_id: ProjectId) -> Result<u32, RepositoryError>;
 }
 
+/// The notes written on cards.
+pub trait CommentRepository {
+    /// Stores the comment and returns it with the time it was stored.
+    fn add_comment(&self, comment: &Comment) -> Result<Comment, RepositoryError>;
+    /// Oldest first.
+    fn comments_of(&self, work_item_id: WorkItemId) -> Result<Vec<Comment>, RepositoryError>;
+}
+
 /// The documents attached to cards.
 pub trait AttachmentRepository {
     fn save_attachment(&self, attachment: &Attachment) -> Result<(), RepositoryError>;
@@ -175,6 +197,28 @@ pub trait ReviewRepository {
         project_id: ProjectId,
     ) -> Result<Vec<ReviewComment>, RepositoryError>;
     fn delete_review_comment(&self, id: ReviewCommentId) -> Result<(), RepositoryError>;
+}
+
+/// The planning meetings and what was said in them.
+pub trait MeetingRepository {
+    fn save_meeting(&self, meeting: &Meeting) -> Result<(), RepositoryError>;
+    fn find_meeting(&self, id: MeetingId) -> Result<Option<Meeting>, RepositoryError>;
+    /// Newest first.
+    fn meetings_of(&self, project_id: ProjectId) -> Result<Vec<Meeting>, RepositoryError>;
+    fn append_meeting_message(&self, message: &MeetingMessage) -> Result<(), RepositoryError>;
+    /// In the order they were said.
+    fn meeting_messages_of(&self, id: MeetingId) -> Result<Vec<MeetingMessage>, RepositoryError>;
+    /// Marks the task as one that the CEO runs for the meeting.
+    fn link_meeting_task(
+        &self,
+        id: MeetingId,
+        task_id: TaskId,
+        kind: MeetingTaskKind,
+    ) -> Result<(), RepositoryError>;
+    fn meeting_of_task(
+        &self,
+        task_id: TaskId,
+    ) -> Result<Option<(MeetingId, MeetingTaskKind)>, RepositoryError>;
 }
 
 pub trait UsageRepository {

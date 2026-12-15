@@ -1,7 +1,9 @@
 mod agent_repository;
 mod attachment_repository;
 mod chat_repository;
+mod comment_repository;
 mod conversation_repository;
+mod meeting_repository;
 mod memory_repository;
 mod model_cache;
 mod plugin_repository;
@@ -55,7 +57,6 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0027_project_permissions.sql"),
     include_str!("migrations/0028_agent_gender.sql"),
     include_str!("migrations/0029_task_work_items.sql"),
-    include_str!("migrations/0030_project_plugins.sql"),
     include_str!("migrations/0030_memory_usage.sql"),
     include_str!("migrations/0031_task_report.sql"),
     include_str!("migrations/0032_token_usage_task.sql"),
@@ -63,6 +64,13 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0034_project_cycle_cap.sql"),
     include_str!("migrations/0035_project_resume_after_limit.sql"),
     include_str!("migrations/0036_project_folder_names.sql"),
+    include_str!("migrations/0037_meetings.sql"),
+    include_str!("migrations/0038_meeting_round_tasks.sql"),
+    include_str!("migrations/0039_agent_memories.sql"),
+    include_str!("migrations/0040_meeting_task_kind.sql"),
+    include_str!("migrations/0041_work_item_comments.sql"),
+    include_str!("migrations/0042_project_ceo_updates.sql"),
+    include_str!("migrations/0043_project_plugins.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

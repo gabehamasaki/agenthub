@@ -1,3 +1,4 @@
+pub mod approvals;
 pub mod change_team;
 pub mod cli_extensions;
 pub mod create_agent;
@@ -8,6 +9,8 @@ pub mod describe_project;
 pub mod documents;
 pub mod hire_team;
 pub mod hub;
+pub mod investor_update;
+pub mod meetings;
 mod permissions;
 pub mod plugins;
 pub mod ports;

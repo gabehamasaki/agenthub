@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use agenthub_lib::{
     application::{
+        approvals::{ApprovalAnswer, ApprovalRequest, Approvals},
         create_agent::create_agent,
         create_ceo::create_ceo,
         create_project::create_project,
@@ -20,6 +21,7 @@ use agenthub_lib::{
         agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
         attachment::Attachment,
         chat::ContextUsage,
+        comment::Comment,
         conversation::Entry,
         hiring::{Candidate, NewMember},
         project::{Project, ProjectId},
@@ -91,7 +93,9 @@ impl OfficeEvents for RecordedEvents {
     fn proposal_changed(&self, _: ProjectId) {
         self.0.lock().unwrap().push("proposal");
     }
+    fn comment_added(&self, _: &Comment) {}
     fn attachment_changed(&self, _: &Attachment) {}
+    fn approval_requested(&self, _: &ApprovalRequest) {}
     fn work_item_changed(&self, _: &WorkItem) {
         self.0.lock().unwrap().push("work item");
     }
@@ -126,6 +130,7 @@ struct Office {
     directory: TempDir,
     db: Arc<SqliteDatabase>,
     hub: Hub<SqliteDatabase, FakeAccounts, FakeModels, RecordedEvents>,
+    approvals: Arc<Approvals>,
     events: RecordedEvents,
     project: Project,
     ceo: Agent,
@@ -156,6 +161,7 @@ impl Office {
         };
         let zeca = create_agent(&*db, &*db, project.team_id(), profile, None).unwrap();
         let events = RecordedEvents::default();
+        let approvals = Arc::new(Approvals::default());
         let accounts = FakeAccounts { has_antigravity };
         let hub = Hub::new(
             Arc::clone(&db),
@@ -163,11 +169,13 @@ impl Office {
             FakeModels,
             events.clone(),
             Box::new(events.clone()),
+            Arc::clone(&approvals),
         );
         Self {
             directory,
             db,
             hub,
+            approvals,
             events,
             project,
             ceo,
@@ -241,8 +249,10 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "remember",
             "recall",
             "forget",
+            "ask_approval",
             "list_work_items",
             "create_work_item",
+            "comment_work_item",
             "attach_document",
             "update_work_item",
             "report_back"
@@ -505,7 +515,7 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
         .unwrap();
 
     let list = office.call(&office.ceo, "recall", json!({})).await.unwrap();
-    assert_eq!(list, "- Deploy");
+    assert_eq!(list, "Project:\n- Deploy");
     let text = json!({ "title": "deploy" });
     assert_eq!(
         office
@@ -531,6 +541,92 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
         .await
         .unwrap();
     refusal(office.call(&office.ceo, "forget", text).await);
+}
+
+#[tokio::test]
+async fn an_agent_keeps_notes_for_themselves_next_to_the_project_ones() {
+    let office = Office::open(true);
+    let shared = json!({ "title": "Deploy", "text": "Rode make ship." });
+    let own = json!({ "title": "Deploy", "text": "Só a minha parte.", "scope": "me" });
+    office.call(&office.zeca, "remember", shared).await.unwrap();
+    office.call(&office.zeca, "remember", own).await.unwrap();
+
+    // Same title, two notes: the agent's own comes first, and the others only see the project's.
+    let title = json!({ "title": "Deploy" });
+    assert_eq!(
+        office
+            .call(&office.zeca, "recall", title.clone())
+            .await
+            .unwrap(),
+        "Só a minha parte."
+    );
+    let project = json!({ "title": "Deploy", "scope": "project" });
+    assert_eq!(
+        office.call(&office.zeca, "recall", project).await.unwrap(),
+        "Rode make ship."
+    );
+    assert_eq!(
+        office
+            .call(&office.ceo, "recall", title.clone())
+            .await
+            .unwrap(),
+        "Rode make ship."
+    );
+
+    let secret = json!({ "title": "Segredo", "text": "x", "scope": "me" });
+    office.call(&office.zeca, "remember", secret).await.unwrap();
+    let list = office
+        .call(&office.zeca, "recall", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(list, "Project:\n- Deploy\n\nYours:\n- Deploy\n- Segredo");
+    assert_eq!(
+        office.call(&office.ceo, "recall", json!({})).await.unwrap(),
+        "Project:\n- Deploy"
+    );
+    refusal(
+        office
+            .call(&office.ceo, "recall", json!({ "title": "Segredo" }))
+            .await,
+    );
+
+    // Forgetting without a scope takes the agent's own note and leaves the project's.
+    office
+        .call(&office.zeca, "forget", title.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        office.call(&office.zeca, "recall", title).await.unwrap(),
+        "Rode make ship."
+    );
+}
+
+#[tokio::test]
+async fn recall_shows_where_a_note_leads_and_who_cites_it() {
+    let office = Office::open(true);
+    let note = |title: &str, text: &str| json!({ "title": title, "text": text });
+    let remember = |agent, input| office.call(agent, "remember", input);
+    remember(&office.zeca, note("Mapa", "Veja [[Deploy]] e [[Voz]]."))
+        .await
+        .unwrap();
+    remember(&office.zeca, note("Deploy", "Rode make ship."))
+        .await
+        .unwrap();
+    remember(&office.ceo, note("Release", "Antes, leia [[Deploy]]."))
+        .await
+        .unwrap();
+    let own = json!({ "title": "Voz", "text": "Só minha", "scope": "me" });
+    remember(&office.ceo, own).await.unwrap();
+
+    let recall = |agent, title: &str| office.call(agent, "recall", json!({ "title": title }));
+    let deploy = recall(&office.zeca, "Deploy").await.unwrap();
+    assert_eq!(deploy, "Rode make ship.\n\nCited by: Mapa, Release");
+    // Voz is only the CEO's: for Zeca the link leads nowhere yet.
+    let map = recall(&office.zeca, "Mapa").await.unwrap();
+    assert_eq!(
+        map,
+        "Veja [[Deploy]] e [[Voz]].\n\nLinks to: Deploy, Voz (no note yet)"
+    );
 }
 
 #[tokio::test]
@@ -1060,4 +1156,48 @@ async fn a_card_assigned_to_someone_else_puts_them_to_work() {
         .call(&office.ceo, "list_work_items", json!({ "number": 2 }))
         .await;
     assert!(list.unwrap().contains("in_progress"));
+}
+
+#[tokio::test]
+async fn an_agent_waits_for_the_owner_and_gets_the_answer_with_the_comment() {
+    let office = Office::open(true);
+    std::fs::write(office.project.path().join("hero.png"), b"pixels").unwrap();
+    let input = json!({ "title": "Hero design", "files": ["hero.png"] });
+    let asking = office.call(&office.zeca, "ask_approval", input);
+    let answering = async {
+        let request = loop {
+            if let Some(request) = office.approvals.pending().pop() {
+                break request;
+            }
+            tokio::task::yield_now().await;
+        };
+        assert_eq!(request.title, "Hero design");
+        assert_eq!(request.seat, office.seat_of(&office.zeca));
+        assert!(request.files[0].ends_with("hero.png"));
+        let answer = ApprovalAnswer {
+            approved: false,
+            comment: "Make it blue".into(),
+        };
+        assert!(office.approvals.answer(request.id, answer));
+    };
+    let (answer, ()) = tokio::join!(asking, answering);
+    let answer = answer.unwrap();
+    assert!(answer.starts_with("NOT APPROVED."), "{answer}");
+    assert!(answer.contains("Make it blue"));
+}
+
+#[tokio::test]
+async fn an_approval_without_a_title_or_with_a_missing_file_is_refused() {
+    let office = Office::open(true);
+    let blank = json!({ "title": " " });
+    assert!(matches!(
+        office.call(&office.zeca, "ask_approval", blank).await,
+        Err(HubError::Refused(_))
+    ));
+    let missing = json!({ "title": "Hero", "files": ["nope.png"] });
+    assert!(matches!(
+        office.call(&office.zeca, "ask_approval", missing).await,
+        Err(HubError::Refused(_))
+    ));
+    assert!(office.approvals.pending().is_empty());
 }

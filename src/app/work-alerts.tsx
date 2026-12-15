@@ -22,6 +22,7 @@ const SOUND_OF: Record<Alert["kind"], Sound> = {
   finished: "finished",
   paused: "paused",
   resumed: "resumed",
+  update: "resumed",
 };
 
 /** Time to see whether an agent that went back to work after a pause really got the limit back. */
@@ -35,13 +36,19 @@ interface Alert {
   projectId: string;
   /** Who the user answers to: whoever had the task. */
   agentId: string;
-  kind: "stopped" | "finished" | "paused" | "resumed";
+  kind: "stopped" | "finished" | "paused" | "resumed" | "update";
   title: string;
   body: string;
   /** What the agent reported when the cycle finished, in Markdown. */
   message: string;
   /** The ways forward that the agent offered. */
   choices: Choice[];
+}
+
+interface InvestorUpdate {
+  projectId: string;
+  ceoId: string;
+  text: string;
 }
 
 interface WorkAlertsProps {
@@ -95,6 +102,30 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
       void listening.then((stopListening) => stopListening());
     };
   }, [projects, queryClient, show]);
+
+  // The CEO reports on the team by itself. While the user is looking at the app it does not interrupt.
+  useEffect(() => {
+    const listening = listen<InvestorUpdate>("investor-update", ({ payload: update }) => {
+      void (async () => {
+        if (await getCurrentWindow().isFocused()) return;
+        const room = projectsRef.current?.find(({ id }) => id === update.projectId)?.name ?? "um projeto";
+        show({
+          id: `update-${update.projectId}`,
+          taskId: null,
+          projectId: update.projectId,
+          agentId: update.ceoId,
+          kind: "update",
+          title: `Repasse do CEO em ${room}`,
+          body: update.text.replace(/[*#]/g, "").slice(0, 240),
+          message: update.text,
+          choices: [],
+        });
+      })().catch((error: unknown) => console.error("could not show the CEO's update", error));
+    });
+    return () => {
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [show]);
 
   // An agent whose plan ran out waits and goes on by itself: tell when it stops and when it is back.
   useEffect(() => {
@@ -229,9 +260,12 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
             ))}
           </div>
         )}
+        {alert.kind === "finished" && (
+          <ReplyBox key={alert.id} disabled={isAnswering} onSend={(text) => onAnswer(alert, text)} />
+        )}
         <footer className="actions">
           <button type="button" className="button" onClick={() => onOpenConversation(alert)}>
-            {alert.choices.length > 0 ? "Responder com minhas palavras" : "Abrir conversa"}
+            Abrir conversa
           </button>
           {alert.taskId && (
             <button type="button" className="button" onClick={() => onOpenReport(alert)}>
@@ -263,6 +297,35 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
         )}
       </section>
     </dialog>
+  );
+}
+
+/** Answers right in the dialog, so the user does not have to go to the chat to type. */
+function ReplyBox({ disabled, onSend }: { disabled: boolean; onSend: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const reply = text.trim();
+  return (
+    <form
+      className="work-alert-reply"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (reply) onSend(reply);
+      }}
+    >
+      <textarea
+        aria-label="Sua resposta"
+        placeholder="Ou responda com suas palavras…"
+        value={text}
+        rows={2}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit();
+        }}
+      />
+      <button type="submit" className="button primary" disabled={disabled || !reply}>
+        Enviar
+      </button>
+    </form>
   );
 }
 
@@ -326,7 +389,7 @@ function describeLimitAlert(kind: "paused" | "resumed", live: LiveAgent, agentNa
 }
 
 /** Whoever the agents of the screen say it is, since the event only carries the id. */
-function findAgentName(queryClient: QueryClient, agentId: string): string {
+export function findAgentName(queryClient: QueryClient, agentId: string): string {
   const lists = queryClient.getQueriesData<Agent | Agent[] | null>({ queryKey: ["agents"] });
   const agents = lists.flatMap(([, data]) => (Array.isArray(data) ? data : data ? [data] : []));
   return agents.find(({ id }) => id === agentId)?.name ?? "Um guaxinim";
@@ -342,7 +405,7 @@ function shorten(text: string): string {
  * one: with the window in focus, the alert on screen is enough. Desktop notifications cannot be
  * clicked back into the app, so the taskbar button flashes too.
  */
-async function notifySystem(alert: Alert) {
+export async function notifySystem(alert: Pick<Alert, "title" | "body" | "kind">) {
   const window = getCurrentWindow();
   if (await window.isFocused()) return;
   const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";

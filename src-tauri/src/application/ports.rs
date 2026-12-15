@@ -2,10 +2,13 @@ use std::{future::Future, path::PathBuf, sync::Arc};
 
 use tokio_util::sync::CancellationToken;
 
+use super::approvals::ApprovalRequest;
+
 use crate::domain::{
     agent::{ModelChoice, Provider},
     attachment::Attachment,
     chat::ContextUsage,
+    comment::Comment,
     conversation::{Entry, FileChange, PlanStep, ToolKind, ToolStatus},
     project::{Project, ProjectId},
     seat::Seat,
@@ -185,6 +188,9 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn proposal_changed(&self, project_id: ProjectId);
     fn work_item_changed(&self, item: &WorkItem);
     fn attachment_changed(&self, attachment: &Attachment);
+    fn comment_added(&self, comment: &Comment);
+    /// An agent waits for the owner's yes or no.
+    fn approval_requested(&self, request: &ApprovalRequest);
     /// Someone of the team changed manager, area or role.
     fn team_changed(&self, team_id: TeamId);
 }

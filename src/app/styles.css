@@ -3463,6 +3463,25 @@ dialog.window:not([open]) {
   color: var(--text);
 }
 
+.work-alert-reply {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.work-alert-reply textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: calc(2lh + 20px);
+  max-height: calc(6lh + 20px);
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  resize: none;
+}
+
 .work-alert p {
   margin: 0;
   color: var(--text);
@@ -4361,6 +4380,11 @@ dialog.window:not([open]) {
   background: var(--node-color);
 }
 
+/* Round for what an agent keeps for themselves, square for what the whole project reads. */
+.brain-node[data-personal="true"] .brain-dot {
+  border-radius: 50%;
+}
+
 .brain-node[data-unused="true"] .brain-dot {
   border-style: dashed;
   opacity: 0.6;
@@ -4383,4 +4407,216 @@ dialog.window:not([open]) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.note-links {
+  display: grid;
+  gap: 6px;
+}
+
+.note-links p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-link {
+  padding: 1px 8px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+button.note-link {
+  cursor: pointer;
+}
+
+.note-link[data-missing="true"] {
+  border-style: dashed;
+  color: var(--soft);
+}
+
+.brain-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.brain-links line {
+  stroke: var(--soft);
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.brain-links line[data-open="true"] {
+  stroke: var(--text);
+  stroke-width: 3;
+  opacity: 1;
+}
+
+/* With a note open, what is not next to it steps back. */
+.brain-node[data-dimmed="true"] {
+  opacity: 0.35;
+}
+
+.brain-panel .view-toggle .button {
+  flex: none;
+}
+
+.approval-from {
+  color: var(--soft);
+}
+
+.approval-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approval-dialog .image-strip {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.approval-comment {
+  display: flex;
+}
+
+.approval-comment textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: calc(2lh + 20px);
+  max-height: calc(6lh + 20px);
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  resize: none;
+}
+
+.meeting-room {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 19px;
+  min-width: 0;
+  padding: 19px;
+  overflow: auto;
+}
+
+.meeting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.meeting-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-list li button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  width: 100%;
+  text-align: left;
+}
+
+.meeting-list li button[aria-current="true"] {
+  font-weight: bold;
+}
+
+.meeting-room {
+  align-items: start;
+}
+
+.meeting-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 760px;
+}
+
+.meeting-form {
+  min-width: 320px;
+}
+
+.meeting-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-messages li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.meeting-messages li[data-owner="true"] {
+  align-self: flex-end;
+}
+
+.meeting-minutes {
+  padding: 12px;
+  border: 2px solid currentColor;
+}
+
+.meeting-compose textarea {
+  width: 100%;
+}
+
+.meeting-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.meeting-form .meeting-guest {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.meeting-form .meeting-guest input {
+  width: auto;
+}
+
+.comments {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 2px solid var(--line);
+}
+
+.comment {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-left: 4px solid var(--line);
+  background: var(--well);
+}
+
+.comment p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

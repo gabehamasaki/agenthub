@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{
+    approvals::{ApprovalAnswer, Approvals},
     describe_project::{DescribeProjectError, describe_project},
     hire_team::{HireTeamError, build_agents},
     ports::{Model, ModelCatalog, OfficeEvents, PlanAccounts, RuntimeError},
@@ -16,21 +17,21 @@ use super::{
     prompts::{render, skills_for},
     task_runner::TaskRunnerError,
     work_items::{
-        WorkItemDraft, WorkItemEdit, WorkItemsError, attach_document, create_work_item,
-        edit_work_item,
+        WorkItemDraft, WorkItemEdit, WorkItemsError, add_comment, attach_document,
+        create_work_item, edit_work_item,
     },
 };
 use crate::domain::{
     agent::{Agent, AgentId, AgentProfile, ModelChoice, Provider},
     agent_name::suggest_name,
     hiring::{Candidate, NewMember, Proposal},
-    memory::Memory,
+    memory::{Memory, cited_by, resolve_link},
     project::Project,
     project_skill::ProjectSkill,
     repositories::{
-        AgentRepository, AttachmentRepository, MemoryRepository, ProjectRepository,
-        ProjectSkillRepository, PromptRepository, ProposalRepository, RepositoryError,
-        WorkItemRepository,
+        AgentRepository, AttachmentRepository, CommentRepository, MemoryRepository,
+        ProjectRepository, ProjectSkillRepository, PromptRepository, ProposalRepository,
+        RepositoryError, WorkItemRepository,
     },
     seat::Seat,
     team::Team,
@@ -56,6 +57,8 @@ const LIST_WORK_ITEMS: &str = "list_work_items";
 const CREATE_WORK_ITEM: &str = "create_work_item";
 const UPDATE_WORK_ITEM: &str = "update_work_item";
 const ATTACH_DOCUMENT: &str = "attach_document";
+const COMMENT_WORK_ITEM: &str = "comment_work_item";
+const ASK_APPROVAL: &str = "ask_approval";
 
 /// Every tool of the hub, whoever may use it.
 pub const TOOL_NAMES: &[&str] = &[
@@ -66,8 +69,10 @@ pub const TOOL_NAMES: &[&str] = &[
     REMEMBER,
     RECALL,
     FORGET,
+    ASK_APPROVAL,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
+    COMMENT_WORK_ITEM,
     ATTACH_DOCUMENT,
     UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
@@ -105,6 +110,7 @@ pub trait HubStore:
     + ProjectSkillRepository
     + WorkItemRepository
     + AttachmentRepository
+    + CommentRepository
     + Send
     + Sync
     + 'static
@@ -120,6 +126,7 @@ impl<T> HubStore for T where
         + ProjectSkillRepository
         + WorkItemRepository
         + AttachmentRepository
+        + CommentRepository
         + Send
         + Sync
         + 'static
@@ -150,6 +157,7 @@ pub struct Hub<S, A, M, E> {
     models: M,
     events: E,
     delegation: Box<dyn Delegation>,
+    approvals: Arc<Approvals>,
 }
 
 impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M, E> {
@@ -159,6 +167,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         models: M,
         events: E,
         delegation: Box<dyn Delegation>,
+        approvals: Arc<Approvals>,
     ) -> Self {
         Self {
             store,
@@ -166,6 +175,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             models,
             events,
             delegation,
+            approvals,
         }
     }
 
@@ -240,6 +250,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             },
         ];
         tools.extend(memory_tools());
+        tools.push(ask_approval_tool());
         let reports = self.reports_of(&agent, &project)?;
         tools.extend(work_item_tools(&agent, &reports));
         if is_ceo {
@@ -277,9 +288,13 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             DELETE_SKILL if agent.is_ceo() => {
                 self.delete_skill(&project, read_arguments(arguments)?)
             }
+            ASK_APPROVAL => {
+                self.ask_approval(seat, &project, read_arguments(arguments)?)
+                    .await
+            }
             REMEMBER => self.remember(&agent, &project, read_arguments(arguments)?),
-            RECALL => self.recall(&project, read_arguments(arguments)?),
-            FORGET => self.forget(&project, read_arguments(arguments)?),
+            RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
+            FORGET => self.forget(&agent, &project, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             REPORT_BACK if !agent.is_ceo() => {
                 self.report_back(&agent, &project, &read_arguments(arguments)?)
@@ -295,6 +310,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             CREATE_WORK_ITEM => self.create_work_item(&agent, &project, read_arguments(arguments)?),
             UPDATE_WORK_ITEM => self.update_work_item(&agent, &project, read_arguments(arguments)?),
             ATTACH_DOCUMENT => self.attach_document(&agent, &project, read_arguments(arguments)?),
+            COMMENT_WORK_ITEM => {
+                self.comment_work_item(&agent, &project, read_arguments(arguments)?)
+            }
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
             }
@@ -349,6 +367,53 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .report_back(Seat::of(agent, project), &report)
             .map_err(|error| HubError::Refused(error.to_string()))?;
         Ok("Report saved. Now end your turn with a short closing message.".into())
+    }
+
+    /// Waits for as long as the owner takes: the agent has nothing else to do without the answer.
+    async fn ask_approval(
+        &self,
+        seat: Seat,
+        project: &Project,
+        input: AskApprovalInput,
+    ) -> Result<String, HubError> {
+        if input.title.trim().is_empty() {
+            return Err(HubError::Refused("say what to approve in title".into()));
+        }
+        let mut files = Vec::new();
+        for file in &input.files {
+            let path = project.path().join(file);
+            if !path.is_file() {
+                return Err(HubError::Refused(format!(
+                    "no such file in the project: {file}"
+                )));
+            }
+            files.push(path.display().to_string());
+        }
+        let (request, answer) = self.approvals.open(
+            seat,
+            input.title.trim().to_owned(),
+            input.description.unwrap_or_default(),
+            files,
+        );
+        let _stops_waiting = StopsWaiting(&self.approvals, request.id);
+        self.events.approval_requested(&request);
+        let ApprovalAnswer { approved, comment } = answer
+            .await
+            .map_err(|_| HubError::Refused("the request was cancelled".into()))?;
+        let comment = comment.trim();
+        let comment = if comment.is_empty() {
+            "No comment.".to_owned()
+        } else {
+            format!("The owner wrote: {comment}")
+        };
+        Ok(if approved {
+            format!("APPROVED. {comment}")
+        } else {
+            format!(
+                "NOT APPROVED. {comment} Adjust what they asked and, if it still needs their \
+                 yes, ask again."
+            )
+        })
     }
 
     fn request_staff(
@@ -659,6 +724,17 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             .map(summary);
         view["children"] = children.collect();
         let attachments = self.store.attachments_of(item.id())?;
+        let comments = self.store.comments_of(item.id())?;
+        view["comments"] = comments
+            .iter()
+            .map(|comment| {
+                json!({
+                    "author": name_of(comment.author_id()).unwrap_or_else(|| "owner".into()),
+                    "at": comment.created_at(),
+                    "body": comment.body(),
+                })
+            })
+            .collect();
         view["documents"] = attachments
             .iter()
             .map(|document| json!({ "name": document.name(), "content": document.content() }))
@@ -788,6 +864,20 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             "card #{} belongs to someone who does not report to you",
             item.number()
         )))
+    }
+
+    /// Anyone on the project may comment: it is how a tester or a fixer tells what happened.
+    fn comment_work_item(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: CommentInput,
+    ) -> Result<String, HubError> {
+        let item = self.work_item(project, input.number)?;
+        let comment = add_comment(&*self.store, item.id(), Some(agent.id()), &input.body)
+            .map_err(refuse_work_item)?;
+        self.events.comment_added(&comment);
+        Ok(format!("Commented on card #{}.", item.number()))
     }
 
     /// Same reach as `update_work_item`. Writing a name that the card already has replaces it.
@@ -973,33 +1063,105 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         project: &Project,
         input: RememberInput,
     ) -> Result<String, HubError> {
-        let memory = Memory::new(project.id(), &input.title, &input.text, Some(agent.id()))
-            .map_err(|error| HubError::Refused(error.to_string()))?;
+        let memory = match input.scope.unwrap_or_default() {
+            MemoryScope::Project => {
+                Memory::new(project.id(), &input.title, &input.text, Some(agent.id()))
+            }
+            MemoryScope::Me => {
+                Memory::personal(project.id(), agent.id(), &input.title, &input.text)
+            }
+        }
+        .map_err(|error| HubError::Refused(error.to_string()))?;
         self.store.save_memory(&memory)?;
         Ok(format!("Remembered \"{}\".", memory.title()))
     }
 
-    fn recall(&self, project: &Project, input: RecallInput) -> Result<String, HubError> {
-        if let Some(title) = input.title {
-            let memory = self.store.find_memory(project.id(), title.trim())?;
-            let memory =
-                memory.ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")))?;
-            self.store.record_recall(project.id(), memory.title())?;
-            return Ok(memory.body().to_owned());
-        }
-        let memories = self.store.memories_of(project.id())?;
-        if memories.is_empty() {
-            return Ok("Nothing was remembered about this project yet.".into());
-        }
-        let lines: Vec<_> = memories
-            .iter()
-            .map(|memory| format!("- {}", memory.title()))
-            .collect();
-        Ok(lines.join("\n"))
+    /// The agent's own note wins over the project's with the same title, unless `scope` says which.
+    fn find_note(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        title: &str,
+        scope: Option<MemoryScope>,
+    ) -> Result<Option<Memory>, HubError> {
+        let title = title.trim();
+        let own = || {
+            self.store
+                .find_memory(project.id(), Some(agent.id()), title)
+        };
+        let shared = || self.store.find_memory(project.id(), None, title);
+        Ok(match scope {
+            Some(MemoryScope::Me) => own()?,
+            Some(MemoryScope::Project) => shared()?,
+            None => match own()? {
+                Some(memory) => Some(memory),
+                None => shared()?,
+            },
+        })
     }
 
-    fn forget(&self, project: &Project, input: ForgetInput) -> Result<String, HubError> {
-        if !self.store.delete_memory(project.id(), input.title.trim())? {
+    fn recall(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: RecallInput,
+    ) -> Result<String, HubError> {
+        if let Some(title) = input.title {
+            let memory = self.find_note(agent, project, &title, input.scope)?;
+            let memory =
+                memory.ok_or_else(|| HubError::Refused(format!("no memory titled \"{title}\"")))?;
+            self.store
+                .record_recall(project.id(), memory.owner_id(), memory.title())?;
+            let visible = self.visible_memories(agent, project)?;
+            return Ok(with_links(&memory, &visible));
+        }
+        let memories = self.store.memories_of(project.id())?;
+        let titles = |own: bool| -> Vec<String> {
+            memories
+                .iter()
+                .filter(|memory| match memory.owner_id() {
+                    None => !own,
+                    Some(owner) => own && owner == agent.id(),
+                })
+                .map(|memory| format!("- {}", memory.title()))
+                .collect()
+        };
+        let (shared, own) = (titles(false), titles(true));
+        if shared.is_empty() && own.is_empty() {
+            return Ok("Nothing was remembered about this project yet.".into());
+        }
+        let mut sections = Vec::new();
+        if !shared.is_empty() {
+            sections.push(format!("Project:\n{}", shared.join("\n")));
+        }
+        if !own.is_empty() {
+            sections.push(format!("Yours:\n{}", own.join("\n")));
+        }
+        Ok(sections.join("\n\n"))
+    }
+
+    /// The project's notes and the agent's own: what the agent may read.
+    fn visible_memories(&self, agent: &Agent, project: &Project) -> Result<Vec<Memory>, HubError> {
+        let mut memories = self.store.memories_of(project.id())?;
+        memories.retain(|memory| memory.owner_id().is_none_or(|owner| owner == agent.id()));
+        Ok(memories)
+    }
+
+    fn forget(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: ForgetInput,
+    ) -> Result<String, HubError> {
+        let memory = self.find_note(agent, project, &input.title, input.scope)?;
+        let deleted = match memory {
+            Some(memory) => {
+                self.store
+                    .delete_memory(project.id(), memory.owner_id(), memory.title())?
+            }
+            None => false,
+        };
+        if !deleted {
             return Err(HubError::Refused(format!(
                 "no memory titled \"{}\"",
                 input.title
@@ -1200,42 +1362,90 @@ fn delete_skill_tool() -> HubTool {
     }
 }
 
+/// The note, followed by where it leads and who leads to it.
+fn with_links(memory: &Memory, visible: &[Memory]) -> String {
+    let leads_to: Vec<_> = memory
+        .links()
+        .into_iter()
+        .map(
+            |title| match resolve_link(visible, memory.owner_id(), &title) {
+                Some(found) => found.title().to_owned(),
+                None => format!("{title} (no note yet)"),
+            },
+        )
+        .collect();
+    let led_from: Vec<_> = cited_by(visible, memory)
+        .into_iter()
+        .map(|note| note.title().to_owned())
+        .collect();
+    let mut text = memory.body().to_owned();
+    if !leads_to.is_empty() {
+        text.push_str(&format!("\n\nLinks to: {}", leads_to.join(", ")));
+    }
+    if !led_from.is_empty() {
+        text.push_str(&format!("\n\nCited by: {}", led_from.join(", ")));
+    }
+    text
+}
+
+fn scope_property(what: &str) -> Value {
+    json!({
+        "type": "string",
+        "enum": ["project", "me"],
+        "description": what,
+    })
+}
+
 fn memory_tools() -> [HubTool; 3] {
     [
         HubTool {
             name: REMEMBER,
-            description: "Saves a note about this project for every future chat of every agent: a \
-                          decision, a convention, where something lives, a mistake not to repeat. \
-                          Short and self-contained. A note with the same title is replaced, so \
-                          use it to correct one. Do not save what the board already says. A map \
-                          of the code that saves the others from reading it is welcome."
+            description: "Saves a note for every future chat. By default it is a note of the \
+                          project, which every agent reads: a decision, a convention, where \
+                          something lives, a mistake not to repeat. With scope \"me\" it is only \
+                          yours: what you are doing, what you learned about your own work, how \
+                          you prefer to proceed. Short and self-contained. Write [[Title]] to link \
+                          to another note: recall then shows where a note leads and who cites it. \
+                          A note with the same title and scope is replaced, so use it to correct one. Do not save what \
+                          the board already says. A map of the code that saves the others from \
+                          reading it is welcome."
                 .into(),
             input: json!({
                 "type": "object",
                 "properties": {
                     "title": { "type": "string" },
                     "text": { "type": "string" },
+                    "scope": scope_property("project (default): everyone reads it. me: only you."),
                 },
                 "required": ["title", "text"],
             }),
         },
         HubTool {
             name: RECALL,
-            description: "Without a title, lists the titles of what was remembered about this \
-                          project. With a title, returns that note. Check it before looking into \
-                          something that may have been looked into already."
+            description: "Without a title, lists the titles of the project's notes and of your \
+                          own. With a title, returns that note: yours first, then the project's, \
+                          unless you give a scope. Check it before looking into something that \
+                          may have been looked into already."
                 .into(),
             input: json!({
                 "type": "object",
-                "properties": { "title": { "type": "string" } },
+                "properties": {
+                    "title": { "type": "string" },
+                    "scope": scope_property("Only look among the project's notes or only among yours."),
+                },
             }),
         },
         HubTool {
             name: FORGET,
-            description: "Deletes a note that is wrong or out of date.".into(),
+            description: "Deletes a note that is wrong or out of date: yours first, then the \
+                          project's, unless you give a scope."
+                .into(),
             input: json!({
                 "type": "object",
-                "properties": { "title": { "type": "string" } },
+                "properties": {
+                    "title": { "type": "string" },
+                    "scope": scope_property("Which notes to delete from: project or me."),
+                },
                 "required": ["title"],
             }),
         },
@@ -1279,6 +1489,36 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
                 },
             },
             "required": ["to", "task", "item"],
+        }),
+    }
+}
+
+fn ask_approval_tool() -> HubTool {
+    HubTool {
+        name: ASK_APPROVAL,
+        description: "Asks the owner, on a pop-up in the middle of their screen, to approve \
+                      something before you go on: a design, a briefing, a plan. It shows the \
+                      images you attach, with Approve and Do not approve buttons and a field for \
+                      comments. It waits for the answer, and returns it with what the owner \
+                      wrote. Use it only when you need their yes; for the result of your work, \
+                      end your turn instead."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "title": { "type": "string", "description": "What is to approve, in a few words" },
+                "description": {
+                    "type": "string",
+                    "description": "Markdown: what it is, and what you want the owner to judge",
+                },
+                "files": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Images (png, jpg, gif, webp) and other files of the \
+                                    project to show, as paths from its root",
+                },
+            },
+            "required": ["title"],
         }),
     }
 }
@@ -1396,7 +1636,7 @@ const STATUSES: [&str; 6] = [
 ];
 
 /// Everyone sees the board; only who has reports or cards of their own changes it.
-fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
+fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 5] {
     let mut people: Vec<_> = reports.iter().map(|agent| &agent.profile().name).collect();
     people.push(&agent.profile().name);
     [
@@ -1435,6 +1675,22 @@ fn work_item_tools(agent: &Agent, reports: &[Agent]) -> [HubTool; 4] {
                     "assignee": { "type": "string", "enum": people },
                 },
                 "required": ["kind", "title"],
+            }),
+        },
+        HubTool {
+            name: COMMENT_WORK_ITEM,
+            description: "Writes a comment on a card, such as what you did to fix a bug or why \
+                          you rejected it. Any card of the project; comments are never edited. \
+                          list_work_items with the card's number shows its comments. Write in \
+                          the owner's language."
+                .into(),
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer", "description": "Number of the card" },
+                    "body": { "type": "string" },
+                },
+                "required": ["number", "body"],
             }),
         },
         HubTool {
@@ -1640,21 +1896,50 @@ struct DeleteSkillInput {
 struct RememberInput {
     title: String,
     text: String,
+    scope: Option<MemoryScope>,
 }
 
 #[derive(Deserialize)]
 struct RecallInput {
     title: Option<String>,
+    scope: Option<MemoryScope>,
 }
 
 #[derive(Deserialize)]
 struct ForgetInput {
     title: String,
+    scope: Option<MemoryScope>,
+}
+
+/// Whose a note is: the whole project's, or only the agent's own.
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum MemoryScope {
+    #[default]
+    Project,
+    Me,
 }
 
 #[derive(Deserialize)]
 struct SkillInput {
     name: String,
+}
+
+#[derive(Deserialize)]
+struct AskApprovalInput {
+    title: String,
+    description: Option<String>,
+    #[serde(default)]
+    files: Vec<String>,
+}
+
+/// The agent may be cancelled while it waits: its request leaves the screen's queue.
+struct StopsWaiting<'a>(&'a Approvals, u64);
+
+impl Drop for StopsWaiting<'_> {
+    fn drop(&mut self) {
+        self.0.close(self.1);
+    }
 }
 
 #[derive(Deserialize)]
@@ -1713,6 +1998,12 @@ struct UpdateItemInput {
     status: Option<String>,
     assignee: Option<String>,
     reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CommentInput {
+    number: u32,
+    body: String,
 }
 
 #[derive(Deserialize)]

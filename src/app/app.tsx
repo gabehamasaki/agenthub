@@ -6,7 +6,11 @@ import { useProposalEvents } from "../features/agents/api/team-proposal";
 import { CeoCreation } from "../features/agents/components/ceo-creation";
 import type { LiveAgent } from "../features/agents/types/live-agent";
 import { useConversationEvents, useStartTask } from "../features/conversation/api/conversation";
-import { useAttachmentEvents, useWorkItemEvents } from "../features/board/api/work-items";
+import {
+  useAttachmentEvents,
+  useCommentEvents,
+  useWorkItemEvents,
+} from "../features/board/api/work-items";
 import { useTeamEvents } from "../features/agents/api/agents";
 import { ProjectKnowledgePage } from "../features/project-knowledge/components/project-knowledge-page";
 import { CliExtensionsPage } from "../features/cli-extensions/components/cli-extensions-page";
@@ -26,15 +30,17 @@ import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
 import { resolvePath } from "../utils/links";
 import { BoardPage } from "./board-page";
+import { MeetingPage } from "./meeting-page";
 import { ReviewScreen } from "./review-screen";
 import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
 import { RecoveryNotice } from "./recovery-notice";
+import { ApprovalRequests } from "./approval-requests";
 import { WorkAlerts } from "./work-alerts";
 
-type ProjectPage = TeamPage | "board" | "review" | "documents" | "extensions" | "knowledge";
+type ProjectPage = TeamPage | "board" | "meeting" | "review" | "documents" | "extensions" | "knowledge";
 type Page = ProjectPage | "settings";
 
 /** Set once the user answered the first-launch setup, so it is never offered again. */
@@ -47,6 +53,7 @@ const PAGES: { id: ProjectPage; label: string }[] = [
   { id: "room", label: "Escritório" },
   { id: "orgChart", label: "Organograma" },
   { id: "board", label: "Quadro" },
+  { id: "meeting", label: "Reunião" },
   { id: "review", label: "Revisão" },
   { id: "documents", label: "Documentos" },
   { id: "knowledge", label: "Memória e skills" },
@@ -69,6 +76,7 @@ export function App() {
   useModelEvents();
   useWorkItemEvents();
   useAttachmentEvents();
+  useCommentEvents();
   useTeamEvents();
   const [isPrepared, setIsPrepared] = useState(() => localStorage.getItem(PREPARED_KEY) !== null);
   const liveAgents = useLiveAgents();
@@ -223,6 +231,7 @@ export function App() {
           />
         )}
         {project && page === "board" && <BoardPage project={project} />}
+        {project && page === "meeting" && <MeetingPage project={project} onOpenDocument={openDocument} />}
         {project && page === "review" && <ReviewScreen project={project} onSent={(agentId) => openConversation(project.id, agentId)} />}
         {project && page === "knowledge" && <ProjectKnowledgePage
             key={project.id}
@@ -234,6 +243,7 @@ export function App() {
         {project &&
           page !== "documents" &&
           page !== "board" &&
+          page !== "meeting" &&
           page !== "review" &&
           page !== "extensions" &&
           page !== "knowledge" &&
@@ -263,6 +273,7 @@ export function App() {
         )}
       </div>
       <RecoveryNotice />
+      <ApprovalRequests onOpenDocument={openDocument} />
       <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>

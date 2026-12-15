@@ -128,3 +128,27 @@ test("whoever rests leaves the desk at once and does not come back until the bre
   }
   assert.ok(walked);
 });
+
+test("whoever is in a meeting walks to the table, sits there while it lasts and goes back to work after", () => {
+  const plan = planBuilding(COMPANY);
+  const random = seeded(5);
+  const index = 3;
+  const chair = plan.meetingSeats[0];
+  let actor = seatActor(plan.seats[index], random);
+  for (let time = 0; time < 60; time += FRAME) {
+    actor = stepActor(actor, true, FRAME, { plan, seat: plan.seats[index], taken: [], mayStroll: true, meetingSeat: chair, random });
+  }
+  assert.deepEqual(actor.position, { x: chair.x, y: chair.y });
+  assert.equal(actor.motion, "sit");
+  for (let time = 0; time < 60; time += FRAME) {
+    actor = stepActor(actor, true, FRAME, { plan, seat: plan.seats[index], taken: [], mayStroll: true, random });
+  }
+  assert.deepEqual(actor.position, { x: plan.seats[index].x, y: plan.seats[index].y });
+  assert.equal(actor.motion, "work");
+});
+
+test("the meeting table has chairs that every seat can reach", () => {
+  const plan = planBuilding(COMPANY);
+  assert.ok(plan.meetingSeats.length >= 6);
+  for (const chair of plan.meetingSeats) for (const seat of plan.seats) assert.ok(findPath(plan, seat, chair).length > 0);
+});
