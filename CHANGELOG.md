@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Visão "Cérebro" na aba Memória e skills: as notas do projeto viram pontos num mapa livre (arraste, Ctrl e a roda dão zoom), com tamanho pelas consultas e cor por quem escreveu. Mostra quantas notas existem, quantas foram consultadas nos últimos 30 dias e avisa das que nenhum agente nunca consultou.
+
 ## [1.16.0] - 2026-12-15
 
 ### Alterado

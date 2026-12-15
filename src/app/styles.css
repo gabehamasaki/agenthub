@@ -4177,3 +4177,126 @@ dialog.window:not([open]) {
 .hunk-diff tr[data-line] .number:first-child {
   padding-left: 22px;
 }
+
+.view-toggle {
+  display: flex;
+  gap: 6px;
+}
+
+.view-toggle .button {
+  flex: 1;
+}
+
+.view-toggle .button[aria-pressed="true"] {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+/* The note that is open floats over the brain, so the brain keeps all the room. */
+.knowledge-detail {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 460px;
+}
+
+.knowledge-detail > .prompt-form {
+  flex: 1;
+}
+
+.knowledge-detail[data-view="brain"] > .prompt-form {
+  position: absolute;
+  top: 112px;
+  right: 8px;
+  z-index: 2;
+  width: min(380px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  flex: none;
+}
+
+.brain-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brain-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 7px 12px;
+  border: 3px solid var(--line);
+  background: var(--window);
+}
+
+.brain-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+
+.brain-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brain-alert {
+  padding: 6px 12px;
+  border: 3px solid var(--danger);
+  background: var(--window);
+  color: var(--danger-text);
+}
+
+.brain-panel .whiteboard-view {
+  border: 3px solid var(--line);
+  background: var(--well);
+}
+
+.brain {
+  position: relative;
+}
+
+.brain-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.brain-dot {
+  width: var(--node-size);
+  height: var(--node-size);
+  border: 3px solid var(--line);
+  background: var(--node-color);
+}
+
+.brain-node[data-unused="true"] .brain-dot {
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.brain-node[aria-current="true"] .brain-dot {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.brain-label {
+  max-width: 140px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
