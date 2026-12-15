@@ -329,6 +329,22 @@ pub fn commit_project_changes(
     Ok(git_sync::commit_all(project.path(), &message)?)
 }
 
+/// The agent writes the message, and the person edits it before committing.
+#[tauri::command]
+pub async fn suggest_commit_message(
+    database: State<'_, Arc<SqliteDatabase>>,
+    runner: State<'_, Arc<OfficeRunner>>,
+    project_id: Uuid,
+    agent_id: Uuid,
+) -> Result<String, CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    let changes = git_sync::describe_changes(project.path())?;
+    Ok(runner
+        .write_commit_message(seat(project_id, agent_id), &changes)
+        .await?)
+}
+
 #[tauri::command(async)]
 pub fn push_project(
     database: State<'_, Arc<SqliteDatabase>>,

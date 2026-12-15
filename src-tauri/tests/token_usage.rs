@@ -21,6 +21,7 @@ fn profile(name: &str) -> AgentProfile {
         model: None,
         voice: None,
         area: None,
+        gender: None,
     }
 }
 

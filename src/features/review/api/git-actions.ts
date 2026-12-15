@@ -21,3 +21,10 @@ export function usePush(projectId: string) {
 export function usePull(projectId: string) {
   return useGitMutation(projectId, () => callCommand("pull_project", { projectId }));
 }
+
+/** The agent reads what changed and writes the message; nothing is committed. */
+export function useSuggestCommitMessage(projectId: string) {
+  return useMutation({
+    mutationFn: (agentId: string) => callCommand<string>("suggest_commit_message", { projectId, agentId }),
+  });
+}
