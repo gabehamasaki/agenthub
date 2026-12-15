@@ -28,7 +28,7 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
-        project::{Project, ProjectId},
+        project::{Permissions, Project, ProjectId},
         repositories::{ChatRepository, ConversationRepository, TaskRepository},
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
@@ -123,6 +123,7 @@ fn permission_question() -> PermissionQuestion {
         title: "mkdir docs".into(),
         detail: None,
         changes: Vec::new(),
+        paths: Vec::new(),
         options: vec![
             option("yes", PermissionKind::AllowOnce),
             option("no", PermissionKind::RejectOnce),
@@ -308,7 +309,9 @@ impl Office {
         let runner = TaskRunner::new(Arc::clone(&db), runtime.clone(), events.clone());
         // Most tests are about asking, which a new project skips.
         for asking in [&project, &other_project] {
-            runner.allow_everything(asking.id(), false).unwrap();
+            runner
+                .set_permissions(asking.id(), Permissions::Ask)
+                .unwrap();
         }
         Self {
             _directory: directory,
@@ -1089,7 +1092,10 @@ async fn nobody_asks_where_the_user_allowed_everything() {
         })
         .await;
     let project = office.project.id();
-    office.runner.allow_everything(project, true).unwrap();
+    office
+        .runner
+        .set_permissions(project, Permissions::Everything)
+        .unwrap();
     let next = office.assign(&office.zeca, "ask");
     office.until_idle().await;
     assert_eq!(office.status(asking), TaskStatus::Done);
@@ -1118,7 +1124,10 @@ async fn a_chat_that_overflows_stops_the_work_and_goes_on_in_a_new_chat() {
     // The new chat has started, so the rest is over.
     assert!(office.runner.working_agents().is_empty());
     let live = office.events.0.lock().unwrap();
-    assert!(live.iter().any(|live| live.activity == AgentActivity::WritingHandoff));
+    assert!(
+        live.iter()
+            .any(|live| live.activity == AgentActivity::WritingHandoff)
+    );
 }
 
 #[tokio::test]
@@ -1166,7 +1175,9 @@ async fn an_agent_at_work_keeps_its_chat() {
     let office = Office::open();
     office.assign(&office.zeca, "wait");
     office
-        .until("the agent works", || !office.runner.working_agents().is_empty())
+        .until("the agent works", || {
+            !office.runner.working_agents().is_empty()
+        })
         .await;
 
     let refused = office.runner.clear_chat(office.seat(&office.zeca));

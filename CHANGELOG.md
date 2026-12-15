@@ -12,6 +12,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- As permissões de um projeto ganham um modo "Só dentro da pasta do projeto", agora o padrão dos projetos novos: comandos e arquivos da pasta passam sozinhos, e qualquer arquivo fora dela pergunta a você. Projetos que já existem mantêm o que tinham (permitir tudo ou perguntar sempre). O seletor fica nos detalhes do projeto.
+
 ## [1.14.1] - 2026-12-15
 
 ### Corrigido
