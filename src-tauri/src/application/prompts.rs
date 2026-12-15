@@ -31,6 +31,7 @@ pub const CEO: &Prompt = &PROMPTS[5];
 pub const CONTINUATION: &Prompt = &PROMPTS[6];
 pub const HANDOFF: &Prompt = &PROMPTS[7];
 pub const COMPANY: &Prompt = &PROMPTS[8];
+pub const DELEGATION: &Prompt = &PROMPTS[9];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -106,6 +107,24 @@ const PROMPTS: &[Prompt] = &[
                       relato. Vem depois do texto de cada papel, em todas as mensagens.",
         placeholders: &[],
         default_text: include_str!("prompts/company.md"),
+    },
+    Prompt {
+        id: "delegation",
+        title: "Pedido de um colega",
+        kind: PromptKind::Base,
+        description: "O que o guaxinim recebe quando alguém lhe passa uma tarefa: quem pediu, o card, \
+                      o pedido e como reportar.",
+        placeholders: &["delegator", "card", "task"],
+        default_text: include_str!("prompts/delegation.md"),
+    },
+    Prompt {
+        id: "reporte",
+        title: "Reportar",
+        kind: PromptKind::Skill { only_ceo: false },
+        description: "Escrever a última mensagem de uma tarefa passada por um colega: feito, ficou \
+                      de fora, o que conferir e riscos.",
+        placeholders: &[],
+        default_text: include_str!("prompts/reporte.md"),
     },
 ];
 
