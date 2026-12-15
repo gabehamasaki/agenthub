@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Efeitos sonoros discretos (cliques, mensagem enviada, pedido de aprovação, tarefa concluída ou parada, limite de uso). Dá para desligar e ajustar o volume em Configurações > Geral > Som.
+
 ## [1.23.0] - 2026-12-15
 
 ### Adicionado
