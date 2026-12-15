@@ -382,7 +382,17 @@ pub fn list_memories(
     project_id: Uuid,
 ) -> Result<Vec<MemoryDto>, CommandError> {
     let memories = database.memories_of(ProjectId(project_id))?;
-    Ok(memories.iter().map(Into::into).collect())
+    let author_name = |memory: &Memory| -> Result<Option<String>, CommandError> {
+        let Some(id) = memory.author_id() else {
+            return Ok(None);
+        };
+        let agent = AgentRepository::find(&**database, id)?;
+        Ok(agent.map(|agent| agent.profile().name.clone()))
+    };
+    memories
+        .iter()
+        .map(|memory| Ok(MemoryDto::new(memory, author_name(memory)?)))
+        .collect()
 }
 
 /// Replaces the memory with the same title.

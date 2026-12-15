@@ -78,7 +78,11 @@ mod tests {
                 .collect();
             assert!(picked.iter().all(|outfit| outfit.gender() == gender));
             let expected = CAST.iter().filter(|key| Outfit(key).gender() == gender);
-            assert!(expected.into_iter().all(|key| picked.iter().any(|o| o.key() == *key)));
+            assert!(
+                expected
+                    .into_iter()
+                    .all(|key| picked.iter().any(|o| o.key() == *key))
+            );
         }
     }
 }
