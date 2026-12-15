@@ -8,7 +8,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use application::{hub::Hub, task_runner::TaskRunner};
+use application::{approvals::Approvals, hub::Hub, task_runner::TaskRunner};
 use infrastructure::{
     acp::{self, AcpRuntime},
     attachments::PastedImages,
@@ -64,12 +64,14 @@ pub fn run() {
                 AcpRuntime::installed(program).with_hub(door.clone()),
                 events.clone(),
             ));
+            let approvals = Arc::new(Approvals::default());
             let hub = Hub::new(
                 Arc::clone(&database),
                 plans.clone(),
                 models.clone(),
                 events,
                 Box::new(Arc::clone(&runner)),
+                Arc::clone(&approvals),
             );
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = hub_server::serve(listener, door, Arc::new(hub)).await {
@@ -77,6 +79,7 @@ pub fn run() {
                 }
             });
             app.manage(database);
+            app.manage(approvals);
             let recovering = Arc::clone(&runner);
             // Done before the window asks how many were recovered.
             let recovery =
@@ -174,6 +177,8 @@ pub fn run() {
             commands::list_context_usage,
             commands::list_daily_spends,
             commands::answer_permission,
+            commands::list_pending_approvals,
+            commands::answer_approval,
             commands::set_permissions,
             commands::set_cycle_cost_cap,
             commands::set_resumes_after_limit,

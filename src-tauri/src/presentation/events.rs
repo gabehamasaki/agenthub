@@ -2,11 +2,14 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use super::dto::{
-    AttachmentDto, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto, ProviderDto,
-    SessionCostDto, TaskDto, WorkItemDto,
+    ApprovalRequestDto, AttachmentDto, ContextUsageDto, EntryDto, LiveAgentDto, ProjectDto,
+    ProviderDto, SessionCostDto, TaskDto, WorkItemDto,
 };
 use crate::{
-    application::ports::{LiveAgent, OfficeEvents},
+    application::{
+        approvals::ApprovalRequest,
+        ports::{LiveAgent, OfficeEvents},
+    },
     domain::{
         agent::Provider,
         attachment::Attachment,
@@ -71,6 +74,10 @@ impl OfficeEvents for TauriEvents {
 
     fn attachment_changed(&self, attachment: &Attachment) {
         self.emit("attachment-changed", AttachmentDto::from(attachment));
+    }
+
+    fn approval_requested(&self, request: &ApprovalRequest) {
+        self.emit("approval-requested", ApprovalRequestDto::from(request));
     }
 
     fn team_changed(&self, team_id: TeamId) {
