@@ -2994,7 +2994,7 @@ dialog.window:not([open]) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(360px, calc(100% - 40px));
+  width: min(420px, calc(100% - 40px));
 }
 
 .work-alert {
@@ -3003,6 +3003,12 @@ dialog.window:not([open]) {
   gap: 6px;
   background: var(--window);
   box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+}
+
+.work-alert-message {
+  max-height: 40vh;
+  overflow-y: auto;
+  color: var(--text);
 }
 
 .work-alert p {
