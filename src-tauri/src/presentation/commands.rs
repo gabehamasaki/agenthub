@@ -11,7 +11,8 @@ use super::{
     dto::{
         AgentDto, AgentInput, ContextUsageDto, DownloadProgressDto, EntryDto, LiveAgentDto,
         MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput, PlanLimitDto, ProjectBriefDto,
-        ProjectDto, PromptDto, ProposalDto, ProviderDto, TaskDto, TeamChoiceInput, TeamDto,
+        ProjectDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, TaskDto, TeamChoiceInput,
+        TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -29,11 +30,12 @@ use crate::{
         project::ProjectId,
         repositories::{
             AgentRepository, ChatRepository, ConversationRepository, ProjectRepository,
-            ProposalRepository, TaskRepository, TeamRepository,
+            ProposalRepository, TaskRepository, TeamRepository, WorkItemRepository,
         },
         seat::Seat,
         task::TaskId,
         team::TeamId,
+        work_item::WorkItemId,
     },
     infrastructure::{
         acp::AcpRuntime,
@@ -342,6 +344,16 @@ pub fn cancel_task(
     Ok(runner.cancel_task(TaskId(task_id))?)
 }
 
+/// Everything done for the user's request that `task_id` is part of.
+#[tauri::command(async)]
+pub fn cycle_report(
+    database: State<'_, Arc<SqliteDatabase>>,
+    task_id: Uuid,
+) -> Result<Vec<ReportedTaskDto>, CommandError> {
+    let report = application::cycle_report::cycle_report(&**database, TaskId(task_id))?;
+    Ok(report.into_iter().map(Into::into).collect())
+}
+
 #[tauri::command(async)]
 pub fn list_working_agents(runner: State<'_, Arc<OfficeRunner>>) -> Vec<LiveAgentDto> {
     runner.working_agents().iter().map(Into::into).collect()
@@ -566,4 +578,38 @@ pub async fn install_update(app: AppHandle, window: WebviewWindow) -> Result<(),
     update.install(package)?;
     crate::stop_agents(&app).await;
     app.restart();
+}
+
+#[tauri::command(async)]
+pub fn list_work_items(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<WorkItemDto>, CommandError> {
+    let items = database.work_items_of(ProjectId(project_id))?;
+    Ok(items.iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn create_work_item(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    draft: WorkItemDraftInput,
+) -> Result<WorkItemDto, CommandError> {
+    let item = application::work_items::create_work_item(
+        &**database,
+        ProjectId(project_id),
+        None,
+        draft.into(),
+    )?;
+    Ok((&item).into())
+}
+
+#[tauri::command(async)]
+pub fn edit_work_item(
+    database: State<'_, Arc<SqliteDatabase>>,
+    id: Uuid,
+    edit: WorkItemEditInput,
+) -> Result<WorkItemDto, CommandError> {
+    let item = application::work_items::edit_work_item(&**database, WorkItemId(id), edit.into())?;
+    Ok((&item).into())
 }

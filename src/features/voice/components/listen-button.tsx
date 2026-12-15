@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PixelIcon } from "../../../components/pixel-icon";
 import { readAloud, useDownloadProgress, useInstallSpeech, useMissingSpeech } from "../api/voice";
 import { speakableText } from "../utils/speakable-text";
 import { DownloadOffer } from "./download-offer";
@@ -68,17 +69,25 @@ export function ListenButton({ agentId, agentName, text }: ListenButtonProps) {
   return (
     <div className="listen">
       {state === "playing" ? (
-        <button type="button" className="button quiet" onClick={() => stopMine.current?.()}>
-          Parar de ouvir
+        <button
+          type="button"
+          className="button quiet"
+          aria-label="Parar de ouvir"
+          title="Parar de ouvir"
+          onClick={() => stopMine.current?.()}
+        >
+          <PixelIcon name="stop" />
         </button>
       ) : (
         <button
           type="button"
           className="button quiet"
+          aria-label="Ouvir a resposta"
+          title="Ouvir a resposta"
           disabled={state === "loading" || install.isPending || missing.isPending}
           onClick={listen}
         >
-          {state === "loading" ? "Preparando a voz…" : "Ouvir"}
+          {state === "loading" ? "Preparando a voz…" : <PixelIcon name="speaker" />}
         </button>
       )}
       {(isOffered || install.isPending) && missing.data && (

@@ -101,6 +101,14 @@ Tudo roda na máquina do usuário. Os modelos são baixados na primeira vez que 
 - A escolha é aplicada em todo turno, inclusive no da nota de passagem, e não troca o chat.
 - Se a CLI deixou de oferecer o modelo ou o esforço, a tarefa falha e diz qual. O app não troca por outro em silêncio.
 
+### Avisos e relatório do ciclo
+- **Ciclo** é o pedido do usuário: a tarefa que ele deu e tudo o que foi delegado a partir dela.
+- **Parou:** qualquer tarefa que falha (limite de uso, login, CLI ausente, erro) mostra um aviso no canto da tela e uma notificação do sistema, e o botão da janela pisca na barra de tarefas.
+- **Concluído:** quando a tarefa do usuário termina, sempre há notificação do sistema e aviso no app.
+- O aviso abre o **relatório do ciclo**: cada tarefa, quem fez, o estado, o resumo das ações e a última mensagem.
+- Notificações de desktop do Tauri não avisam o clique, então o relatório se abre pelo aviso dentro do app.
+- Nenhuma CLI tem código de erro para o limite do plano. O Antigravity repassa o HTTP 429 `RESOURCE_EXHAUSTED`; o app reconhece esse texto (e "quota", "rate limit", "usage limit") como limite de uso.
+
 ### Regras de domínio
 - `Task`: `queued → running → (waiting → queued → running)* → done | failed | cancelled`.
 - Um agente executa uma tarefa por vez, em um projeto por vez (veja Foco entre projetos). A exceção é a espera por permissão: enquanto espera, ele pode fazer uma tarefa de outro projeto.

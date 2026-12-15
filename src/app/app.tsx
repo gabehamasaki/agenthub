@@ -22,6 +22,7 @@ import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
 import { ThemeToggle } from "./theme-toggle";
+import { WorkAlerts } from "./work-alerts";
 
 type ProjectPage = TeamPage | "documents";
 type Page = ProjectPage | "prompts";
@@ -203,6 +204,7 @@ export function App() {
           </main>
         )}
       </div>
+      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>
   );

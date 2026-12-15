@@ -27,6 +27,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let data_directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_directory)?;
@@ -102,6 +103,7 @@ pub fn run() {
             commands::list_entries,
             commands::assign_task,
             commands::cancel_task,
+            commands::cycle_report,
             commands::list_working_agents,
             commands::list_context_usage,
             commands::answer_permission,
@@ -113,6 +115,9 @@ pub fn run() {
             commands::finish_login,
             commands::check_update,
             commands::install_update,
+            commands::list_work_items,
+            commands::create_work_item,
+            commands::edit_work_item,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start AgentHub")

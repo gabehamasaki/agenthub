@@ -7,6 +7,7 @@ mod prompt_repository;
 mod proposal_repository;
 mod task_repository;
 mod team_repository;
+mod work_item_repository;
 
 use std::{
     path::Path,
@@ -33,6 +34,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0012_cli_models.sql"),
     include_str!("migrations/0013_delegation_and_approval.sql"),
     include_str!("migrations/0014_costumes.sql"),
+    include_str!("migrations/0015_work_items.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

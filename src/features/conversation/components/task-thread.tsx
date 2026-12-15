@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
+import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useCancelTask } from "../api/conversation";
 import type { Entry, Task, TaskFailure } from "../types/conversation";
 import { groupSteps, type ToolEntry } from "../utils/steps";
@@ -70,20 +71,24 @@ export function TaskThread({
                 {isOpen ? (
                   <button
                     type="button"
-                    className="button"
+                    className="button quiet"
+                    aria-label="Cancelar tarefa"
+                    title="Cancelar tarefa"
                     disabled={cancelTask.isPending}
                     onClick={() => cancelTask.mutate(task.id)}
                   >
-                    Cancelar tarefa
+                    <PixelIcon name="stop" />
                   </button>
                 ) : (
                   <button
                     type="button"
-                    className="button"
+                    className="button quiet"
+                    aria-label="Enviar de novo"
+                    title="Enviar de novo"
                     disabled={assignTask.isPending}
                     onClick={() => assignTask.mutate(task.description)}
                   >
-                    Enviar de novo
+                    <PixelIcon name="retry" />
                   </button>
                 )}
               </footer>
@@ -128,7 +133,7 @@ function FailureMessage({ failure, installHelp }: { failure: TaskFailure; instal
     case "refused":
       return <p className="error">O modelo se recusou a continuar esta tarefa.</p>;
     case "limitReached":
-      return <p className="error">A CLI parou ao atingir o limite de uso deste turno.</p>;
+      return <p className="error">A CLI parou ao atingir um limite de uso, do turno ou do plano. Confira o painel Planos.</p>;
     case "programNotFound":
       return <p className="error">A CLI deste guaxinim não está instalada. {installHelp}</p>;
     case "loginRequired":
