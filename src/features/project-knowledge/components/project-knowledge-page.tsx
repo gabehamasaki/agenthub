@@ -3,6 +3,8 @@ import type { Agent } from "../../agents/types/agent";
 import { useAssignTask } from "../../conversation/api/conversation";
 import { MemoryBrain } from "./memory-brain";
 import {
+  type Memory,
+  memoryKey,
   useDeleteMemory,
   useDeleteProjectSkill,
   useMemories,
@@ -36,6 +38,8 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
   const [selection, setSelection] = useState<Selection | null>(null);
   const [view, setView] = useState<View>("list");
   const error = memories.error ?? skills.error;
+  const projectNotes = (memories.data ?? []).filter(({ ownerId }) => ownerId === null);
+  const personalGroups = groupByOwner(memories.data ?? []);
   const isSelected = (kind: Selection["kind"], key: string) =>
     selection?.kind === kind && selection.key === key;
 
@@ -59,27 +63,29 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
           ))}
         </div>
         <section className="prompt-group">
-          <h3>Memória</h3>
-          <ul>
-            {(memories.data ?? []).map(({ title }) => (
-              <li key={title}>
-                <button
-                  type="button"
-                  aria-current={isSelected("memory", title) ? "true" : undefined}
-                  onClick={() => setSelection({ kind: "memory", key: title })}
-                >
-                  <strong>{title}</strong>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {memories.isSuccess && memories.data.length === 0 && (
+          <h3>Memória do projeto</h3>
+          <MemoryList
+            memories={projectNotes}
+            isSelected={(memory) => isSelected("memory", memoryKey(memory))}
+            onSelect={(memory) => setSelection({ kind: "memory", key: memoryKey(memory) })}
+          />
+          {memories.isSuccess && projectNotes.length === 0 && (
             <p className="hint">Os guaxinins ainda não guardaram nada. Eles anotam o que descobrem, ou você escreve.</p>
           )}
           <button type="button" className="button" onClick={() => setSelection({ kind: "memory", key: null })}>
             Nova nota
           </button>
         </section>
+        {personalGroups.map(([owner, notes]) => (
+          <section key={owner} className="prompt-group">
+            <h3>Memória de {owner}</h3>
+            <MemoryList
+              memories={notes}
+              isSelected={(memory) => isSelected("memory", memoryKey(memory))}
+              onSelect={(memory) => setSelection({ kind: "memory", key: memoryKey(memory) })}
+            />
+          </section>
+        ))}
         <section className="prompt-group">
           <h3>Skills do projeto</h3>
           <ul>
@@ -108,15 +114,15 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
         {view === "brain" && (
           <MemoryBrain
             memories={memories.data ?? []}
-            openTitle={selection?.kind === "memory" ? selection.key : null}
-            onOpen={(title) => setSelection({ kind: "memory", key: title })}
+            openKey={selection?.kind === "memory" ? selection.key : null}
+            onOpen={(key) => setSelection({ kind: "memory", key })}
           />
         )}
         {selection?.kind === "memory" && (
           <MemoryForm
             key={`memory:${selection.key}`}
             projectId={projectId}
-            title={selection.key}
+            memoryKey={selection.key}
             onClose={() => setSelection(null)}
           />
         )}
@@ -133,14 +139,46 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
   );
 }
 
+/** The agents' own notes, by agent, in the order the agents first appear. */
+function groupByOwner(memories: Memory[]): [string, Memory[]][] {
+  const groups = new Map<string, Memory[]>();
+  for (const memory of memories) {
+    if (memory.owner === null) continue;
+    groups.set(memory.owner, [...(groups.get(memory.owner) ?? []), memory]);
+  }
+  return [...groups];
+}
+
+interface MemoryListProps {
+  memories: Memory[];
+  isSelected: (memory: Memory) => boolean;
+  onSelect: (memory: Memory) => void;
+}
+
+function MemoryList({ memories, isSelected, onSelect }: MemoryListProps) {
+  return (
+    <ul>
+      {memories.map((memory) => (
+        <li key={memoryKey(memory)}>
+          <button type="button" aria-current={isSelected(memory) ? "true" : undefined} onClick={() => onSelect(memory)}>
+            <strong>{memory.title}</strong>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface MemoryFormProps {
   projectId: string;
-  title: string | null;
+  /** The key of a saved note, or null for a new note of the project. */
+  memoryKey: string | null;
   onClose: () => void;
 }
 
-function MemoryForm({ projectId, title: savedTitle, onClose }: MemoryFormProps) {
-  const saved = useMemories(projectId).data?.find(({ title }) => title === savedTitle);
+function MemoryForm({ projectId, memoryKey: savedKey, onClose }: MemoryFormProps) {
+  const saved = useMemories(projectId).data?.find((memory) => memoryKey(memory) === savedKey);
+  const savedTitle = saved?.title ?? null;
   const save = useSaveMemory(projectId);
   const remove = useDeleteMemory(projectId);
   const [title, setTitle] = useState(savedTitle ?? "");
@@ -152,11 +190,15 @@ function MemoryForm({ projectId, title: savedTitle, onClose }: MemoryFormProps) 
       className="window form prompt-form"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ title, text });
+        save.mutate({ title, text, ownerId: saved?.ownerId ?? null });
       }}
     >
       <h2 className="window-title">{savedTitle ?? "Nova nota"}</h2>
-      <p>Todo guaxinim do projeto consulta estas notas antes de investigar algo. Uma nota por assunto.</p>
+      <p>
+        {saved?.owner
+          ? `Nota individual de ${saved.owner}: só ele a lê, e vale nos chats dele.`
+          : "Todo guaxinim do projeto consulta estas notas antes de investigar algo. Uma nota por assunto."}
+      </p>
       {saved && (
         <p className="hint">
           Escrita por {saved.author ?? "você"}.{" "}
@@ -184,7 +226,7 @@ function MemoryForm({ projectId, title: savedTitle, onClose }: MemoryFormProps) 
             type="button"
             className="button"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(savedTitle, { onSuccess: onClose })}
+            onClick={() => remove.mutate({ title: savedTitle, ownerId: saved?.ownerId ?? null }, { onSuccess: onClose })}
           >
             Apagar
           </button>

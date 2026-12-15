@@ -512,7 +512,7 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
         .unwrap();
 
     let list = office.call(&office.ceo, "recall", json!({})).await.unwrap();
-    assert_eq!(list, "- Deploy");
+    assert_eq!(list, "Project:\n- Deploy");
     let text = json!({ "title": "deploy" });
     assert_eq!(
         office
@@ -538,6 +538,64 @@ async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
         .await
         .unwrap();
     refusal(office.call(&office.ceo, "forget", text).await);
+}
+
+#[tokio::test]
+async fn an_agent_keeps_notes_for_themselves_next_to_the_project_ones() {
+    let office = Office::open(true);
+    let shared = json!({ "title": "Deploy", "text": "Rode make ship." });
+    let own = json!({ "title": "Deploy", "text": "Só a minha parte.", "scope": "me" });
+    office.call(&office.zeca, "remember", shared).await.unwrap();
+    office.call(&office.zeca, "remember", own).await.unwrap();
+
+    // Same title, two notes: the agent's own comes first, and the others only see the project's.
+    let title = json!({ "title": "Deploy" });
+    assert_eq!(
+        office
+            .call(&office.zeca, "recall", title.clone())
+            .await
+            .unwrap(),
+        "Só a minha parte."
+    );
+    let project = json!({ "title": "Deploy", "scope": "project" });
+    assert_eq!(
+        office.call(&office.zeca, "recall", project).await.unwrap(),
+        "Rode make ship."
+    );
+    assert_eq!(
+        office
+            .call(&office.ceo, "recall", title.clone())
+            .await
+            .unwrap(),
+        "Rode make ship."
+    );
+
+    let secret = json!({ "title": "Segredo", "text": "x", "scope": "me" });
+    office.call(&office.zeca, "remember", secret).await.unwrap();
+    let list = office
+        .call(&office.zeca, "recall", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(list, "Project:\n- Deploy\n\nYours:\n- Deploy\n- Segredo");
+    assert_eq!(
+        office.call(&office.ceo, "recall", json!({})).await.unwrap(),
+        "Project:\n- Deploy"
+    );
+    refusal(
+        office
+            .call(&office.ceo, "recall", json!({ "title": "Segredo" }))
+            .await,
+    );
+
+    // Forgetting without a scope takes the agent's own note and leaves the project's.
+    office
+        .call(&office.zeca, "forget", title.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        office.call(&office.zeca, "recall", title).await.unwrap(),
+        "Rode make ship."
+    );
 }
 
 #[tokio::test]

@@ -383,8 +383,8 @@ pub fn list_memories(
     project_id: Uuid,
 ) -> Result<Vec<MemoryDto>, CommandError> {
     let memories = database.memories_of(ProjectId(project_id))?;
-    let author_name = |memory: &Memory| -> Result<Option<String>, CommandError> {
-        let Some(id) = memory.author_id() else {
+    let name_of = |id: Option<AgentId>| -> Result<Option<String>, CommandError> {
+        let Some(id) = id else {
             return Ok(None);
         };
         let agent = AgentRepository::find(&**database, id)?;
@@ -392,19 +392,28 @@ pub fn list_memories(
     };
     memories
         .iter()
-        .map(|memory| Ok(MemoryDto::new(memory, author_name(memory)?)))
+        .map(|memory| {
+            let author = name_of(memory.author_id())?;
+            let owner = name_of(memory.owner_id())?;
+            Ok(MemoryDto::new(memory, author, owner))
+        })
         .collect()
 }
 
-/// Replaces the memory with the same title.
+/// Replaces the memory with the same owner and title. Without `owner_id` it is the project's.
 #[tauri::command(async)]
 pub fn save_memory(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
+    owner_id: Option<Uuid>,
     title: String,
     text: String,
 ) -> Result<(), CommandError> {
-    let memory = Memory::new(ProjectId(project_id), &title, &text, None)?;
+    let project_id = ProjectId(project_id);
+    let memory = match owner_id {
+        Some(owner) => Memory::personal(project_id, AgentId(owner), &title, &text)?,
+        None => Memory::new(project_id, &title, &text, None)?,
+    };
     Ok(database.save_memory(&memory)?)
 }
 
@@ -412,9 +421,10 @@ pub fn save_memory(
 pub fn delete_memory(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
+    owner_id: Option<Uuid>,
     title: String,
 ) -> Result<(), CommandError> {
-    database.delete_memory(ProjectId(project_id), &title)?;
+    database.delete_memory(ProjectId(project_id), owner_id.map(AgentId), &title)?;
     Ok(())
 }
 
