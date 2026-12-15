@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Memory } from "../api/project-knowledge";
-import { citedBy, resolveLink } from "./links.ts";
+import { citedBy, linkEdges, resolveLink } from "./links.ts";
 
 const note = (title: string, ownerId: string | null, links: string[]): Memory => ({
   title,
@@ -32,4 +32,11 @@ test("a link reaches the own note before the projects' and never another agent's
 test("lists the notes that lead to another", () => {
   assert.deepEqual(citedBy(memories, memories[0]), [memories[4]]);
   assert.deepEqual(citedBy(memories, memories[1]), [memories[3]]);
+});
+
+test("turns the links into edges between the notes that exist", () => {
+  assert.deepEqual(linkEdges(memories), [
+    ["zeca|Estado", "zeca|Deploy"],
+    ["project|Mapa", "project|Deploy"],
+  ]);
 });
