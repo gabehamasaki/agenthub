@@ -109,7 +109,11 @@ export function AgentFields({ agentId, value, team, nameField, isCeo, onChange }
           rows={6}
           value={value.instructions}
           onChange={(event) => onChange({ instructions: event.target.value })}
-          placeholder="O que este cargo faz, como trabalha e o que deve evitar."
+          placeholder={
+            isCeo
+              ? "O CEO já segue o prompt padrão, que você edita em Prompts. Escreva aqui só o que quiser somar."
+              : "O que este cargo faz, como trabalha e o que deve evitar."
+          }
         />
       </label>
     </>
