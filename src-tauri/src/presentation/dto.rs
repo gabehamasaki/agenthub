@@ -6,6 +6,7 @@ use crate::{
         approvals::ApprovalRequest,
         cli_extensions::{CliExtension, CliExtensions, ExtensionKind, ExtensionOrigin},
         cycle_report::ReportedTask,
+        godot::GodotStatus,
         ports::{
             AgentActivity, LiveAgent, Model, PendingPermission, PermissionKind, PermissionOption,
             PlanLimit, PlanWindow,
@@ -1529,6 +1530,24 @@ impl From<(Plugin, bool)> for PluginDto {
             name: plugin.name(),
             description: plugin.description(),
             enabled,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GodotStatusDto {
+    executable_path: Option<String>,
+    version: Option<String>,
+    problem: Option<String>,
+}
+
+impl From<GodotStatus> for GodotStatusDto {
+    fn from(status: GodotStatus) -> Self {
+        Self {
+            executable_path: status.executable_path,
+            version: status.version,
+            problem: status.problem,
         }
     }
 }

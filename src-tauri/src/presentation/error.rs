@@ -10,6 +10,7 @@ use crate::{
         cycle_report::CycleReportError,
         describe_project::DescribeProjectError,
         documents::DocumentError,
+        godot::GodotError,
         hire_team::HireTeamError,
         meetings::MeetingsError,
         ports::{LoginError, RuntimeError, SpeechError},
@@ -423,5 +424,14 @@ impl From<WorkItemsError> for CommandError {
             WorkItemsError::Repository(error) => return error.into(),
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<GodotError> for CommandError {
+    fn from(error: GodotError) -> Self {
+        match error {
+            GodotError::NotGodot(_) => Self::new("notGodot", &error),
+            GodotError::Repository(error) => error.into(),
+        }
     }
 }

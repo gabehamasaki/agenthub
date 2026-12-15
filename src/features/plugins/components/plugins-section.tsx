@@ -1,3 +1,4 @@
+import { GodotSettings } from "./godot-settings";
 import { usePlugins, useSetPluginEnabled } from "../api/plugins";
 
 interface PluginsSectionProps {
@@ -31,6 +32,7 @@ export function PluginsSection({ projectId }: PluginsSectionProps) {
               <strong>{plugin.name}</strong>
             </label>
             <p>{plugin.description}</p>
+            {plugin.id === "godot" && plugin.enabled && <GodotSettings projectId={projectId} />}
           </li>
         ))}
       </ul>

@@ -138,6 +138,8 @@ pub fn run() {
             commands::list_cli_extensions,
             commands::list_plugins,
             commands::set_plugin_enabled,
+            commands::get_godot_status,
+            commands::set_godot_executable,
             commands::read_project_git,
             commands::list_project_changes,
             commands::read_project_diff,
