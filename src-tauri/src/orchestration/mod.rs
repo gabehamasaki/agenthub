@@ -2,6 +2,7 @@
 
 pub mod output_compactor;
 pub mod project_config;
+pub mod sandbox;
 pub mod verification_runner;
 pub mod workflow_engine;
 pub mod workspace_manager;

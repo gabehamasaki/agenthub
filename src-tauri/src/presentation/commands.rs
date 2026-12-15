@@ -61,7 +61,10 @@ use crate::{
         sqlite::SqliteDatabase,
         voice::{DownloadProgress, VoiceKit, VoicePart},
     },
-    orchestration::{workflow_engine::WorkRunRepository, workspace_manager::protected_changes},
+    orchestration::{
+        sandbox::SandboxRepository, workflow_engine::WorkRunRepository,
+        workspace_manager::protected_changes,
+    },
 };
 
 pub type OfficeRunner = TaskRunner<SqliteDatabase, AcpRuntime, TauriEvents>;
@@ -337,6 +340,44 @@ pub fn list_project_changes(
         file.mark_protected();
     }
     Ok(Some(files))
+}
+
+/// The commands that the agents of the project may not run. A best-effort guardrail against
+/// slips, not a security boundary: a script or a subshell gets around it.
+#[tauri::command(async)]
+pub fn read_sandbox_rules(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<String>, CommandError> {
+    let policy = SandboxRepository::denied_commands(&**database, ProjectId(project_id))?;
+    Ok(policy.rules().to_vec())
+}
+
+#[tauri::command(async)]
+pub fn save_sandbox_rules(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    rules: Vec<String>,
+) -> Result<(), CommandError> {
+    Ok(SandboxRepository::set_denied_commands(
+        &**database,
+        ProjectId(project_id),
+        &rules,
+    )?)
+}
+
+/// The most effort that the agent may ask of its CLI on this card. `None` removes the cap.
+#[tauri::command(async)]
+pub fn set_work_item_max_effort(
+    database: State<'_, Arc<SqliteDatabase>>,
+    item_id: Uuid,
+    max_effort: Option<String>,
+) -> Result<(), CommandError> {
+    Ok(SandboxRepository::set_max_effort(
+        &**database,
+        WorkItemId(item_id),
+        max_effort.as_deref(),
+    )?)
 }
 
 /// The globs of tracked files that agents may not change or commit.
