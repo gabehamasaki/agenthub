@@ -387,6 +387,29 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         Ok(delegated)
     }
 
+    /// Queues a request for the CEO under the task that the agent is working on, so the agent
+    /// reads the answer as the result of it.
+    fn ask_ceo(self: &Arc<Self>, seat: Seat, request: &str) -> Result<(), TaskRunnerError> {
+        let working_on = self
+            .floor()
+            .desks
+            .get(&seat)
+            .filter(|desk| !desk.cancel.is_cancelled())
+            .map(|desk| desk.task_id)
+            .ok_or(TaskRunnerError::NotWorking)?;
+        let task = self
+            .store
+            .find_task(working_on)?
+            .ok_or(TaskRunnerError::TaskNotFound)?;
+        let ceo = self
+            .store
+            .find_ceo()?
+            .ok_or(TaskRunnerError::AgentNotFound)?;
+        let asked = task.delegate(ceo.id(), request)?;
+        self.save_task(&asked)?;
+        self.wake(ceo.id())
+    }
+
     fn report_back(&self, seat: Seat, report: &str) -> Result<(), TaskRunnerError> {
         let working_on = self
             .floor()
@@ -1055,6 +1078,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
 
     fn report_back(&self, seat: Seat, report: &str) -> Result<(), TaskRunnerError> {
         TaskRunner::report_back(self, seat, report)
+    }
+
+    fn ask_ceo(&self, seat: Seat, request: &str) -> Result<(), TaskRunnerError> {
+        TaskRunner::ask_ceo(self, seat, request)
     }
 }
 
