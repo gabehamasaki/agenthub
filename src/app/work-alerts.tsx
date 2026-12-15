@@ -194,25 +194,6 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
     >
       <section role={alert.kind === "stopped" ? "alert" : "status"} className="work-alert">
         <h2 className="window-title">{alert.title}</h2>
-        {hasMany && (
-          <nav className="work-alert-nav" aria-label="Avisos pendentes">
-            <button type="button" className="button" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
-              ‹
-            </button>
-            <span aria-live="polite">
-              {index + 1} de {alerts.length}
-            </span>
-            <button
-              type="button"
-              className="button"
-              aria-label="Próximo aviso"
-              disabled={index === alerts.length - 1}
-              onClick={() => setPosition(index + 1)}
-            >
-              ›
-            </button>
-          </nav>
-        )}
         {alert.message ? (
           <div className="work-alert-message">
             <Markdown text={alert.message} onOpenDocument={onOpenDocument} />
@@ -249,6 +230,25 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
             {hasMany ? "Próximo" : "Fechar"}
           </button>
         </footer>
+        {hasMany && (
+          <nav className="work-alert-nav" aria-label="Avisos pendentes">
+            <button type="button" className="button" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
+              ‹
+            </button>
+            <span aria-live="polite">
+              {index + 1} de {alerts.length}
+            </span>
+            <button
+              type="button"
+              className="button"
+              aria-label="Próximo aviso"
+              disabled={index === alerts.length - 1}
+              onClick={() => setPosition(index + 1)}
+            >
+              ›
+            </button>
+          </nav>
+        )}
       </section>
     </dialog>
   );

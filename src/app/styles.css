@@ -3394,7 +3394,7 @@ dialog.window:not([open]) {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-top: 4px;
 }
 
 /* The recovery notice still sits in the corner. */
