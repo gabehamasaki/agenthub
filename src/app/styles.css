@@ -1,4 +1,5 @@
 :root {
+  --title-bar: 32px;
   --lamp: #ffc94a;
   --lamp-shade: #d99a1f;
   /* Text over the lamp color, and over the selected name in the room. */
@@ -1433,7 +1434,7 @@ small {
 .office {
   display: grid;
   grid-template: auto minmax(0, 1fr) / 72px minmax(0, 1fr);
-  height: 100vh;
+  height: calc(100vh - var(--title-bar));
   overflow: hidden;
   /* Faint isometric floor, the same 2:1 tile as the room. */
   background:
@@ -1622,6 +1623,43 @@ small {
 .add-project:hover,
 .hire:hover {
   color: var(--text);
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  height: var(--title-bar);
+  border-bottom: 3px solid var(--line);
+  background: var(--bar);
+  user-select: none;
+}
+
+.title-bar-name {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font: 600 16px/1 var(--display);
+}
+
+.window-control {
+  align-self: stretch;
+  width: 46px;
+  border: 0;
+  border-left: 3px solid var(--line);
+  background: var(--key);
+  cursor: pointer;
+}
+
+.window-control:hover {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.window-control-close:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .top-bar {
