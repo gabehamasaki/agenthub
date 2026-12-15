@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.24.0] - 2026-12-15
+
 ### Adicionado
 
 - Um chat novo já nasce com a nota individual "Estado atual" do agente e a lista de títulos da memória, para reexplicar menos.
