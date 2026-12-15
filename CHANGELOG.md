@@ -12,6 +12,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 - Quando um card entra em "Em teste", o app cria sozinho a tarefa de QA para alguém do time com cargo QA (o que estiver livre), sem esperar o líder lembrar. O QA só confere e devolve o relatório; quem entregou o card decide aprovar ou rejeitar com o motivo. Se o QA está ocupado, a tarefa espera na fila dele. Sem QA no time, o card fica em teste para o líder.
 
+## [1.20.0] - 2026-12-15
+
+### Adicionado
+
+- O relatório do ciclo mostra o custo estimado de cada tarefa e o total do ciclo. O gasto de tokens agora é ligado à tarefa que o fez (só vale daqui para frente; o que foi gasto antes não tem tarefa e fica de fora).
+
 ## [1.19.0] - 2026-12-15
 
 ### Corrigido

@@ -4,8 +4,9 @@ use agenthub_lib::{
     },
     domain::{
         agent::{AgentProfile, Provider},
-        repositories::UsageRepository,
+        repositories::{TaskRepository, UsageRepository},
         seat::Seat,
+        task::Task,
         usage::TokenSpend,
     },
     infrastructure::sqlite::SqliteDatabase,
@@ -53,16 +54,19 @@ fn sums_the_turns_of_each_day_agent_and_model() {
     .unwrap();
     let agent = create_agent(&db, &db, project.team_id(), profile("Zeca"), None).unwrap();
     let seat = Seat::of(&agent, &project);
+    let task = Task::assign(seat, "Rode os testes").unwrap();
+    db.save_task(&task).unwrap();
 
     db.record_spend(
         seat,
+        task.id(),
         &[
             spend("claude-opus-5-5", 10, 20),
             spend("claude-haiku-5-5", 1, 2),
         ],
     )
     .unwrap();
-    db.record_spend(seat, &[spend("claude-opus-5-5", 5, 5)])
+    db.record_spend(seat, task.id(), &[spend("claude-opus-5-5", 5, 5)])
         .unwrap();
 
     let spends = db.daily_spends(Some(7), -180).unwrap();
@@ -86,4 +90,11 @@ fn sums_the_turns_of_each_day_agent_and_model() {
     );
     assert_eq!(spends[0].day.len(), "2026-12-15".len());
     assert_eq!(db.daily_spends(None, 0).unwrap().len(), 2);
+    assert_eq!(
+        db.spends_of_task(task.id()).unwrap(),
+        [
+            spend("claude-haiku-5-5", 1, 2),
+            spend("claude-opus-5-5", 15, 25)
+        ]
+    );
 }
