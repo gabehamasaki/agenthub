@@ -6,7 +6,7 @@ use std::{
 
 use super::ports::{GodotRun, GodotRunner};
 use crate::domain::{
-    plugin::Plugin,
+    plugin::{Plugin, godot_project_directory},
     project::{Project, ProjectId},
     repositories::{GodotSettingsRepository, PluginRepository, RepositoryError},
 };
@@ -112,21 +112,6 @@ fn setup(
         executable: executable.into(),
         project_directory,
     })
-}
-
-/// The folder with `project.godot`: the project's own, or one right inside it.
-pub fn godot_project_directory(root: &Path) -> Option<PathBuf> {
-    if root.join("project.godot").is_file() {
-        return Some(root.to_path_buf());
-    }
-    let mut folders: Vec<PathBuf> = fs::read_dir(root)
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.join("project.godot").is_file())
-        .collect();
-    folders.sort();
-    folders.into_iter().next()
 }
 
 pub fn run_scene(
