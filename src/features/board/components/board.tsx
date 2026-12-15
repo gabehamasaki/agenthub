@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { useState } from "react";
 import { useWorkItems } from "../api/work-items";
 import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
-import { epicOf } from "../utils/hierarchy";
+import { epicOf, subtaskProgress } from "../utils/hierarchy";
 import { Assignee } from "./assignee";
 import { HierarchyView } from "./hierarchy-view";
 import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
@@ -39,6 +39,7 @@ export function Board({ projectId, people }: BoardProps) {
   const all = items.data ?? [];
   const shown = all.filter(
     (item) =>
+      item.kind !== "subtask" &&
       (!kind || item.kind === kind) &&
       (!assignee || (item.assigneeId ?? NOBODY) === assignee),
   );
@@ -148,6 +149,7 @@ function Card({ item, items, people, onOpen }: CardProps) {
   const epic = epicOf(item, items);
   const parent = items.find(({ id }) => id === item.parentId);
   const assignee = people.find(({ id }) => id === item.assigneeId);
+  const { subtasks, done, total } = subtaskProgress(item, items);
   return (
     <button type="button" className="work-card" data-kind={item.kind} onClick={onOpen}>
       <span className="work-head">
@@ -168,6 +170,19 @@ function Card({ item, items, people, onOpen }: CardProps) {
         <small>
           em #{parent.number} {parent.title}
         </small>
+      )}
+      {total > 0 && (
+        <span className="subtask-list">
+          <span className="subtask-count">
+            Subtasks {done}/{total}
+          </span>
+          <progress value={done} max={total} aria-hidden="true" />
+          {subtasks.map((subtask) => (
+            <span key={subtask.id} className="subtask-line" data-done={subtask.status === "done"}>
+              {subtask.status === "done" ? "✓" : "○"} {subtask.title}
+            </span>
+          ))}
+        </span>
       )}
       <Assignee person={assignee} />
     </button>
