@@ -739,6 +739,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         }
         self.save_task(&task)?;
         self.move_card_with(&task)?;
+        self.ask_qa_to_check(&task)?;
         match task.origin() {
             // Everyone may have answered before this turn ended.
             _ if task.is_open() => self.resume_if_answered(task.id())?,
@@ -772,6 +773,58 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.store.save_work_item(&card)?;
         self.events.work_item_changed(&card);
         Ok(())
+    }
+
+    /// A card that reached testing goes to a QA of the team on its own, as one more task of whoever
+    /// gave the card, who then hears from both. Without a QA it waits for whoever gave it.
+    fn ask_qa_to_check(self: &Arc<Self>, task: &Task) -> Result<(), TaskRunnerError> {
+        let (Some(origin), Some(card_id)) = (task.origin(), task.work_item()) else {
+            return Ok(());
+        };
+        let Some(card) = self.store.find_work_item(card_id)? else {
+            return Ok(());
+        };
+        if *task.status() != TaskStatus::Done || card.status() != WorkItemStatus::Testing {
+            return Ok(());
+        }
+        let Some(delegator_task) = self.store.find_task(origin.task_id)?.filter(Task::is_open)
+        else {
+            return Ok(());
+        };
+        let Some(project) = ProjectRepository::find(&*self.store, task.seat().project_id)? else {
+            return Ok(());
+        };
+        let floor = self.floor();
+        let qa = self
+            .store
+            .list_by_team(project.team_id())?
+            .into_iter()
+            .filter(|agent| {
+                agent.id() != task.seat().agent_id
+                    && agent.profile().role_title.to_lowercase().contains("qa")
+            })
+            .min_by_key(|agent| floor.desks.contains_key(&Seat::of(agent, &project)));
+        drop(floor);
+        let Some(qa) = qa else {
+            return Ok(());
+        };
+        let report = task.report().unwrap_or("(nenhum)");
+        let developer = self.describe_agent(task.seat().agent_id)?;
+        let card_line = self.describe_card(task)?;
+        let description = render(
+            &*self.store,
+            prompts::QA_CHECK,
+            &[
+                ("developer", &developer),
+                ("card", &card_line),
+                ("report", report),
+            ],
+        )?;
+        let check = delegator_task
+            .delegate(qa.id(), &description)?
+            .for_work_item(Some(card_id));
+        self.save_task(&check)?;
+        self.wake(qa.id())
     }
 
     /// The card follows its task: done work goes to be checked by whoever gave it, and work that
