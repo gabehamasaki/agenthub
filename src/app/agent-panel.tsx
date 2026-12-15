@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { PixelIcon } from "../components/pixel-icon";
 import { ProviderIcon } from "../components/provider-icon";
+import { useClearChat } from "../features/conversation/api/conversation";
 import { useCeo } from "../features/agents/api/ceo";
 import { AgentForm } from "../features/agents/components/agent-form";
 import { PermissionRequest } from "../features/agents/components/permission-request";
@@ -48,6 +49,8 @@ export function AgentPanel({
   const [tab, setTab] = useState<"conversation" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
   const [isFull, setIsFull] = useState(() => localStorage.getItem(FULL_KEY) === "true");
+  const [confirmsClear, setConfirmsClear] = useState(false);
+  const clearChat = useClearChat(projectId, agent.id);
   const prompts = usePrompts();
   const extensions = useCliExtensions(projectId);
 
@@ -98,6 +101,29 @@ export function AgentPanel({
           {Math.round(contextShare(usage) * 100)}% do contexto
         </small>
         <div className="panel-actions">
+          {confirmsClear ? (
+            <button
+              type="button"
+              className="button"
+              data-clear
+              onClick={() => clearChat.mutate(undefined, { onSettled: () => setConfirmsClear(false) })}
+              onBlur={() => setConfirmsClear(false)}
+              autoFocus
+            >
+              Apagar a conversa?
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-resize
+              aria-label="Limpar chat"
+              title={live ? "Espere o agente terminar para limpar o chat" : "Limpar chat e contexto"}
+              disabled={live !== undefined && live.activity.type !== "resting"}
+              onClick={() => setConfirmsClear(true)}
+            >
+              <PixelIcon name="trash" />
+            </button>
+          )}
           {!isFull && (
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
 import type { Entry, Task } from "../types/conversation";
@@ -40,6 +40,19 @@ export function useStartTask() {
   return useMutation({
     mutationFn: ({ projectId, agentId, description }: { projectId: string; agentId: string; description: string }) =>
       callCommand<Task>("assign_task", { projectId, agentId, description }),
+  });
+}
+
+/** Forgets the conversation, so that the agent's next task starts a new chat. */
+export function useClearChat(projectId: string, agentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => callCommand<null>("clear_chat", { projectId, agentId }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: tasksKey(projectId, agentId) }),
+        queryClient.invalidateQueries({ queryKey: entriesKey(projectId, agentId) }),
+      ]),
   });
 }
 
