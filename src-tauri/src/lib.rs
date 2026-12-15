@@ -1,6 +1,7 @@
 pub mod application;
 pub mod domain;
 pub mod infrastructure;
+pub mod orchestration;
 mod presentation;
 
 use std::sync::{
@@ -21,6 +22,7 @@ use infrastructure::{
     sqlite::SqliteDatabase,
     voice::VoiceKit,
 };
+use orchestration::workspace_manager::WorkspaceManager;
 use presentation::{
     commands::{self, OfficeRunner},
     events::TauriEvents,
@@ -96,6 +98,12 @@ pub fn run() {
                 TauriEvents(app.handle().clone()),
                 Arc::clone(&database),
             ));
+            let sweeping = Arc::clone(&database);
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) = WorkspaceManager::default().sweep_pending_cleanups(&*sweeping) {
+                    eprintln!("could not clean the worktrees left by the last run: {error}");
+                }
+            });
             app.manage(database);
             app.manage(approvals);
             let recovering = Arc::clone(&runner);
@@ -160,6 +168,11 @@ pub fn run() {
             commands::list_project_changes,
             commands::read_project_diff,
             commands::commit_project_changes,
+            commands::read_protected_paths,
+            commands::save_protected_paths,
+            commands::read_sandbox_rules,
+            commands::save_sandbox_rules,
+            commands::set_work_item_max_effort,
             commands::suggest_commit_message,
             commands::push_project,
             commands::pull_project,

@@ -7,6 +7,8 @@ export interface ChangedFile {
   /** Null for a binary file. */
   added: number | null;
   removed: number | null;
+  /** A tracked file that the project's protected paths keep out of commits. */
+  protected: boolean;
 }
 
 export interface FileDiff {

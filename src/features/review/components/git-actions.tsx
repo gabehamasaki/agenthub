@@ -1,17 +1,21 @@
 import { useState } from "react";
+import type { ChangedFile } from "../api/review";
 import { useCommitChanges, usePull, usePush, useSuggestCommitMessage } from "../api/git-actions";
 
 interface GitActionsProps {
   projectId: string;
-  /** Nothing to commit when the folder is clean. */
-  hasChanges: boolean;
+  /** What changed. Nothing to commit when the folder is clean. */
+  files: ChangedFile[];
   /** Who writes the suggested message. Without anyone, the suggestion is not offered. */
   writerId?: string;
 }
 
-/** Commit everything that changed, then push; or pull what others pushed. */
-export function GitActions({ projectId, hasChanges, writerId }: GitActionsProps) {
+/** Commit the files that are checked, then push; or pull what others pushed. */
+export function GitActions({ projectId, files, writerId }: GitActionsProps) {
   const [message, setMessage] = useState("");
+  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
+  const hasChanges = files.length > 0;
+  const chosen = files.filter((file) => !file.protected && !unchecked.has(file.path)).map((file) => file.path);
   const commit = useCommitChanges(projectId);
   const push = usePush(projectId);
   const pull = usePull(projectId);
@@ -24,9 +28,31 @@ export function GitActions({ projectId, hasChanges, writerId }: GitActionsProps)
       className="git-panel"
       onSubmit={(event) => {
         event.preventDefault();
-        commit.mutate(message, { onSuccess: () => setMessage("") });
+        commit.mutate({ message, files: chosen }, { onSuccess: () => setMessage("") });
       }}
     >
+      {hasChanges && (
+        <fieldset className="commit-files">
+          <legend>Arquivos do commit</legend>
+          {files.map((file) => (
+            <label key={file.path} title={file.protected ? "Protegido pelo projeto: não entra em commits." : file.path}>
+              <input
+                type="checkbox"
+                disabled={file.protected}
+                checked={!file.protected && !unchecked.has(file.path)}
+                onChange={(event) => {
+                  const next = new Set(unchecked);
+                  if (event.target.checked) next.delete(file.path);
+                  else next.add(file.path);
+                  setUnchecked(next);
+                }}
+              />
+              <span>{file.path}</span>
+              {file.protected && <small>protegido</small>}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {hasChanges && (
         <label>
           <span>Commit</span>
@@ -50,8 +76,8 @@ export function GitActions({ projectId, hasChanges, writerId }: GitActionsProps)
         </button>
       )}
       {hasChanges && (
-        <button type="submit" className="button primary" disabled={isBusy || message.trim() === ""}>
-          Commitar tudo
+        <button type="submit" className="button primary" disabled={isBusy || message.trim() === "" || chosen.length === 0}>
+          {chosen.length === files.length ? "Commitar tudo" : `Commitar ${chosen.length} de ${files.length}`}
         </button>
       )}
       <div className="git-sync">

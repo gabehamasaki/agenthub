@@ -56,7 +56,7 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
       <main className="reader">
         <p className="window review-empty">Nenhuma mudança desde o último commit. Quando um guaxinim mexer no código, ela aparece aqui.</p>
         <aside className="window document-list">
-          <GitActions projectId={projectId} hasChanges={false} />
+          <GitActions projectId={projectId} files={[]} />
         </aside>
       </main>
     );
@@ -97,7 +97,7 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
             <FileItem key={file.path} file={file} count={countOpen(comments.data, file.path)} isOpen={file === open} onOpen={() => setChosen(file.path)} />
           ))}
         </ul>
-        <GitActions projectId={projectId} hasChanges writerId={reviewer?.id} />
+        <GitActions projectId={projectId} files={files} writerId={reviewer?.id} />
       </aside>
       {open && <FileDiffView
           key={open.path}

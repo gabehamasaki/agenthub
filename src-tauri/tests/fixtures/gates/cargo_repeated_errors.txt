@@ -1,0 +1,101 @@
+[1m[92m   Compiling[0m c v0.1.0 (/tmp/fx/c)
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:1:35
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m pub fn f0() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:2:35
+  [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m pub fn f1() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:3:35
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m pub fn f2() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:4:35
+  [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m pub fn f3() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:5:35
+  [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m pub fn f4() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:6:35
+  [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m pub fn f5() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:7:35
+  [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m pub fn f6() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:8:35
+  [1m[94m|[0m
+[1m[94m8[0m [1m[94m|[0m pub fn f7() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+ [1m[94m--> [0msrc/lib.rs:9:35
+  [1m[94m|[0m
+[1m[94m9[0m [1m[94m|[0m pub fn f8() -> i32 { let x: i32 = "a"; x }
+  [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+  [1m[94m|[0m                             [1m[94m|[0m
+  [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+  [1m[94m--> [0msrc/lib.rs:10:35
+   [1m[94m|[0m
+[1m[94m10[0m [1m[94m|[0m pub fn f9() -> i32 { let x: i32 = "a"; x }
+   [1m[94m|[0m                             [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+   [1m[94m|[0m                             [1m[94m|[0m
+   [1m[94m|[0m                             [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+  [1m[94m--> [0msrc/lib.rs:11:36
+   [1m[94m|[0m
+[1m[94m11[0m [1m[94m|[0m pub fn f10() -> i32 { let x: i32 = "a"; x }
+   [1m[94m|[0m                              [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+   [1m[94m|[0m                              [1m[94m|[0m
+   [1m[94m|[0m                              [1m[94mexpected due to this[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+  [1m[94m--> [0msrc/lib.rs:12:36
+   [1m[94m|[0m
+[1m[94m12[0m [1m[94m|[0m pub fn f11() -> i32 { let x: i32 = "a"; x }
+   [1m[94m|[0m                              [1m[94m---[0m   [1m[91m^^^[0m [1m[91mexpected `i32`, found `&str`[0m
+   [1m[94m|[0m                              [1m[94m|[0m
+   [1m[94m|[0m                              [1m[94mexpected due to this[0m
+
+[1mFor more information about this error, try `rustc --explain E0308`.[0m
+[1m[91merror[0m: could not compile `c` (lib test) due to 12 previous errors
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[0m: could not compile `c` (lib) due to 12 previous errors

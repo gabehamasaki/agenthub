@@ -192,6 +192,16 @@ impl AgentRuntime for ScriptedRuntime {
                 observer.on_update(TurnUpdate::Text(format!("answer: {answer}")));
                 Ok(TurnOutcome::Completed)
             }
+            "force push" => {
+                let question = PermissionQuestion {
+                    title: "Run git push --force".into(),
+                    detail: Some("git push --force origin main".into()),
+                    ..permission_question()
+                };
+                let answer = observer.ask_permission(question).await;
+                observer.on_update(TurnUpdate::Text(format!("answer: {answer:?}")));
+                Ok(TurnOutcome::Completed)
+            }
             "crash" => Err(RuntimeError::Unexpected("exit status 1".into())),
             // Spends a lot, then waits to be stopped.
             "spend" => {
@@ -1369,6 +1379,29 @@ async fn nobody_asks_where_the_user_allowed_everything() {
     assert_eq!(office.status(next), TaskStatus::Done);
     let answer = EntryContent::Text("answer: yes".into());
     assert_eq!(office.contents(&office.zeca), [answer.clone(), answer]);
+}
+
+#[tokio::test]
+async fn a_force_push_is_refused_even_where_the_user_allowed_everything() {
+    let office = Office::open();
+    let project = office.project.id();
+    office
+        .runner
+        .set_permissions(project, Permissions::Everything)
+        .unwrap();
+    let task = office.assign(&office.zeca, "force push");
+    office.until_idle().await;
+
+    assert_eq!(office.status(task), TaskStatus::Done);
+    let refused = EntryContent::Text("answer: Some(\"no\")".into());
+    assert_eq!(office.contents(&office.zeca), [refused]);
+    assert!(
+        office
+            .runner
+            .working_agents()
+            .iter()
+            .all(|live| live.permissions.is_empty())
+    );
 }
 
 #[tokio::test]

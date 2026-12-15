@@ -1,0 +1,32 @@
+[1m[92m   Compiling[0m c v0.1.0 (/tmp/fx/c)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/deps/c-6d0ff5d38a3090d1)
+
+running 3 tests
+test tests::adds ... ok
+test tests::breaks ... FAILED
+test tests::breaks_again ... FAILED
+
+failures:
+
+---- tests::breaks stdout ----
+
+thread 'tests::breaks' (27077) panicked at src/lib.rs:6:27:
+assertion `left == right` failed: sum was wrong
+  left: 3
+ right: 4
+
+---- tests::breaks_again stdout ----
+
+thread 'tests::breaks_again' (27078) panicked at src/lib.rs:7:68:
+index out of bounds: the len is 0 but the index is 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::breaks
+    tests::breaks_again
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[91merror[0m: test failed, to rerun pass `--lib`

@@ -1,6 +1,7 @@
 pub mod approvals;
 pub mod change_team;
 pub mod cli_extensions;
+pub mod commit_changes;
 pub mod create_agent;
 pub mod create_ceo;
 pub mod create_project;

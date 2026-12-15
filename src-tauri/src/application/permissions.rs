@@ -4,7 +4,27 @@ use std::{
 };
 
 use super::ports::PermissionQuestion;
-use crate::domain::{conversation::ToolKind, project::Permissions};
+use crate::{
+    domain::{conversation::ToolKind, project::Permissions},
+    orchestration::sandbox::SandboxPolicy,
+};
+
+/// The rule of the project's sandbox that this command breaks. It comes before the project's
+/// permissions: even a project that trusts everything does not run a force push by mistake.
+/// A best-effort guardrail, see `orchestration::sandbox`.
+pub fn denied_command<'a>(
+    policy: &'a SandboxPolicy,
+    question: &PermissionQuestion,
+) -> Option<&'a str> {
+    if question.tool_kind != ToolKind::Execute {
+        return None;
+    }
+    // The CLIs put the command in the detail, or only in the title.
+    [question.detail.as_deref(), Some(question.title.as_str())]
+        .into_iter()
+        .flatten()
+        .find_map(|text| policy.denied_by(text))
+}
 
 /// Whether the project's permissions let this question go ahead without asking the user.
 pub fn goes_ahead(permissions: Permissions, project: &Path, question: &PermissionQuestion) -> bool {
@@ -168,6 +188,22 @@ mod tests {
             project.path(),
             &edit
         ));
+    }
+
+    #[test]
+    fn a_denied_command_is_found_in_the_detail_or_the_title() {
+        let policy = SandboxPolicy::default();
+        let mut command = question(ToolKind::Execute, &[]);
+        assert_eq!(denied_command(&policy, &command), None);
+        command.detail = Some("git push --force origin main".into());
+        assert!(denied_command(&policy, &command).is_some());
+        command.detail = None;
+        command.title = "gh release create v1".into();
+        assert!(denied_command(&policy, &command).is_some());
+        // Only commands are read: a file called like a command is not one.
+        let mut edit = question(ToolKind::Edit, &[]);
+        edit.title = "git push --force".into();
+        assert_eq!(denied_command(&policy, &edit), None);
     }
 
     #[test]

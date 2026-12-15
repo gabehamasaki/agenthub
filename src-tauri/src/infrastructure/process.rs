@@ -2,7 +2,7 @@ use std::{ffi::OsStr, process::Command};
 
 /// Windows opens a console window for each program that the app starts, since the app has none.
 #[cfg(windows)]
-pub(super) fn windowless(program: impl AsRef<OsStr>) -> Command {
+pub(crate) fn windowless(program: impl AsRef<OsStr>) -> Command {
     use std::os::windows::process::CommandExt;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -12,6 +12,6 @@ pub(super) fn windowless(program: impl AsRef<OsStr>) -> Command {
 }
 
 #[cfg(not(windows))]
-pub(super) fn windowless(program: impl AsRef<OsStr>) -> Command {
+pub(crate) fn windowless(program: impl AsRef<OsStr>) -> Command {
     Command::new(program)
 }
