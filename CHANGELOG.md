@@ -11,6 +11,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 ### Adicionado
 
 - Os agentes ganham `find_files`, que acha arquivos pelo nome ou por um trecho do conteúdo sem abrir cada um, e `list_files` aceita uma pasta e avisa quando a lista foi cortada em 400 arquivos, o que gasta menos tokens em projetos grandes.
+- Na aba Revisão, arraste o mouse sobre várias linhas do diff para comentar um trecho de uma vez (Shift+clique continua estendendo a seleção).
 
 ## [1.13.0] - 2026-12-15
 
