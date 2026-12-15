@@ -12,6 +12,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Nova aba "Reunião" na sala de reunião do projeto: lista das reuniões, nova reunião, chat com a rodada conduzida pelo CEO, ata para aprovação e os cards que saem dela.
 - Dá para desligar o repasse do CEO por projeto, nas configurações do projeto (ligado por padrão).
 
 ## [1.24.0] - 2026-12-15
