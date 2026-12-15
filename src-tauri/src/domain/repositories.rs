@@ -5,6 +5,7 @@ use super::{
     chat::Chat,
     conversation::Entry,
     hiring::Proposal,
+    memory::Memory,
     project::{Project, ProjectId},
     review_comment::{ReviewComment, ReviewCommentId},
     seat::Seat,
@@ -88,6 +89,21 @@ pub trait PromptRepository {
     fn edited_prompt(&self, id: &str) -> Result<Option<String>, RepositoryError>;
     fn save_prompt(&self, id: &str, text: &str) -> Result<(), RepositoryError>;
     fn forget_prompt(&self, id: &str) -> Result<(), RepositoryError>;
+}
+
+/// What the agents keep about each project.
+pub trait MemoryRepository {
+    /// A memory with the same title in the project (ignoring case) is replaced.
+    fn save_memory(&self, memory: &Memory) -> Result<(), RepositoryError>;
+    fn find_memory(
+        &self,
+        project_id: ProjectId,
+        title: &str,
+    ) -> Result<Option<Memory>, RepositoryError>;
+    /// By title.
+    fn memories_of(&self, project_id: ProjectId) -> Result<Vec<Memory>, RepositoryError>;
+    /// Whether there was one to delete.
+    fn delete_memory(&self, project_id: ProjectId, title: &str) -> Result<bool, RepositoryError>;
 }
 
 /// The cards of each project's board.

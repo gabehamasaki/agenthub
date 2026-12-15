@@ -216,6 +216,9 @@ async fn only_the_ceo_gets_the_tools_and_skills_that_change_the_company() {
             "view_project",
             "list_files",
             "use_skill",
+            "remember",
+            "recall",
+            "forget",
             "list_work_items",
             "create_work_item",
             "update_work_item"
@@ -305,6 +308,45 @@ async fn lists_the_files_without_the_terminal() {
     assert_eq!(list().await.unwrap(), "The folder is empty.");
     std::fs::write(office.directory.path().join("shop/index.ts"), "").unwrap();
     assert_eq!(list().await.unwrap(), "index.ts");
+}
+
+#[tokio::test]
+async fn what_an_agent_remembers_reaches_the_others_and_is_replaced_by_title() {
+    let office = Office::open(true);
+    let empty = office
+        .call(&office.zeca, "recall", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(empty, "Nothing was remembered about this project yet.");
+
+    let note = |text: &str| json!({ "title": "Deploy", "text": text });
+    office
+        .call(&office.zeca, "remember", note("Rode make ship."))
+        .await
+        .unwrap();
+    office
+        .call(&office.zeca, "remember", note("Rode pnpm ship."))
+        .await
+        .unwrap();
+
+    let list = office.call(&office.ceo, "recall", json!({})).await.unwrap();
+    assert_eq!(list, "- Deploy");
+    let text = json!({ "title": "deploy" });
+    assert_eq!(
+        office
+            .call(&office.ceo, "recall", text.clone())
+            .await
+            .unwrap(),
+        "Rode pnpm ship."
+    );
+
+    let blank = json!({ "title": " ", "text": "x" });
+    refusal(office.call(&office.zeca, "remember", blank).await);
+    office
+        .call(&office.ceo, "forget", text.clone())
+        .await
+        .unwrap();
+    refusal(office.call(&office.ceo, "forget", text).await);
 }
 
 #[tokio::test]
