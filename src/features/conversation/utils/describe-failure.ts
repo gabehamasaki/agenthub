@@ -8,7 +8,7 @@ export function describeFailure(failure: TaskFailure): string {
     case "refused":
       return "O modelo se recusou a continuar.";
     case "limitReached":
-      return "A CLI atingiu o limite de uso.";
+      return "A CLI atingiu um limite de uso.";
     case "programNotFound":
       return "A CLI não está instalada.";
     case "loginRequired":
