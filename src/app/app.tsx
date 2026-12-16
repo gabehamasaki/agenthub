@@ -39,6 +39,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { PluginDetectionNotice } from "../features/plugins/components/plugin-detection-notice";
 import { RecoveryNotice } from "./recovery-notice";
 import { ApprovalRequests } from "./approval-requests";
+import { CommandPalette } from "./command-palette";
 import { WorkAlerts } from "./work-alerts";
 
 type ProjectPage = TeamPage | "board" | "meeting" | "review" | "documents" | "extensions" | "knowledge";
@@ -275,6 +276,7 @@ export function App() {
       </div>
       <RecoveryNotice />
       {project && <PluginDetectionNotice key={project.id} projectId={project.id} />}
+      {project && <CommandPalette projectId={project.id} onRan={() => setPage("board")} />}
       <ApprovalRequests onOpenDocument={openDocument} />
       <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}

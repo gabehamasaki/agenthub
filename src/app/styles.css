@@ -4885,13 +4885,23 @@ button.note-link {
 
 .dag-proposal {
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.dag-proposal h2 {
+  margin: 0;
+  font-size: 1em;
+}
+
+.dag-proposal p {
+  margin: 0;
+  color: var(--soft);
 }
 
 .dag-nodes {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -4899,20 +4909,81 @@ button.note-link {
 
 .dag-nodes li {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 4px 10px;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 0 8px;
   align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dag-nodes input {
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.dag-nodes input:hover,
+.dag-nodes input:focus {
+  border-color: var(--line);
+  background: var(--well);
 }
 
 .dag-nodes li small {
   grid-column: 2;
+  padding: 0 6px;
   color: var(--soft);
 }
 
-.dag-actions,
-.playbook-runner {
+.dag-nodes .button {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  padding: 2px 8px;
+}
+
+.dag-actions {
   display: flex;
-  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.command-palette {
+  width: min(560px, 92vw);
+  margin: 12vh auto 0;
+  padding: 0;
+}
+
+.command-palette form {
+  display: grid;
+  gap: 0;
+  padding: 10px;
+}
+
+.command-palette input {
+  width: 100%;
+  padding: 8px 10px;
+}
+
+.command-palette ul {
+  display: grid;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.command-palette li button {
+  display: grid;
+  grid-template-columns: auto 1fr;
   gap: 10px;
-  align-items: end;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.command-palette li button[aria-selected="true"] {
+  background: var(--well);
+}
+
+.command-palette small {
+  color: var(--soft);
 }
