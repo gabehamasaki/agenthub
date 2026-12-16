@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { type FormEvent, useState } from "react";
 import { useGodotStatus, useSetGodotExecutable } from "../api/plugins";
 
@@ -18,21 +21,22 @@ export function GodotSettings({ projectId }: GodotSettingsProps) {
   }
 
   return (
-    <form className="godot-settings" onSubmit={submit}>
-      <label>
-        Executável do Godot
-        <input
+    <Form className="godot-settings w-[min(100%,32.5rem)]" onSubmit={submit}>
+      <Field label="Executável do Godot">
+        <Input
           value={shown}
           placeholder="C:\Godot\Godot_v4.3_console.exe"
           onChange={(event) => setPath(event.target.value)}
         />
-      </label>
-      <button type="submit" className="button" disabled={save.isPending}>
+      </Field>
+      <Button type="submit" className="self-start" disabled={save.isPending}>
         {save.isPending ? "Testando…" : "Salvar"}
-      </button>
-      {save.error && <p className="error">{save.error.message}</p>}
-      {status.data?.version && <p className="hint">Godot {status.data.version}</p>}
-      {status.data?.problem && <p className="error">O caminho salvo parou de funcionar: {status.data.problem}</p>}
-    </form>
+      </Button>
+      {save.error && <Notice variant="error">{save.error.message}</Notice>}
+      {status.data?.version && <p className="text-soft">Godot {status.data.version}</p>}
+      {status.data?.problem && (
+        <Notice variant="error">O caminho salvo parou de funcionar: {status.data.problem}</Notice>
+      )}
+    </Form>
   );
 }
