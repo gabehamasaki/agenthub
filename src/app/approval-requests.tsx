@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
@@ -118,15 +121,15 @@ function ApprovalDialog({ request, agentName, pending, onOpenDocument, onAnswere
           <ul className="approval-files" aria-label="Arquivos">
             {others.map((path) => (
               <li key={path}>
-                <button type="button" className="button" title={path} onClick={() => onOpenDocument(path)}>
+                <Button type="button" size="sm" title={path} onClick={() => onOpenDocument(path)}>
                   {baseName(path)}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         )}
         <div className="approval-comment">
-          <textarea
+          <Textarea
             aria-label="Comentário"
             placeholder="Algum comentário, ideia ou melhoria? (opcional)"
             value={comment}
@@ -134,14 +137,14 @@ function ApprovalDialog({ request, agentName, pending, onOpenDocument, onAnswere
             onChange={(event) => setComment(event.target.value)}
           />
         </div>
-        {failure && <p role="alert">Não deu para enviar: {failure}</p>}
+        {failure && <Notice variant="error">Não deu para enviar: {failure}</Notice>}
         <footer className="actions">
-          <button type="button" className="button primary" disabled={isSending} onClick={() => void answer(true)}>
+          <Button type="button" variant="primary" disabled={isSending} onClick={() => void answer(true)}>
             Aprovar
-          </button>
-          <button type="button" className="button" disabled={isSending} onClick={() => void answer(false)}>
+          </Button>
+          <Button type="button" disabled={isSending} onClick={() => void answer(false)}>
             Não aprovar
-          </button>
+          </Button>
         </footer>
       </section>
     </dialog>
