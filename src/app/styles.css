@@ -3426,6 +3426,12 @@ dialog.window:not([open]) {
   background: rgb(12 16 30 / 60%);
 }
 
+/* The meeting is waiting for the owner: a bolder frame, so it reads as the one to answer first. */
+.work-alert-dialog.is-meeting {
+  border-color: #f2b84b;
+  box-shadow: 0 0 0 3px #f2b84b, 0 0 24px rgb(242 184 75 / 45%);
+}
+
 .work-alert-nav {
   display: flex;
   align-items: center;

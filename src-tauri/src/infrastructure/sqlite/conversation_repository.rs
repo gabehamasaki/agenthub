@@ -2,7 +2,8 @@ use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    SqliteDatabase, invalid_column, parse_uuid, seat_params, task_repository::{VISIBLE_SINCE_CLEAR, shown_filter},
+    SqliteDatabase, invalid_column, parse_uuid, seat_params,
+    task_repository::{VISIBLE_SINCE_CLEAR, shown_filter},
 };
 use crate::domain::{
     conversation::{
