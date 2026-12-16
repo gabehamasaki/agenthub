@@ -1538,6 +1538,23 @@ pub fn set_work_item_autonomy(
 }
 
 #[tauri::command(async)]
+pub fn read_workflow_enabled(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<bool, CommandError> {
+    Ok(database.workflow_enabled(ProjectId(project_id))?)
+}
+
+#[tauri::command(async)]
+pub fn save_workflow_enabled(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    enabled: bool,
+) -> Result<(), CommandError> {
+    Ok(database.set_workflow_enabled(ProjectId(project_id), enabled)?)
+}
+
+#[tauri::command(async)]
 pub fn read_auto_merge(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,

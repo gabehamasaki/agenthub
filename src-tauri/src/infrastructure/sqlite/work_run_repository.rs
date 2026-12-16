@@ -58,6 +58,20 @@ impl WorkRunRepository for SqliteDatabase {
             .optional()?)
     }
 
+    fn working_run_of_item(&self, item: WorkItemId) -> Result<Option<WorkRun>, RepositoryError> {
+        Ok(self
+            .connection()
+            .query_row(
+                &format!(
+                    "{SELECT_RUNS} WHERE work_item_id = ?1 AND status = 'running'
+                     ORDER BY started_at DESC LIMIT 1"
+                ),
+                [item.0.to_string()],
+                read_run,
+            )
+            .optional()?)
+    }
+
     fn set_run_status(&self, id: Uuid, status: RunStatus) -> Result<(), RepositoryError> {
         self.connection().execute(
             "UPDATE work_runs SET status = ?2 WHERE id = ?1",

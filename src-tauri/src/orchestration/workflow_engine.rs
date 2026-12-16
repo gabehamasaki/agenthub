@@ -131,6 +131,9 @@ pub struct PendingCleanup {
 pub trait WorkRunRepository {
     fn save_run(&self, run: &WorkRun) -> Result<(), RepositoryError>;
     fn find_run(&self, id: Uuid) -> Result<Option<WorkRun>, RepositoryError>;
+    /// The run of the card that the agent is still working on, if any: one that waits for review
+    /// or in the merge queue is finished work, and new work starts a run of its own.
+    fn working_run_of_item(&self, item: WorkItemId) -> Result<Option<WorkRun>, RepositoryError>;
     fn set_run_status(&self, id: Uuid, status: RunStatus) -> Result<(), RepositoryError>;
     fn set_fix_attempts(&self, id: Uuid, attempts: u32) -> Result<(), RepositoryError>;
 
@@ -187,6 +190,13 @@ pub trait WorkflowSettings {
     /// Marks a card as one of the cards a playbook created.
     fn set_playbook_id(&self, item: WorkItemId, playbook_id: &str) -> Result<(), RepositoryError>;
     fn playbook_of(&self, item: WorkItemId) -> Result<Option<String>, RepositoryError>;
+    /// Off unless the user turned it on: tasks about cards then get a run and a worktree.
+    fn workflow_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError>;
+    fn set_workflow_enabled(
+        &self,
+        project_id: ProjectId,
+        enabled: bool,
+    ) -> Result<(), RepositoryError>;
     /// Off unless the user turned it on.
     fn auto_merge_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError>;
     fn set_auto_merge_enabled(
