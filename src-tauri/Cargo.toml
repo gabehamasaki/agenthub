@@ -1,6 +1,6 @@
 [package]
 name = "agenthub"
-version = "1.33.2"
+version = "1.33.3"
 edition = "2024"
 
 [lib]
