@@ -47,7 +47,7 @@ use agenthub_lib::{
     infrastructure::sqlite::SqliteDatabase,
     orchestration::{
         peer_collab::{PeerError, PeerRepository},
-        workflow_engine::{AutonomyMode, WorkRunRepository, WorkflowSettings},
+        workflow_engine::{AutonomyMode, RunStatus, WorkRunRepository, WorkflowSettings},
     },
 };
 use tempfile::TempDir;
@@ -163,6 +163,12 @@ impl AgentRuntime for ScriptedRuntime {
             .lock()
             .unwrap()
             .push(request.directory.clone());
+        // The agent leaves a file where it works, and a gate may ask for another.
+        if request.prompt.contains("Os gates falharam") {
+            std::fs::write(request.directory.join("ok.txt"), "x").unwrap();
+        } else if request.prompt.contains("faça") && request.prompt.contains("Ao terminar, leia") {
+            std::fs::write(request.directory.join("change.txt"), "x").unwrap();
+        }
         if request.prompt.contains(") pergunta:") {
             observer.on_update(TurnUpdate::Text("O cupom fica em checkout.rs.".into()));
             observer.on_update(TurnUpdate::TokensSpent(vec![TokenSpend {
@@ -1872,6 +1878,8 @@ fn init_repository(path: &std::path::Path) {
         assert!(status.success(), "git {args:?}");
     };
     git(&["init", "-q"]);
+    git(&["config", "user.name", "t"]);
+    git(&["config", "user.email", "t@t"]);
     std::fs::write(path.join("a.txt"), "one").unwrap();
     git(&["add", "."]);
     git(&["commit", "-q", "-m", "first"]);
@@ -1880,12 +1888,16 @@ fn init_repository(path: &std::path::Path) {
 impl Office {
     /// The CEO holds a desk and passes the card on to Duda, whose task is the one under test.
     async fn delegate_card(&self, card: WorkItemId) -> (Agent, TaskId) {
+        self.delegate_text(card, "faça").await
+    }
+
+    async fn delegate_text(&self, card: WorkItemId, text: &str) -> (Agent, TaskId) {
         let ceo = create_ceo(&*self.db, "Bento".into(), Provider::Claude, None).unwrap();
         let request = self.assign(&ceo, "wait");
         self.until("the CEO works", || !self.runner.working_agents().is_empty())
             .await;
         self.runner
-            .delegate_task(self.seat(&ceo), self.duda.id(), "faça", Some(card))
+            .delegate_task(self.seat(&ceo), self.duda.id(), text, Some(card))
             .unwrap();
         self.until("duda is done", || {
             let delegated = self.db.tasks_delegated_from(request).unwrap();
@@ -1928,7 +1940,7 @@ async fn a_task_about_a_card_works_in_a_worktree_of_its_own_when_the_project_opt
 
     office.delegate_card(card).await;
 
-    let run = office.db.working_run_of_item(card).unwrap().unwrap();
+    let run = office.run_of(card);
     let worktree = run.worktree_path.clone().unwrap();
     assert_eq!(office.directories().pop().unwrap(), worktree);
     assert!(worktree.join("a.txt").exists());
@@ -1938,7 +1950,7 @@ async fn a_task_about_a_card_works_in_a_worktree_of_its_own_when_the_project_opt
 }
 
 #[tokio::test]
-async fn the_next_task_of_the_same_card_goes_on_in_the_same_run() {
+async fn a_finished_task_leaves_its_run_for_review_and_new_work_opens_another() {
     let office = Office::open();
     init_repository(office.project.path());
     office
@@ -1953,7 +1965,7 @@ async fn the_next_task_of_the_same_card_goes_on_in_the_same_run() {
             !office.runner.working_agents().is_empty()
         })
         .await;
-    for task in ["faça", "de novo"] {
+    for task in ["faça", "faça de novo"] {
         office
             .runner
             .delegate_task(office.seat(&ceo), office.duda.id(), task, Some(card))
@@ -1966,9 +1978,13 @@ async fn the_next_task_of_the_same_card_goes_on_in_the_same_run() {
         })
         .await;
 
-    let ran_in = office.directories();
-    assert_eq!(ran_in[1], ran_in[2]);
-    assert_ne!(ran_in[1], office.project.path());
+    let runs = office.db.runs_of_item(card).unwrap();
+    assert_eq!(runs.len(), 2);
+    assert!(
+        runs.iter()
+            .all(|run| run.status == RunStatus::AwaitingReview)
+    );
+    assert_ne!(runs[0].worktree_path, runs[1].worktree_path);
     office.runtime.gate.add_permits(1);
     office.until_idle().await;
 }
@@ -1987,7 +2003,9 @@ async fn an_ask_card_gets_a_run_without_a_worktree_that_ends_with_the_answer() {
     office.delegate_card(card).await;
 
     assert_eq!(office.directories().pop().unwrap(), office.project.path());
-    assert_eq!(office.db.working_run_of_item(card).unwrap(), None);
+    let run = office.run_of(card);
+    assert_eq!(run.worktree_path, None);
+    assert_eq!(run.status, RunStatus::Completed);
     office.runtime.gate.add_permits(1);
     office.until_idle().await;
 }
@@ -2008,6 +2026,154 @@ async fn a_task_that_cannot_open_its_workspace_fails_and_says_why() {
         panic!("the task should have failed");
     };
     assert!(reason.contains("workspace"), "{reason}");
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+const NEEDS_OK_FILE: &str = "node -e \"process.exit(require('fs').existsSync('ok.txt')?0:1)\"";
+const ALWAYS_FAILS: &str = "node -e \"process.exit(1)\"";
+
+fn git_output(path: &std::path::Path, args: &[&str]) -> String {
+    let output = std::process::Command::new("git")
+        .args(args)
+        .current_dir(path)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+impl Office {
+    /// A repository where work goes through a run, with one gate.
+    fn with_workflow(gate: &str, max_fix_attempts: u32) -> Self {
+        let office = Office::open();
+        let path = office.project.path();
+        init_repository(path);
+        std::fs::create_dir(path.join(".agenthub")).unwrap();
+        std::fs::write(
+            path.join(".agenthub/config.toml"),
+            format!(
+                "[verification]\nmax_fix_attempts = {max_fix_attempts}\n\n[[gates]]\nname = \"check\"\ncommand = '''{gate}'''\n"
+            ),
+        )
+        .unwrap();
+        git_output(path, &["add", "."]);
+        git_output(
+            path,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-q",
+                "-m",
+                "config",
+            ],
+        );
+        office
+            .db
+            .set_workflow_enabled(office.project.id(), true)
+            .unwrap();
+        office
+    }
+
+    fn run_of(&self, card: WorkItemId) -> agenthub_lib::orchestration::workflow_engine::WorkRun {
+        self.db.runs_of_item(card).unwrap().remove(0)
+    }
+}
+
+#[tokio::test]
+async fn a_failed_gate_sends_the_agent_back_and_a_passing_one_commits_for_review() {
+    let office = Office::with_workflow(NEEDS_OK_FILE, 2);
+    let card = office.card();
+
+    let (_, task) = office.delegate_card(card).await;
+
+    let run = office.run_of(card);
+    assert_eq!(
+        run.status,
+        RunStatus::AwaitingReview,
+        "{:?}",
+        office.status(task)
+    );
+    assert_eq!(run.fix_attempts, 1);
+    assert!(
+        office
+            .prompts()
+            .iter()
+            .any(|prompt| prompt.contains("Os gates falharam"))
+    );
+    let worktree = run.worktree_path.unwrap();
+    assert_eq!(git_output(&worktree, &["log", "-1", "--format=%s"]), "Task");
+    assert_eq!(git_output(&worktree, &["status", "--porcelain"]), "");
+    // Review comes first: the project's branch is untouched.
+    assert!(!office.project.path().join("change.txt").exists());
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn a_gate_that_keeps_failing_fails_the_task_and_leaves_the_run_to_reopen() {
+    let office = Office::with_workflow(ALWAYS_FAILS, 1);
+    let card = office.card();
+
+    let (_, task) = office.delegate_card(card).await;
+
+    assert_eq!(office.run_of(card).status, RunStatus::Failed);
+    let TaskStatus::Failed(TaskFailure::Unexpected(reason)) = office.status(task) else {
+        panic!("the task should have failed");
+    };
+    assert!(reason.contains("gates still fail"), "{reason}");
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn work_that_changed_nothing_ends_the_run_without_a_review() {
+    let office = Office::with_workflow(NEEDS_OK_FILE, 1);
+    // The gate asks for a file the agent never writes, so give it one first.
+    let card = office.card();
+    let ok_file = office.project.path().join("ok.txt");
+    std::fs::write(&ok_file, "x").unwrap();
+    git_output(office.project.path(), &["add", "."]);
+    git_output(
+        office.project.path(),
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "-m",
+            "ok",
+        ],
+    );
+
+    office.delegate_text(card, "nada a mudar").await;
+
+    assert_eq!(office.run_of(card).status, RunStatus::Completed);
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn an_autonomous_card_in_a_project_that_allows_it_merges_by_itself() {
+    let office = Office::with_workflow(NEEDS_OK_FILE, 2);
+    office
+        .db
+        .set_auto_merge_enabled(office.project.id(), true)
+        .unwrap();
+    let card = office.card();
+    office
+        .db
+        .set_autonomy(card, AutonomyMode::Autonomous)
+        .unwrap();
+
+    office.delegate_card(card).await;
+
+    assert_eq!(office.run_of(card).status, RunStatus::Completed);
+    assert!(office.project.path().join("change.txt").exists());
     office.runtime.gate.add_permits(1);
     office.until_idle().await;
 }

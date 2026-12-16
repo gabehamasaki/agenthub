@@ -131,6 +131,8 @@ pub struct PendingCleanup {
 pub trait WorkRunRepository {
     fn save_run(&self, run: &WorkRun) -> Result<(), RepositoryError>;
     fn find_run(&self, id: Uuid) -> Result<Option<WorkRun>, RepositoryError>;
+    /// Every run of the card, the newest first.
+    fn runs_of_item(&self, item: WorkItemId) -> Result<Vec<WorkRun>, RepositoryError>;
     /// The run of the card that the agent is still working on, if any: one that waits for review
     /// or in the merge queue is finished work, and new work starts a run of its own.
     fn working_run_of_item(&self, item: WorkItemId) -> Result<Option<WorkRun>, RepositoryError>;

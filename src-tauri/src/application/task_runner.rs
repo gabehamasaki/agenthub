@@ -44,6 +44,7 @@ use crate::orchestration::peer_collab::{
 };
 use crate::orchestration::sandbox::{SandboxPolicy, SandboxRepository, cap_effort};
 use crate::orchestration::{
+    verification_runner::GateRepository,
     workflow_engine::{WorkRunRepository, WorkflowError, WorkflowSettings},
     workspace_manager::WorkspaceManager,
 };
@@ -75,6 +76,7 @@ pub trait WorkStore:
     + PeerRepository
     + WorkRunRepository
     + WorkflowSettings
+    + GateRepository
     + Send
     + Sync
     + 'static
@@ -98,6 +100,7 @@ impl<T> WorkStore for T where
         + PeerRepository
         + WorkRunRepository
         + WorkflowSettings
+        + GateRepository
         + Send
         + Sync
         + 'static
@@ -917,15 +920,21 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let mut compacted = false;
         let mut may_compact = true;
         let mut run = None;
+        let mut fixes = 0;
+        let mut gate_feedback: Option<String> = None;
         let outcome = loop {
             // Read again each time: the turn before may have opened the chat that this one resumes.
             let chat = self
                 .store
                 .chat_of(seat)?
                 .filter(|chat| chat.provider == agent.profile().provider);
-            let mut prompt = match answered.is_empty() {
-                true => self.first_prompt(&task, &agent)?,
-                false => self.describe_results(&task, &answered)?,
+            let mut prompt = match (gate_feedback.take(), answered.is_empty()) {
+                (Some(feedback), _) => format!(
+                    "Os gates falharam depois do seu trabalho. Corrija o que quebrou e termine de \
+                     novo.\n\n{feedback}"
+                ),
+                (None, true) => self.first_prompt(&task, &agent)?,
+                (None, false) => self.describe_results(&task, &answered)?,
             };
             if limit_hits > 0 {
                 prompt = format!(
@@ -996,7 +1005,29 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                 continue;
             }
             let Err(RuntimeError::UsageLimit(error)) = &outcome else {
-                break outcome;
+                let finished = matches!(outcome, Ok(TurnOutcome::Completed))
+                    && !cancel.is_cancelled()
+                    && !self.has_passed_on(&task, answered.len())?;
+                let Some(run) = run.as_ref().filter(|_| finished) else {
+                    break outcome;
+                };
+                let step = task_workspace::finish_run(
+                    &*self.store,
+                    &self.workspaces,
+                    &project,
+                    run,
+                    &mut fixes,
+                    unix_now(),
+                )
+                .await;
+                match step {
+                    Ok(task_workspace::Finish::Fix(feedback)) => {
+                        gate_feedback = Some(feedback);
+                        continue;
+                    }
+                    Ok(task_workspace::Finish::Done) => break outcome,
+                    Err(error) => break Err(RuntimeError::Unexpected(error.to_string())),
+                }
             };
             // Read again: the user may have changed the setting while the turn ran.
             let resumes = ProjectRepository::find(&*self.store, seat.project_id)?
