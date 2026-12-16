@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ZoomControls } from "../../../components/zoom-controls";
+import { ZoomControls } from "hamasakis-ui/pan-zoom";
 import { useWhiteboard } from "../../../hooks/use-whiteboard";
 import { showContextMenu } from "../../../lib/context-menu";
 import { type Sprites, useSprites } from "../api/sprites";
@@ -141,6 +141,7 @@ function Floor({ ceo, areas, areaId, onAreaChange, selectedId, onSelect, sprites
     <div className="room-view">
       <canvas ref={canvas} className="room-canvas" />
       <ZoomControls
+        className="zoom-controls"
         label="Zoom do escritório"
         zoom={zoom}
         isFitted={board.isFitted}

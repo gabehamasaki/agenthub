@@ -1118,13 +1118,6 @@ pre {
     3px 0 var(--line);
 }
 
-.zoom-controls .button {
-  min-width: 40px;
-  padding: 2px 8px;
-  font-size: 18px;
-  font-weight: 700;
-}
-
 .room-canvas {
   position: absolute;
   inset: 0;

@@ -18,6 +18,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- Os botões de zoom do escritório e do organograma usam o `ZoomControls` do hamasakis-ui (v0.7.1).
 - Os medidores de plano e o anel de contexto usam `BlockMeter` e `RingMeter` do hamasakis-ui (cor do kit em vez da cor de cada CLI).
 - O pedido de permissão e os diffs de arquivo usam os componentes `ToolApproval` e `DiffView` do hamasakis-ui.
 - O kit hamasakis-ui sobe para a v0.7.0. O seletor "Executado por" (CLI, modelo e esforço) usa o `CascadeSelect` do kit, com barrinhas de nível para o esforço.
