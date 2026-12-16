@@ -2036,7 +2036,9 @@ dialog.window:not([open]) {
 
 .project-details {
   left: 88px;
-  width: 340px;
+  width: 420px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
 }
 
 .plans {
