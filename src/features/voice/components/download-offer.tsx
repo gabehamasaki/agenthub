@@ -1,3 +1,4 @@
+import { Button } from "hamasakis-ui/button";
 import type { DownloadProgress } from "../api/voice";
 
 interface DownloadOfferProps {
@@ -24,13 +25,13 @@ export function DownloadOffer({ what, megabytes, progress, isDownloading, onAcce
     <p className="voice-note">
       Para isso, o app baixa {what} ({megabytes} MB) uma vez. Depois, tudo roda nesta máquina, sem
       internet.
-      <span className="actions">
-        <button type="button" className="button primary" onClick={onAccept}>
+      <span className="mt-2 flex gap-2">
+        <Button type="button" size="sm" variant="primary" onClick={onAccept}>
           Baixar
-        </button>
-        <button type="button" className="button" onClick={onDecline}>
+        </Button>
+        <Button type="button" size="sm" onClick={onDecline}>
           Agora não
-        </button>
+        </Button>
       </span>
     </p>
   );
