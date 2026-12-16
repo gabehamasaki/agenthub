@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    hub::{Delegation, describe_skills},
+    hub::{Delegation, PeerAnswer, describe_skills},
     meetings::{AssignTask, Meetings, MeetingsError},
     permissions::{denied_command, goes_ahead},
     ports::{
@@ -39,6 +39,9 @@ use crate::domain::{
     work_item::{WorkItemId, WorkItemKind, WorkItemStatus},
 };
 use crate::infrastructure::git_changes::read_changed_files;
+use crate::orchestration::peer_collab::{
+    CallChain, PeerError, PeerInteraction, PeerRepository, check_budget, team_directory,
+};
 use crate::orchestration::sandbox::{SandboxPolicy, SandboxRepository, cap_effort};
 
 /// The individual note where each agent keeps what they are doing, so a new chat can pick it up.
@@ -65,6 +68,7 @@ pub trait WorkStore:
     + MeetingRepository
     + SandboxRepository
     + MemoryPushRepository
+    + PeerRepository
     + Send
     + Sync
     + 'static
@@ -85,6 +89,7 @@ impl<T> WorkStore for T where
         + MeetingRepository
         + SandboxRepository
         + MemoryPushRepository
+        + PeerRepository
         + Send
         + Sync
         + 'static
@@ -120,6 +125,10 @@ pub enum TaskRunnerError {
     PermissionNotFound,
     #[error("the agent did not write a commit message")]
     NoCommitMessage,
+    #[error(transparent)]
+    Peer(#[from] PeerError),
+    #[error("{0} did not answer")]
+    NoPeerAnswer(String),
     #[error(transparent)]
     Runtime(#[from] RuntimeError),
     #[error(transparent)]
@@ -303,6 +312,78 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             return Err(TaskRunnerError::NoCommitMessage);
         }
         Ok(message)
+    }
+
+    /// What `seat` asks of a colleague, answered in a short session of its own that reads and
+    /// writes nothing and leaves no chat. It costs the task that asked: the spend is recorded
+    /// under it, so the cycle report and the cost cap see it.
+    pub async fn ask_peer(
+        &self,
+        seat: Seat,
+        peer_id: AgentId,
+        question: &str,
+    ) -> Result<String, TaskRunnerError> {
+        let question = question.trim();
+        if question.is_empty() {
+            return Err(PeerError::BlankQuestion.into());
+        }
+        let task_id = self
+            .floor()
+            .desks
+            .get(&seat)
+            .filter(|desk| !desk.cancel.is_cancelled())
+            .map(|desk| desk.task_id)
+            .ok_or(TaskRunnerError::NotWorking)?;
+        let asker = AgentRepository::find(&*self.store, seat.agent_id)?
+            .ok_or(TaskRunnerError::AgentNotFound)?;
+        let peer =
+            AgentRepository::find(&*self.store, peer_id)?.ok_or(TaskRunnerError::AgentNotFound)?;
+        let project = ProjectRepository::find(&*self.store, seat.project_id)?
+            .ok_or(TaskRunnerError::ProjectNotFound)?;
+        if !peer.works_on(&project) {
+            return Err(TaskRunnerError::AgentOutsideProject);
+        }
+        CallChain::started_by(asker.id()).ask(&peer)?;
+        check_budget(self.store.peer_calls_of_task(task_id)?)?;
+
+        let peer_seat = Seat::of(&peer, &project);
+        let role = self.role_instructions(&peer, &project, None)?;
+        let request = TurnRequest {
+            seat: peer_seat,
+            provider: peer.profile().provider,
+            model: peer.profile().model.clone(),
+            directory: project.path().to_owned(),
+            role_instructions: format!("{role}\n\n{PEER_INSTRUCTIONS}"),
+            session_id: None,
+            prompt: format!(
+                "{} ({}) pergunta:\n\n{question}",
+                asker.profile().name,
+                asker.profile().role_title
+            ),
+        };
+        let listener = Arc::new(TextListener::default());
+        let outcome = self
+            .runtime
+            .run_turn(request, CancellationToken::new(), Arc::clone(&listener))
+            .await;
+        // The session ran, so it is paid for even when it ends without an answer.
+        let spends = listener.spends();
+        if !spends.is_empty() {
+            self.store.record_spend(peer_seat, task_id, &spends)?;
+        }
+        let answer = listener.text().trim().to_owned();
+        if outcome? != TurnOutcome::Completed || answer.is_empty() {
+            return Err(TaskRunnerError::NoPeerAnswer(peer.profile().name.clone()));
+        }
+        self.store.record_peer_interaction(&PeerInteraction {
+            run_id: None,
+            task_id: Some(task_id),
+            from: asker.id(),
+            to: peer.id(),
+            question: question.to_owned(),
+            answer: answer.clone(),
+        })?;
+        Ok(shorten_result(&answer))
     }
 
     /// Cancels also what was delegated from the task.
@@ -1522,6 +1603,11 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             ],
         )?;
         let company = render(&*self.store, prompts::COMPANY, &[])?;
+        let directory = team_directory(&self.store.list_by_team(project.team_id())?, agent.id());
+        let company = match directory.is_empty() {
+            true => company,
+            false => format!("{company}\n\n{directory}"),
+        };
         let Some(note) = handoff else {
             return Ok(format!("{role}\n\n{company}"));
         };
@@ -1619,6 +1705,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
 
     fn ask_ceo(&self, seat: Seat, request: &str) -> Result<(), TaskRunnerError> {
         TaskRunner::ask_ceo(self, seat, request)
+    }
+
+    fn ask_peer<'a>(&'a self, seat: Seat, peer: AgentId, question: &'a str) -> PeerAnswer<'a> {
+        Box::pin(TaskRunner::ask_peer(self, seat, peer, question))
     }
 }
 
@@ -1954,6 +2044,12 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
 }
 
 /// Collects the handoff note without showing the exchange to the user.
+/// What a colleague is told when someone asks them something in the middle of the asker's task.
+const PEER_INSTRUCTIONS: &str = "Um colega está no meio de uma tarefa e te fez uma pergunta. \
+Responda em poucas linhas, só com o que você sabe do seu trabalho e do que pode ler no projeto. \
+Não altere arquivos, não rode comandos que mudem algo e não use as ferramentas de equipe: é \
+uma consulta, não uma tarefa.";
+
 const COMMIT_MESSAGE_INSTRUCTIONS: &str = "You write git commit messages. Answer with the message \
 only, with no tools, no code fence and no explanation. First line: a Conventional Commits title \
 (feat, fix, chore, docs, refactor, style, test, ci or perf, optionally with a scope) of at most 72 \
@@ -1974,11 +2070,16 @@ fn clean_commit_message(text: &str) -> String {
 #[derive(Default)]
 struct TextListener {
     text: Mutex<String>,
+    spends: Mutex<Vec<TokenSpend>>,
 }
 
 impl TextListener {
     fn text(&self) -> String {
         self.text.lock().expect("a text update panicked").clone()
+    }
+
+    fn spends(&self) -> Vec<TokenSpend> {
+        self.spends.lock().expect("a text update panicked").clone()
     }
 }
 
@@ -1992,9 +2093,11 @@ impl TurnObserver for TextListener {
                 .push_str(&chunk),
             // Whatever came before a tool call was not the answer.
             TurnUpdate::Tool { .. } => self.text.lock().expect("a text update panicked").clear(),
+            TurnUpdate::TokensSpent(spends) => {
+                *self.spends.lock().expect("a text update panicked") = spends;
+            }
             TurnUpdate::ChatOpened { .. }
             | TurnUpdate::ContextMeasured(_)
-            | TurnUpdate::TokensSpent(_)
             | TurnUpdate::SessionCost(_)
             | TurnUpdate::Plan(_) => {}
         }

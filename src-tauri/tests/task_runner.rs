@@ -24,7 +24,6 @@ use agenthub_lib::{
         work_items::{WorkItemDraft, create_work_item},
     },
     domain::team::TeamId,
-    domain::usage::TokenSpend,
     domain::{
         agent::{Agent, AgentProfile, Provider},
         attachment::Attachment,
@@ -44,7 +43,9 @@ use agenthub_lib::{
         task::{Task, TaskFailure, TaskId, TaskStatus},
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
+    domain::{repositories::UsageRepository, usage::TokenSpend},
     infrastructure::sqlite::SqliteDatabase,
+    orchestration::peer_collab::{PeerError, PeerRepository},
 };
 use tempfile::TempDir;
 use tokio::sync::Semaphore;
@@ -153,6 +154,17 @@ impl AgentRuntime for ScriptedRuntime {
             request.session_id.clone(),
             request.role_instructions,
         ));
+        if request.prompt.contains(") pergunta:") {
+            observer.on_update(TurnUpdate::Text("O cupom fica em checkout.rs.".into()));
+            observer.on_update(TurnUpdate::TokensSpent(vec![TokenSpend {
+                model: "peer-model".into(),
+                input_tokens: 100,
+                output_tokens: 20,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+            }]));
+            return Ok(TurnOutcome::Completed);
+        }
         let resumed = request.prompt.contains("limite de uso voltou");
         // Delegated work comes after a line that tells who passed it on.
         // A task from a colleague ends with how to report, after the task itself.
@@ -1749,4 +1761,91 @@ async fn the_minutes_cannot_be_asked_again_while_they_are_being_written() {
     office.runtime.gate.add_permits(1);
     office.until_idle().await;
     assert!(!office.db.is_writing_minutes(meeting.id()).unwrap());
+}
+
+#[tokio::test]
+async fn a_question_to_a_colleague_is_answered_and_costs_the_task_that_asked() {
+    let office = Office::open();
+    let task = office.assign(&office.zeca, "wait");
+    office
+        .until("zeca works", || !office.runner.working_agents().is_empty())
+        .await;
+
+    let answer = office
+        .runner
+        .ask_peer(
+            office.seat(&office.zeca),
+            office.duda.id(),
+            "onde fica o cupom?",
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(answer, "O cupom fica em checkout.rs.");
+    let spends = office.db.spends_of_task(task).unwrap();
+    assert_eq!(spends.len(), 1);
+    assert_eq!(spends[0].input_tokens, 100);
+    let asked = office.db.peer_interactions_of_task(task).unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].run_id, None);
+    assert_eq!(asked[0].to, office.duda.id());
+    // Nobody gets a chat or a task out of a question.
+    assert!(
+        office
+            .db
+            .entries_of(office.seat(&office.duda))
+            .unwrap()
+            .is_empty()
+    );
+    let (prompt, session, instructions) = office
+        .runtime
+        .requests
+        .lock()
+        .unwrap()
+        .last()
+        .cloned()
+        .unwrap();
+    assert!(prompt.contains("Zeca (Dev) pergunta:"));
+    assert_eq!(session, None);
+    assert!(instructions.contains("não use as ferramentas de equipe"));
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn a_task_may_only_ask_a_few_questions_and_never_itself() {
+    let office = Office::open();
+    office.assign(&office.zeca, "wait");
+    office
+        .until("zeca works", || !office.runner.working_agents().is_empty())
+        .await;
+    let ask = |peer: &Agent| {
+        office
+            .runner
+            .ask_peer(office.seat(&office.zeca), peer.id(), "e agora?")
+    };
+
+    assert!(matches!(
+        ask(&office.zeca).await,
+        Err(TaskRunnerError::Peer(PeerError::AskingSelf))
+    ));
+    for _ in 0..4 {
+        ask(&office.duda).await.unwrap();
+    }
+    assert!(matches!(
+        ask(&office.duda).await,
+        Err(TaskRunnerError::Peer(PeerError::TooManyCalls))
+    ));
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn only_whoever_is_working_asks_a_colleague() {
+    let office = Office::open();
+    let result = office
+        .runner
+        .ask_peer(office.seat(&office.zeca), office.duda.id(), "oi?")
+        .await;
+    assert!(matches!(result, Err(TaskRunnerError::NotWorking)));
 }

@@ -328,7 +328,9 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::NotWorking
             | TaskRunnerError::NotSubordinate
             | TaskRunnerError::CardRequired
-            | TaskRunnerError::TooManyDelegations => "delegationRefused",
+            | TaskRunnerError::TooManyDelegations
+            | TaskRunnerError::Peer(_)
+            | TaskRunnerError::NoPeerAnswer(_) => "delegationRefused",
             TaskRunnerError::NoCommitMessage => "noCommitMessage",
             TaskRunnerError::Runtime(error) => return error.into(),
             TaskRunnerError::Repository(error) => return error.into(),

@@ -8,7 +8,7 @@ use agenthub_lib::{
         create_ceo::create_ceo,
         create_project::create_project,
         hire_team::{HireTeamError, hire_team},
-        hub::{Delegation, Hub, HubError, TOOL_NAMES},
+        hub::{Delegation, Hub, HubError, PeerAnswer, TOOL_NAMES},
         ports::{
             Effort, LiveAgent, LoginError, Model, ModelCatalog, OfficeEvents, PlanAccounts,
             PlanLimit, RuntimeError,
@@ -130,6 +130,11 @@ impl Delegation for RecordedEvents {
     fn ask_ceo(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
         self.0.lock().unwrap().push("ask ceo");
         Ok(())
+    }
+
+    fn ask_peer<'a>(&'a self, _: Seat, _: AgentId, _: &'a str) -> PeerAnswer<'a> {
+        self.0.lock().unwrap().push("ask peer");
+        Box::pin(async { Ok("ok".to_owned()) })
     }
 }
 
