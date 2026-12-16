@@ -2154,38 +2154,6 @@ small {
   font-weight: 600;
 }
 
-.trust label {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.trust input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-
-.trust {
-  border: 0;
-  padding: 0;
-}
-
-.trust legend {
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.trust label span {
-  display: flex;
-  flex-direction: column;
-}
-
-.trust label small {
-  color: var(--soft);
-}
-
 .pages {
   display: flex;
   align-items: flex-end;
