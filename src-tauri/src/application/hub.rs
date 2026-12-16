@@ -576,32 +576,33 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         project: &Project,
         input: &DelegationInput,
     ) -> Result<String, HubError> {
+        let mut card = None;
         let reports = self.reports_of(agent, project)?;
         let assignee = reports
             .iter()
             .find(|member| member.profile().name == input.to)
             .ok_or_else(|| HubError::Refused(format!("{} does not report to you", input.to)))?;
-        // Planning comes first: no work is passed on without a card that plans it.
-        let number = input.item.ok_or_else(|| {
-            HubError::Refused(
-                "plan it on the board first: create the card with create_work_item and pass its \
-                 number in item"
-                    .into(),
-            )
-        })?;
-        let item = self.take_work_item(project, number, assignee)?;
-        let description = format!(
-            "{}\n\nEste é o card #{} do quadro, \"{}\".",
-            input.task,
-            item.number(),
-            item.title()
-        );
+        // Outside a meeting, planning comes first: no work is passed on without a card that plans it.
+        // The task runner refuses a task without a card unless it is a meeting round.
+        let description = match input.item {
+            Some(number) => {
+                let item = self.take_work_item(project, number, assignee)?;
+                card = Some(item.id());
+                format!(
+                    "{}\n\nEste é o card #{} do quadro, \"{}\".",
+                    input.task,
+                    item.number(),
+                    item.title()
+                )
+            }
+            None => input.task.clone(),
+        };
         self.delegation
             .delegate_task(
                 Seat::of(agent, project),
                 assignee.id(),
                 &description,
-                Some(item.id()),
+                card,
             )
             .map_err(|error| match error {
                 TaskRunnerError::Repository(error) => HubError::Repository(error),
@@ -1746,10 +1747,11 @@ fn delegate_task_tool(reports: &[Agent]) -> HubTool {
                 "item": {
                     "type": "integer",
                     "description": "Number of the board's card that this task carries out. The \
-                                    card goes to them, in progress. Create the card first",
+                                    card goes to them, in progress. Create the card first. Only \
+                                    a question in a meeting with the owner goes without a card",
                 },
             },
-            "required": ["to", "task", "item"],
+            "required": ["to", "task"],
         }),
     }
 }
