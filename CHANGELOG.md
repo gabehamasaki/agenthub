@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- O editor de prompts (aba Prompts das configurações) usa `Window`, `Form`, `Textarea`, `Button` e `Notice` do hamasakis-ui.
 - A aba Novidades e o botão de atualizar da barra superior usam `Window`, `Badge`, `Button` e `Notice` do hamasakis-ui.
 - O campo de mensagem do chat, os anexos e a fila de mensagens usam `Composer`, `Attachment` e `Queue` do hamasakis-ui (o menu de `/` e `@` e o ditado continuam iguais).
 - A aba Geral das configurações usa `Window`, `Switch`, `Slider`, `Button` e `Notice` do hamasakis-ui.
