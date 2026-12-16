@@ -3201,24 +3201,6 @@ dialog.window:not([open]) {
   height: 14px;
 }
 
-/* Centered over a dimmed backdrop, where a finished cycle or a stopped task is seen from any page. */
-.work-alert-dialog {
-  width: min(560px, calc(100% - 40px));
-  max-height: min(80vh, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.work-alert-dialog::backdrop {
-  background: rgb(12 16 30 / 60%);
-}
-
-/* The meeting is waiting for the owner: a bolder frame, so it reads as the one to answer first. */
-.work-alert-dialog.is-meeting {
-  border-color: #f2b84b;
-  box-shadow: 0 0 0 3px #f2b84b, 0 0 24px rgb(242 184 75 / 45%);
-}
-
 .work-alert-nav {
   display: flex;
   align-items: center;
@@ -3275,17 +3257,6 @@ dialog.window:not([open]) {
   margin: 0;
   color: var(--text);
   overflow-wrap: anywhere;
-}
-
-.cycle-report {
-  width: min(720px, 100%);
-  max-height: min(80vh, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.cycle-report::backdrop {
-  background: rgb(12 16 30 / 60%);
 }
 
 .reported-task {

@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- Os avisos de trabalho, o pedido de aprovação e o relatório do ciclo abrem com o `Dialog` do hamasakis-ui (Esc fecha o aviso e não fecha o pedido de aprovação; o aviso de reunião mantém a moldura dourada).
 - O kit hamasakis-ui sobe para a v0.5.0 (título de `Window` aceita nós). O painel do arquivo na Revisão usa `Window` com o botão "Prévia" dentro do título.
 - As abas do painel do agente (Conversa, Histórico, Perfil) e os botões "Apagar a conversa?" e "Permitir tudo neste projeto" usam `Tabs` e `Button` do hamasakis-ui.
 - A aba Skills e plugins, o uso do plano e a oferta de download das vozes usam `Window`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
