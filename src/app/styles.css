@@ -3248,16 +3248,6 @@ dialog.window:not([open]) {
   font-weight: 600;
 }
 
-.work-item-dialog {
-  width: min(520px, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.work-item-dialog::backdrop {
-  background: rgb(12 16 30 / 60%);
-}
-
 .work-children button {
   display: flex;
   justify-content: space-between;
