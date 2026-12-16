@@ -213,15 +213,6 @@ ul {
   font-size: 15px;
 }
 
-.refresh {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .plan-group {
   display: grid;
   gap: 6px;
@@ -3348,7 +3339,7 @@ dialog.window:not([open]) {
   background: var(--well);
 }
 
-.plugins label {
+.plugins li > label {
   display: flex;
   align-items: center;
   gap: 8px;
