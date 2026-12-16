@@ -1,3 +1,4 @@
+import { Input } from "hamasakis-ui/form";
 import { useEffect, useRef, useState } from "react";
 import { useAgents } from "../features/agents/api/agents";
 import type { Agent } from "../features/agents/types/agent";
@@ -16,8 +17,9 @@ interface Page {
 }
 
 interface CommandPaletteProps {
-  projectId: string;
-  teamId: string;
+  /** Without a project there is nothing to run commands on. */
+  projectId: string | undefined;
+  teamId: string | undefined;
   /** The CEO works on every project, so it is not in the team. */
   ceo: Agent | null | undefined;
   pages: Page[];
@@ -43,10 +45,26 @@ export function CommandPalette(props: CommandPaletteProps) {
     };
   }, []);
   if (!isOpen) return null;
-  return <Palette {...props} onClose={() => setIsOpen(false)} />;
+  const onClose = () => setIsOpen(false);
+  if (!props.projectId || !props.teamId) return <NoProject onClose={onClose} />;
+  return <Palette {...props} projectId={props.projectId} teamId={props.teamId} onClose={onClose} />;
+}
+
+function NoProject({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={dialog} className="window command-palette" aria-label="Comandos" onClose={onClose}>
+      <p className="palette-chosen">Abra ou crie um projeto para usar os comandos.</p>
+    </dialog>
+  );
 }
 
 interface PaletteProps extends CommandPaletteProps {
+  projectId: string;
+  teamId: string;
   onClose: () => void;
 }
 
@@ -120,7 +138,7 @@ function Palette({ projectId, teamId, ceo, pages, onGo, onTalkTo, onClose }: Pal
             <strong>{chosen.id}</strong> <small>{chosen.title} · Backspace volta</small>
           </p>
         )}
-        <input
+        <Input
           autoFocus
           aria-label={chosen ? `Sobre o quê é ${chosen.id}?` : "Buscar comando"}
           placeholder={chosen ? `${chosen.id}: sobre o quê?` : "Ir para uma tela, falar com um agente ou rodar um playbook (/bugfix…)"}

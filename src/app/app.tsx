@@ -282,14 +282,14 @@ export function App() {
       </div>
       <RecoveryNotice />
       {project && <PluginDetectionNotice key={project.id} projectId={project.id} />}
-      {project && <CommandPalette
-          projectId={project.id}
-          teamId={project.teamId}
+      <CommandPalette
+          projectId={project?.id}
+          teamId={project?.teamId}
           ceo={founder}
           pages={PAGES}
           onGo={(pageId) => setPage(pageId as ProjectPage)}
           onTalkTo={talkTo}
-        />}
+        />
       <ApprovalRequests onOpenDocument={openDocument} />
       <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} onOpenMeeting={openMeeting} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}

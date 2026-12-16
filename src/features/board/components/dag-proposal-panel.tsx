@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Button } from "hamasakis-ui/button";
+import { Dialog } from "hamasakis-ui/dialog";
+import { Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { Select } from "hamasakis-ui/select";
+import { useState } from "react";
 import { useApproveDagProposal, useDagProposal, useDiscardDagProposal } from "../api/work-items";
 import type { DagNode, DagProposal, Person } from "../types/work-item";
 import { removeNode, renameNode, setAssignee, setAutonomy } from "../utils/dag-proposal";
@@ -8,6 +13,9 @@ interface DagProposalPanelProps {
   projectId: string;
   people: Person[];
 }
+
+/** Radix Select cannot hold an empty value, so "no assignee" has its own. */
+const NONE = "none";
 
 const AUTONOMY_LABELS: Record<NonNullable<DagNode["autonomy"]>, string> = {
   ask: "Só responde",
@@ -27,9 +35,9 @@ export function DagProposalPanel({ projectId, people }: DagProposalPanelProps) {
         <span>
           O CEO propôs <strong>{proposal.data.nodes.length} cards</strong>. Nada foi criado ainda.
         </span>
-        <button type="button" className="button primary" onClick={() => setIsReviewing(true)}>
+        <Button variant="primary" onClick={() => setIsReviewing(true)}>
           Revisar
-        </button>
+        </Button>
       </div>
       {isReviewing && (
         // A new proposal from the CEO replaces whatever the user was editing.
@@ -51,92 +59,67 @@ interface ReviewDialogProps extends DagProposalPanelProps {
 }
 
 function ReviewDialog({ projectId, people, proposal, onClose }: ReviewDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(proposal);
   const approve = useApproveDagProposal(projectId);
   const discard = useDiscardDagProposal(projectId);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
   const titleOf = (key: string) => draft.nodes.find((node) => node.key === key)?.title ?? key;
   const error = approve.error ?? discard.error;
+  const hasBlankTitle = draft.nodes.some((node) => !node.title.trim());
 
   return (
-    <dialog ref={dialog} className="window dag-dialog" aria-label="Proposta do CEO" onClose={onClose}>
-      <h2 className="window-title">Proposta do CEO</h2>
+    <Dialog open title="Proposta do CEO" className="w-[min(42.5rem,calc(100vw-2.5rem))]" onClose={onClose}>
       <p className="dag-hint">Ajuste o que quiser. Nada vira card até você criar.</p>
       <ul className="dag-nodes">
         {draft.nodes.map((node) => (
           <li key={node.key}>
             <div className="dag-title">
               <span className="work-kind">{KIND_LABELS[node.kind]}</span>
-              <input
+              <Input
                 aria-label={`Título de ${node.key}`}
                 value={node.title}
                 onChange={(event) => setDraft(renameNode(draft, node.key, event.target.value))}
               />
-              <button
-                type="button"
-                className="button"
-                aria-label={`Tirar ${node.title}`}
-                onClick={() => setDraft(removeNode(draft, node.key))}
-              >
+              <Button aria-label={`Tirar ${node.title}`} onClick={() => setDraft(removeNode(draft, node.key))}>
                 Tirar
-              </button>
+              </Button>
             </div>
             <div className="dag-meta">
-              <select
+              <Select
                 aria-label={`Responsável por ${node.title}`}
-                value={node.assigneeId ?? ""}
-                onChange={(event) => setDraft(setAssignee(draft, node.key, event.target.value || null))}
-              >
-                <option value="">Sem responsável</option>
-                {people.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <select
+                value={node.assigneeId ?? NONE}
+                onValueChange={(id) => setDraft(setAssignee(draft, node.key, id === NONE ? null : id))}
+                options={[{ value: NONE, label: "Sem responsável" }, ...people.map(({ id, name }) => ({ value: id, label: name }))]}
+              />
+              <Select
                 aria-label={`Autonomia de ${node.title}`}
                 value={node.autonomy ?? "supervised"}
-                onChange={(event) =>
-                  setDraft(setAutonomy(draft, node.key, event.target.value as NonNullable<DagNode["autonomy"]>))
-                }
-              >
-                {Object.entries(AUTONOMY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                onValueChange={(value) => setDraft(setAutonomy(draft, node.key, value as NonNullable<DagNode["autonomy"]>))}
+                options={Object.entries(AUTONOMY_LABELS).map(([value, label]) => ({ value, label }))}
+              />
               {node.dependsOn.length > 0 && <small>depois de {node.dependsOn.map(titleOf).join(", ")}</small>}
             </div>
           </li>
         ))}
       </ul>
-      {error && <p className="error">{error.message}</p>}
-      <div className="dag-actions">
-        <button
-          type="button"
-          className="button primary"
-          disabled={draft.nodes.length === 0 || draft.nodes.some((node) => !node.title.trim()) || approve.isPending}
+      {error && <Notice variant="error">{error.message}</Notice>}
+      <div className="flex gap-2">
+        <Button
+          variant="primary"
+          disabled={draft.nodes.length === 0 || hasBlankTitle || approve.isPending}
           onClick={() => approve.mutate(draft, { onSuccess: onClose })}
         >
           Criar {draft.nodes.length} {draft.nodes.length === 1 ? "card" : "cards"}
-        </button>
-        <button type="button" className="button" onClick={onClose}>
-          Depois
-        </button>
-        <button
-          type="button"
-          className="button dag-discard"
+        </Button>
+        <Button onClick={onClose}>Depois</Button>
+        <Button
+          variant="danger"
+          className="ml-auto"
           disabled={discard.isPending}
           onClick={() => discard.mutate(undefined, { onSuccess: onClose })}
         >
           Descartar proposta
-        </button>
+        </Button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }

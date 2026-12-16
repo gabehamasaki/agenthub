@@ -4375,16 +4375,6 @@ button.note-link {
   background: var(--well);
 }
 
-.dag-dialog {
-  width: min(680px, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.dag-dialog::backdrop {
-  background: rgb(12 16 30 / 60%);
-}
-
 .dag-hint {
   margin: 0 0 10px;
   color: var(--soft);
@@ -4415,22 +4405,8 @@ button.note-link {
   margin: 4px 0 0 calc(4.5rem + 8px);
 }
 
-.dag-meta select {
-  width: auto;
-  min-width: 10rem;
-}
-
 .dag-meta small {
   color: var(--soft);
-}
-
-.dag-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.dag-discard {
-  margin-left: auto;
 }
 
 .command-palette {

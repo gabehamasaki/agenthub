@@ -1,6 +1,8 @@
 use agenthub_lib::{
     application::{
-        dag_proposal::{DagError, DagNode, DagProposal, DagProposalRepository, approve_dag, materialize_dag},
+        dag_proposal::{
+            DagError, DagNode, DagProposal, DagProposalRepository, approve_dag, materialize_dag,
+        },
         playbooks,
     },
     domain::repositories::WorkItemRepository,
@@ -85,8 +87,7 @@ fn a_playbook_creates_its_chain_of_cards_marked_with_its_name() {
     let playbook = playbooks::find("bugfix").unwrap();
     let proposal = playbook.instantiate("login quebra");
 
-    let items =
-        materialize_dag(&setup.db, project, None, &proposal, Some(playbook.id)).unwrap();
+    let items = materialize_dag(&setup.db, project, None, &proposal, Some(playbook.id)).unwrap();
 
     assert_eq!(items.len(), 3);
     assert_eq!(
