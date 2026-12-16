@@ -56,6 +56,7 @@ const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
 const PROPOSE_DAG: &str = "propose_dag";
 const DELEGATE_TASK: &str = "delegate_task";
+const ASK_PEER: &str = "ask_peer";
 const REPORT_BACK: &str = "report_back";
 const REQUEST_STAFF: &str = "request_staff";
 const UPDATE_TEAM_MEMBER: &str = "update_team_member";
@@ -80,6 +81,7 @@ pub const TOOL_NAMES: &[&str] = &[
     RECALL,
     FORGET,
     ASK_APPROVAL,
+    ASK_PEER,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
     COMMENT_WORK_ITEM,
@@ -154,6 +156,11 @@ impl<T> HubStore for T where
 {
 }
 
+/// A colleague's answer, which takes as long as their session does.
+pub type PeerAnswer<'a> = std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<String, TaskRunnerError>> + Send + 'a>,
+>;
+
 /// Passes work to someone who answers to the agent of the seat.
 /// `card` is the one that the task carries out, which follows it.
 pub trait Delegation: Send + Sync {
@@ -170,6 +177,9 @@ pub trait Delegation: Send + Sync {
 
     /// Asks the CEO, in the project of the seat, for a decision on the task the agent is working on.
     fn ask_ceo(&self, seat: Seat, request: &str) -> Result<(), TaskRunnerError>;
+
+    /// Asks a colleague a short question, in a session of theirs that reads and changes nothing.
+    fn ask_peer<'a>(&'a self, seat: Seat, peer: AgentId, question: &'a str) -> PeerAnswer<'a>;
 }
 
 pub struct Hub<S, A, M, E> {
@@ -280,6 +290,11 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         ];
         tools.extend(memory_tools());
         tools.push(ask_approval_tool());
+        let mut colleagues = self.store.list_by_team(project.team_id())?;
+        colleagues.retain(|member| member.id() != agent.id());
+        if !colleagues.is_empty() {
+            tools.push(ask_peer_tool(&colleagues));
+        }
         if self.godot.is_some() && self.has_plugin(&project, Plugin::Godot)? {
             tools.extend(godot_tools());
         }
@@ -346,6 +361,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             RECALL => self.recall(&agent, &project, read_arguments(arguments)?),
             FORGET => self.forget(&agent, &project, read_arguments(arguments)?),
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
+            ASK_PEER => {
+                self.ask_peer(&agent, &project, read_arguments(arguments)?)
+                    .await
+            }
             REPORT_BACK if !agent.is_ceo() => {
                 self.report_back(&agent, &project, &read_arguments(arguments)?)
             }
@@ -610,6 +629,30 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             their answer in a message."
                 .into(),
         )
+    }
+
+    async fn ask_peer(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: PeerQuestionInput,
+    ) -> Result<String, HubError> {
+        let team = self.store.list_by_team(project.team_id())?;
+        let peer = team
+            .iter()
+            .find(|member| member.profile().name == input.to)
+            .ok_or_else(|| {
+                HubError::Refused(format!("nobody is called {} in this team", input.to))
+            })?;
+        let answer = self
+            .delegation
+            .ask_peer(Seat::of(agent, project), peer.id(), &input.question)
+            .await
+            .map_err(|error| match error {
+                TaskRunnerError::Repository(error) => HubError::Repository(error),
+                error => HubError::Refused(error.to_string()),
+            })?;
+        Ok(format!("{} answers:\n\n{answer}", input.to))
     }
 
     fn delegate_task(
@@ -1915,6 +1958,36 @@ fn propose_dag_tool() -> HubTool {
     }
 }
 
+fn ask_peer_tool(colleagues: &[Agent]) -> HubTool {
+    HubTool {
+        name: ASK_PEER,
+        description: "Asks a colleague one short question and gets the answer right away, without \
+                      creating a card or a task. Use it for a quick fact only they know, such as how \
+                      their part works. To pass work on, use delegate_task; to ask for another \
+                      person in the team, request_staff. The colleague answers from what they know \
+                      and can read: they change nothing. Each question costs a session, and a task \
+                      may ask only a few."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "to": {
+                    "type": "string",
+                    "enum": colleagues
+                        .iter()
+                        .map(|member| member.profile().name.clone())
+                        .collect::<Vec<_>>(),
+                },
+                "question": {
+                    "type": "string",
+                    "description": "What you need to know, in a few lines, with the context they lack",
+                },
+            },
+            "required": ["to", "question"],
+        }),
+    }
+}
+
 fn request_staff_tool() -> HubTool {
     HubTool {
         name: REQUEST_STAFF,
@@ -2417,6 +2490,12 @@ struct DelegationInput {
     to: String,
     task: String,
     item: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct PeerQuestionInput {
+    to: String,
+    question: String,
 }
 
 #[derive(Deserialize)]

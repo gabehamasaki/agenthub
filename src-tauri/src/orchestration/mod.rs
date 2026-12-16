@@ -3,6 +3,7 @@
 pub mod dependency_graph;
 pub mod merge_queue;
 pub mod output_compactor;
+pub mod peer_collab;
 pub mod project_config;
 pub mod sandbox;
 pub mod scheduler;

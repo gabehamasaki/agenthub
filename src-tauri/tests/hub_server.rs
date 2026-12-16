@@ -8,7 +8,7 @@ use agenthub_lib::{
         approvals::ApprovalRequest,
         create_ceo::create_ceo,
         create_project::create_project,
-        hub::{Delegation, Hub},
+        hub::{Delegation, Hub, PeerAnswer},
         ports::{
             AgentRuntime, LiveAgent, OfficeEvents, PermissionQuestion, TurnObserver, TurnOutcome,
             TurnRequest, TurnUpdate,
@@ -73,6 +73,10 @@ impl Delegation for Silence {
 
     fn ask_ceo(&self, _: Seat, _: &str) -> Result<(), TaskRunnerError> {
         Ok(())
+    }
+
+    fn ask_peer<'a>(&'a self, _: Seat, _: AgentId, _: &'a str) -> PeerAnswer<'a> {
+        Box::pin(async { Ok(String::new()) })
     }
 }
 
