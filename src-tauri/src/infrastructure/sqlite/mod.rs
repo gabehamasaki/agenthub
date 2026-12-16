@@ -87,6 +87,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0051_memory_push_scope.sql"),
     include_str!("migrations/0052_work_item_dag_and_autonomy.sql"),
     include_str!("migrations/0053_project_auto_merge.sql"),
+    include_str!("migrations/0054_dag_proposals_and_playbooks.sql"),
 ];
 // SQLite stores `user_version` as a signed integer.
 const SCHEMA_VERSION: isize = MIGRATIONS.len() as isize;

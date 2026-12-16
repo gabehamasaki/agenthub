@@ -1,7 +1,9 @@
+import { listen } from "@tauri-apps/api/event";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
-import type { Attachment, Comment, Dependency, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
+import type { Attachment, Comment, DagProposal, Dependency, Playbook, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
 
 export const workItemsKey = (projectId: string) => ["workItems", projectId];
 const workItemsKeyOf = (item: WorkItem) => workItemsKey(item.projectId);
@@ -87,5 +89,63 @@ export function useAddComment(workItemId: string) {
   return useMutation({
     mutationFn: (body: string) => callCommand<Comment>("add_comment", { workItemId, body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(workItemId) }),
+  });
+}
+
+const dagProposalKey = (projectId: string) => ["dagProposal", projectId];
+
+export function useDagProposal(projectId: string) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const listening = listen<string>("dag-proposal-changed", ({ payload }) => {
+      void queryClient.invalidateQueries({ queryKey: dagProposalKey(payload), refetchType: "all" });
+    });
+    return () => {
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [queryClient]);
+  return useQuery({
+    queryKey: dagProposalKey(projectId),
+    queryFn: () => callCommand<DagProposal | null>("read_dag_proposal", { projectId }),
+  });
+}
+
+export function useApproveDagProposal(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (proposal: DagProposal) => callCommand<null>("approve_dag_proposal", { projectId, proposal }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: dagProposalKey(projectId) });
+      void queryClient.invalidateQueries({ queryKey: workItemsKey(projectId) });
+      void queryClient.invalidateQueries({ queryKey: ["dependencies", projectId] });
+    },
+  });
+}
+
+export function useDiscardDagProposal(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => callCommand<null>("discard_dag_proposal", { projectId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: dagProposalKey(projectId) }),
+  });
+}
+
+export function usePlaybooks() {
+  return useQuery({
+    queryKey: ["playbooks"],
+    queryFn: () => callCommand<Playbook[]>("list_playbooks"),
+    staleTime: Infinity,
+  });
+}
+
+export function useRunPlaybook(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (run: { playbookId: string; subject: string }) =>
+      callCommand<null>("run_playbook", { projectId, ...run }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: workItemsKey(projectId) });
+      void queryClient.invalidateQueries({ queryKey: ["dependencies", projectId] });
+    },
   });
 }

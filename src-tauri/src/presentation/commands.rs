@@ -13,9 +13,10 @@ use super::{
         CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DependencyDto,
         DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto,
         MeetingDto, MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto,
-        NewMemberInput, PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto,
-        ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
-        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        NewMemberInput, PermissionsDto, PlanLimitDto, PlaybookDto, PluginDto, ProjectBriefDto,
+        ProjectDto, ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto,
+        ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
+        WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -26,8 +27,12 @@ use crate::{
         approvals::{ApprovalAnswer, Approvals},
         commit_changes::{CommitError, CommitScope, commit_changes},
         meetings::Meetings,
-        ports::{ModelCatalog, PlanAccounts},
+        ports::{ModelCatalog, OfficeEvents, PlanAccounts},
         task_runner::TaskRunner,
+    },
+    application::{
+        dag_proposal::{DagProposal, DagProposalRepository, approve_dag},
+        playbooks::{self, PLAYBOOKS},
     },
     context::memory_hygiene::{
         DEFAULT_BUDGET_BYTES, MAX_BUDGET_BYTES, MIN_BUDGET_BYTES, MemoryPushRepository,
@@ -1588,4 +1593,73 @@ fn unix_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs() as i64)
+}
+
+/// The graph of cards that the CEO proposed, waiting for the user.
+#[tauri::command(async)]
+pub fn read_dag_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Option<DagProposal>, CommandError> {
+    Ok(database.dag_proposal_of(ProjectId(project_id))?)
+}
+
+/// Creates the cards of the graph as the user left it (edited or not).
+#[tauri::command(async)]
+pub fn approve_dag_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    app: AppHandle,
+    project_id: Uuid,
+    proposal: DagProposal,
+) -> Result<(), CommandError> {
+    let items = approve_dag(&**database, ProjectId(project_id), None, &proposal, None)?;
+    let events = TauriEvents(app);
+    for item in &items {
+        events.work_item_changed(item);
+    }
+    events.dag_proposal_changed(ProjectId(project_id));
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn discard_dag_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    app: AppHandle,
+    project_id: Uuid,
+) -> Result<(), CommandError> {
+    database.save_dag_proposal(ProjectId(project_id), None)?;
+    TauriEvents(app).dag_proposal_changed(ProjectId(project_id));
+    Ok(())
+}
+
+/// The built-in playbooks, typed as `/id`.
+#[tauri::command]
+pub fn list_playbooks() -> Vec<PlaybookDto> {
+    PLAYBOOKS.iter().map(Into::into).collect()
+}
+
+/// Creates the cards of a playbook for `subject`, with the waits between them.
+#[tauri::command(async)]
+pub fn run_playbook(
+    database: State<'_, Arc<SqliteDatabase>>,
+    app: AppHandle,
+    project_id: Uuid,
+    playbook_id: String,
+    subject: String,
+) -> Result<(), CommandError> {
+    let playbook = playbooks::find(&playbook_id)
+        .ok_or_else(|| CommandError::unknown_playbook(&playbook_id))?;
+    let proposal = playbook.instantiate(&subject);
+    let items = approve_dag(
+        &**database,
+        ProjectId(project_id),
+        None,
+        &proposal,
+        Some(playbook.id),
+    )?;
+    let events = TauriEvents(app);
+    for item in &items {
+        events.work_item_changed(item);
+    }
+    Ok(())
 }

@@ -73,6 +73,10 @@ impl OfficeEvents for TauriEvents {
         self.emit("proposal-changed", project_id.0);
     }
 
+    fn dag_proposal_changed(&self, project_id: ProjectId) {
+        self.emit("dag-proposal-changed", project_id.0);
+    }
+
     fn work_item_changed(&self, item: &WorkItem) {
         self.emit("work-item-changed", WorkItemDto::from(item));
     }

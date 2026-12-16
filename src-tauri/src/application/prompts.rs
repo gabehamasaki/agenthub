@@ -176,6 +176,16 @@ const PROMPTS: &[Prompt] = &[
         placeholders: &["topic", "minutes"],
         default_text: include_str!("prompts/meeting_handoff.md"),
     },
+    // New prompts go at the end: the constants above point at fixed positions.
+    Prompt {
+        id: "dag_proposal",
+        title: "Proposta de grafo de cards",
+        kind: PromptKind::Skill { only_ceo: true },
+        description: "Propor vários cards que dependem uns dos outros, para o dono aprovar de \
+                      uma vez.",
+        placeholders: &[],
+        default_text: include_str!("prompts/dag_proposal.md"),
+    },
 ];
 
 #[derive(Debug, thiserror::Error)]

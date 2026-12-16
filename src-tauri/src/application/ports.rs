@@ -186,6 +186,8 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn session_cost_changed(&self, seat: Seat, cost_micros: u64);
     fn project_changed(&self, project: &Project);
     fn proposal_changed(&self, project_id: ProjectId);
+    /// The CEO proposed a graph of cards, or it was approved or discarded.
+    fn dag_proposal_changed(&self, _project_id: ProjectId) {}
     fn work_item_changed(&self, item: &WorkItem);
     fn attachment_changed(&self, attachment: &Attachment);
     fn comment_added(&self, comment: &Comment);

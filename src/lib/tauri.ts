@@ -51,6 +51,8 @@ const MESSAGES: Record<string, string> = {
   protectedFiles: "Esse commit mexe em arquivos protegidos pelo projeto. Desmarque-os e tente de novo.",
   selfDependency: "Um card não pode esperar por ele mesmo.",
   dependencyCycle: "Essa dependência faria os cards esperarem uns pelos outros.",
+  invalidDagProposal: "O grafo de cards tem um problema (chave repetida, dependência que não existe ou ciclo).",
+  unknownPlaybook: "Esse playbook não existe.",
   runNotFound: "Essa execução não existe mais.",
   runWrongStatus: "Essa execução não está num estado que permita isso.",
   invalidAutonomyMode: "Esse modo de autonomia não existe.",

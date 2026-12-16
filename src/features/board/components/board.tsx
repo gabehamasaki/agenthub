@@ -5,6 +5,8 @@ import type { Dependency, Person, WorkItem, WorkItemKind, WorkItemStatus } from 
 import { blockersOf } from "../utils/dependencies";
 import { epicOf, epicProgress, subtaskProgress } from "../utils/hierarchy";
 import { Assignee } from "./assignee";
+import { DagProposalPanel } from "./dag-proposal-panel";
+import { PlaybookRunner } from "./playbook-runner";
 import { HierarchyView } from "./hierarchy-view";
 import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
 
@@ -98,6 +100,8 @@ export function Board({ projectId, people }: BoardProps) {
           Novo card
         </button>
       </div>
+      <DagProposalPanel projectId={projectId} people={people} />
+      <PlaybookRunner projectId={projectId} />
       {items.error && <p className="error">{items.error.message}</p>}
       {items.data?.length === 0 && (
         <p className="board-empty">

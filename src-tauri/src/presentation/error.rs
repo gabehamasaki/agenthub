@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use crate::{
+    application::dag_proposal::DagError,
     application::{
         change_team::ChangeTeamError,
         cli_extensions::CliExtensionsError,
@@ -96,6 +97,10 @@ impl CommandError {
         )
     }
 
+    pub fn unknown_playbook(id: &str) -> Self {
+        Self::new("unknownPlaybook", &format!("no playbook named {id}"))
+    }
+
     pub fn agent_not_found() -> Self {
         Self::new("agentNotFound", &"agent not found")
     }
@@ -184,6 +189,16 @@ impl From<AddDependencyError> for CommandError {
                 Self::new("dependencyCycle", &error)
             }
             AddDependencyError::Storage(error) => error.into(),
+        }
+    }
+}
+
+impl From<DagError> for CommandError {
+    fn from(error: DagError) -> Self {
+        match error {
+            DagError::Storage(error) => error.into(),
+            DagError::Card(error) => error.into(),
+            error => Self::new("invalidDagProposal", &error),
         }
     }
 }

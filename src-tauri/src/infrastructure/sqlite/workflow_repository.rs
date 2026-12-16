@@ -2,6 +2,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{SqliteDatabase, invalid_column, parse_uuid};
 use crate::{
+    application::dag_proposal::{DagProposal, DagProposalRepository},
     domain::{project::ProjectId, repositories::RepositoryError, work_item::WorkItemId},
     orchestration::{
         dependency_graph::{Dependency, DependencyRepository},
@@ -58,6 +59,47 @@ impl DependencyRepository for SqliteDatabase {
     }
 }
 
+impl DagProposalRepository for SqliteDatabase {
+    fn save_dag_proposal(
+        &self,
+        project_id: ProjectId,
+        proposal: Option<&DagProposal>,
+    ) -> Result<(), RepositoryError> {
+        let connection = self.connection();
+        let Some(proposal) = proposal else {
+            connection.execute(
+                "DELETE FROM dag_proposals WHERE project_id = ?1",
+                [project_id.0.to_string()],
+            )?;
+            return Ok(());
+        };
+        let json =
+            serde_json::to_string(proposal).map_err(|error| RepositoryError(error.into()))?;
+        connection.execute(
+            "INSERT INTO dag_proposals (project_id, json) VALUES (?1, ?2)
+             ON CONFLICT (project_id) DO UPDATE SET json = excluded.json",
+            params![project_id.0.to_string(), json],
+        )?;
+        Ok(())
+    }
+
+    fn dag_proposal_of(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Option<DagProposal>, RepositoryError> {
+        let json: Option<String> = self
+            .connection()
+            .query_row(
+                "SELECT json FROM dag_proposals WHERE project_id = ?1",
+                [project_id.0.to_string()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        json.map(|json| serde_json::from_str(&json).map_err(|error| RepositoryError(error.into())))
+            .transpose()
+    }
+}
+
 impl WorkflowSettings for SqliteDatabase {
     fn autonomy_of(&self, item: WorkItemId) -> Result<AutonomyMode, RepositoryError> {
         let key: Option<String> = self
@@ -80,6 +122,14 @@ impl WorkflowSettings for SqliteDatabase {
         self.connection().execute(
             "UPDATE work_items SET autonomy_mode = ?2 WHERE id = ?1",
             params![item.0.to_string(), mode.key()],
+        )?;
+        Ok(())
+    }
+
+    fn set_playbook_id(&self, item: WorkItemId, playbook_id: &str) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "UPDATE work_items SET playbook_id = ?2 WHERE id = ?1",
+            params![item.0.to_string(), playbook_id],
         )?;
         Ok(())
     }

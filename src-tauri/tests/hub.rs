@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use agenthub_lib::{
+    application::dag_proposal::DagProposalRepository,
     application::{
         approvals::{ApprovalAnswer, ApprovalRequest, Approvals},
         create_agent::create_agent,
@@ -16,6 +17,7 @@ use agenthub_lib::{
         task_runner::TaskRunnerError,
         team_choice::TeamChoice,
     },
+    domain::repositories::WorkItemRepository as _,
     domain::team::TeamId,
     domain::{
         agent::{Agent, AgentError, AgentId, AgentProfile, ModelChoice, Provider},
@@ -1257,4 +1259,78 @@ async fn the_godot_tools_exist_only_while_the_plugin_is_on() {
         ]
     );
     assert!(godot_tools(&office.hub).is_empty());
+}
+
+#[tokio::test]
+async fn the_ceo_proposes_a_graph_that_creates_nothing_until_approved() {
+    let office = Office::open(true);
+    let names = |agent| {
+        let seat = office.seat_of(agent);
+        let tools = office.hub.tools(seat).unwrap();
+        tools.iter().map(|tool| tool.name).collect::<Vec<_>>()
+    };
+    assert!(names(&office.ceo).contains(&"propose_dag"));
+    assert!(!names(&office.zeca).contains(&"propose_dag"));
+
+    let nodes = json!({ "nodes": [
+        { "key": "a", "kind": "task", "title": "Primeiro", "assignee": "Zeca" },
+        { "key": "b", "kind": "task", "title": "Segundo", "dependsOn": ["a"] },
+    ]});
+    office
+        .call(&office.ceo, "propose_dag", nodes)
+        .await
+        .unwrap();
+    let proposal = office
+        .db
+        .dag_proposal_of(office.project.id())
+        .unwrap()
+        .unwrap();
+    assert_eq!(proposal.nodes.len(), 2);
+    assert!(proposal.nodes[0].assignee_id.is_some());
+    assert!(
+        office
+            .db
+            .work_items_of(office.project.id())
+            .unwrap()
+            .is_empty()
+    );
+
+    let cycle = json!({ "nodes": [
+        { "key": "a", "kind": "task", "title": "A", "dependsOn": ["b"] },
+        { "key": "b", "kind": "task", "title": "B", "dependsOn": ["a"] },
+    ]});
+    refusal(office.call(&office.ceo, "propose_dag", cycle).await);
+    let still = office.db.dag_proposal_of(office.project.id()).unwrap();
+    assert_eq!(
+        still.unwrap().nodes.len(),
+        2,
+        "a refused graph keeps the open one"
+    );
+}
+
+#[tokio::test]
+async fn an_invalid_report_comes_back_as_structured_problems() {
+    let office = Office::open(true);
+    let bad = json!({ "verificationStatus": "great", "filesTouched": [" "] });
+    let Err(error) = office.call(&office.zeca, "report_back", bad).await else {
+        panic!("the report should be refused");
+    };
+    let message = error.to_string();
+    let parsed: serde_json::Value = serde_json::from_str(&message).unwrap();
+    assert_eq!(parsed["error"], "invalid_report");
+    let fields: Vec<_> = parsed["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|problem| problem["field"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(fields, ["done", "verificationStatus", "filesTouched"]);
+
+    let good = json!({
+        "summary": "Testes passam.",
+        "filesTouched": ["src/a.rs"],
+        "verificationStatus": "passed",
+    });
+    let saved = office.call(&office.zeca, "report_back", good).await;
+    assert!(saved.unwrap().starts_with("Report saved."));
 }

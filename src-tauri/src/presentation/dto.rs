@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
+    application::playbooks::Playbook,
     application::{
         approvals::ApprovalRequest,
         cli_extensions::{CliExtension, CliExtensions, ExtensionKind, ExtensionOrigin},
@@ -1592,6 +1593,24 @@ impl From<Dependency> for DependencyDto {
         Self {
             item_id: dependency.item.0,
             depends_on_id: dependency.depends_on.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybookDto {
+    id: &'static str,
+    title: &'static str,
+    steps: usize,
+}
+
+impl From<&Playbook> for PlaybookDto {
+    fn from(playbook: &Playbook) -> Self {
+        Self {
+            id: playbook.id,
+            title: playbook.title,
+            steps: playbook.steps.len(),
         }
     }
 }

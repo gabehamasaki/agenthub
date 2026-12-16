@@ -4882,3 +4882,37 @@ button.note-link {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.dag-proposal {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.dag-nodes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dag-nodes li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.dag-nodes li small {
+  grid-column: 2;
+  color: var(--soft);
+}
+
+.dag-actions,
+.playbook-runner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}

@@ -7,6 +7,7 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::dag_proposal::{DagNode, DagProposal, DagProposalRepository};
 use super::{
     approvals::{ApprovalAnswer, Approvals},
     describe_project::{DescribeProjectError, describe_project},
@@ -53,6 +54,7 @@ const RECALL: &str = "recall";
 const FORGET: &str = "forget";
 const DESCRIBE_PROJECT: &str = "describe_project";
 const REQUEST_HIRE: &str = "request_hire";
+const PROPOSE_DAG: &str = "propose_dag";
 const DELEGATE_TASK: &str = "delegate_task";
 const REPORT_BACK: &str = "report_back";
 const REQUEST_STAFF: &str = "request_staff";
@@ -85,6 +87,7 @@ pub const TOOL_NAMES: &[&str] = &[
     UPDATE_WORK_ITEM,
     DESCRIBE_PROJECT,
     REQUEST_HIRE,
+    PROPOSE_DAG,
     CREATE_SKILL,
     DELETE_SKILL,
     DELEGATE_TASK,
@@ -117,6 +120,7 @@ pub trait HubStore:
     ProjectRepository
     + AgentRepository
     + ProposalRepository
+    + DagProposalRepository
     + PromptRepository
     + MemoryRepository
     + ProjectSkillRepository
@@ -135,6 +139,7 @@ impl<T> HubStore for T where
     T: ProjectRepository
         + AgentRepository
         + ProposalRepository
+        + DagProposalRepository
         + PromptRepository
         + MemoryRepository
         + ProjectSkillRepository
@@ -284,6 +289,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             tools.extend([
                 describe_project_tool(),
                 request_hire_tool(),
+                propose_dag_tool(),
                 create_skill_tool(),
                 delete_skill_tool(),
             ]);
@@ -359,6 +365,9 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             }
             DESCRIBE_PROJECT if agent.is_ceo() => {
                 self.describe_project(&project, &read_arguments(arguments)?)
+            }
+            PROPOSE_DAG if agent.is_ceo() => {
+                self.propose_dag(&agent, &project, read_arguments(arguments)?)
             }
             REQUEST_HIRE if agent.is_ceo() => {
                 self.request_hire(&agent, &project, read_arguments(arguments)?)
@@ -462,10 +471,8 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         project: &Project,
         input: &ReportInput,
     ) -> Result<String, HubError> {
-        if input.done.trim().is_empty() {
-            return Err(HubError::Refused("say what was done in done".into()));
-        }
-        let mut report = format!("**Feito:** {}", input.done.trim());
+        let done = validate_report(&input)?;
+        let mut report = format!("**Feito:** {done}");
         let sections = [
             ("Ficou de fora", &input.left_out),
             ("Para conferir", &input.to_check),
@@ -478,10 +485,45 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 .filter(|text| !text.is_empty());
             report.push_str(&format!("\n\n**{label}:** {}", text.unwrap_or("nada")));
         }
+        report.push_str(&structured_sections(&input));
         self.delegation
             .report_back(Seat::of(agent, project), &report)
             .map_err(|error| HubError::Refused(error.to_string()))?;
         Ok("Report saved. Now end your turn with a short closing message.".into())
+    }
+
+    /// Creates no card: the owner approves, edits or discards the graph on the board.
+    fn propose_dag(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: ProposeDagInput,
+    ) -> Result<String, HubError> {
+        let people = self.own_people(agent, project)?;
+        let mut nodes = Vec::new();
+        for node in input.nodes {
+            let assignee_id = match &node.assignee {
+                Some(name) => Some(self.find_person(&people, name)?.id().0),
+                None => None,
+            };
+            nodes.push(DagNode {
+                key: node.key,
+                kind: node.kind,
+                title: node.title,
+                description: node.description.unwrap_or_default(),
+                assignee_id,
+                depends_on: node.depends_on.unwrap_or_default(),
+                autonomy: node.autonomy,
+            });
+        }
+        let proposal = DagProposal { nodes };
+        proposal
+            .validate()
+            .map_err(|error| HubError::Refused(error.to_string()))?;
+        self.store
+            .save_dag_proposal(project.id(), Some(&proposal))?;
+        self.events.dag_proposal_changed(project.id());
+        Ok("The owner is reviewing the graph on the board. No card was created yet.".into())
     }
 
     /// Waits for as long as the owner takes: the agent has nothing else to do without the answer.
@@ -1808,8 +1850,70 @@ fn report_back_tool() -> HubTool {
                     "type": "string",
                     "description": "What may go wrong and what depends on someone",
                 },
+                "summary": {
+                    "type": "string",
+                    "description": "Same as done; send one of the two",
+                },
+                "filesTouched": { "type": "array", "items": { "type": "string" } },
+                "decisionsMade": { "type": "array", "items": { "type": "string" } },
+                "openQuestions": { "type": "array", "items": { "type": "string" } },
+                "verificationStatus": {
+                    "type": "string",
+                    "enum": VERIFICATION_STATUSES,
+                    "description": "Whether the checks of the task passed",
+                },
+                "nextStepAcceptanceCriteria": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "How whoever picks this up knows the next step is done",
+                },
             },
-            "required": ["done"],
+            "required": [],
+        }),
+    }
+}
+
+fn propose_dag_tool() -> HubTool {
+    HubTool {
+        name: PROPOSE_DAG,
+        description: "Proposes several cards that depend on each other, for the owner to \
+                      approve, edit or discard on the board. Replaces the open proposal. \
+                      Creates nothing yet."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "description": "Short identifier, unique in this proposal",
+                            },
+                            "kind": { "type": "string", "enum": ["epic", "story", "task", "bug"] },
+                            "title": { "type": "string" },
+                            "description": { "type": "string" },
+                            "assignee": {
+                                "type": "string",
+                                "description": "Name of someone in your team",
+                            },
+                            "dependsOn": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Keys of the cards that must be done first",
+                            },
+                            "autonomy": {
+                                "type": "string",
+                                "enum": ["ask", "plan", "supervised", "autonomous"],
+                            },
+                        },
+                        "required": ["key", "kind", "title"],
+                    },
+                },
+            },
+            "required": ["nodes"],
         }),
     }
 }
@@ -2209,10 +2313,106 @@ impl Drop for StopsWaiting<'_> {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ReportInput {
+    #[serde(default)]
     done: String,
+    /// The structured name of `done`: either one of them is enough.
+    summary: Option<String>,
     left_out: Option<String>,
     to_check: Option<String>,
     risks: Option<String>,
+    files_touched: Option<Vec<String>>,
+    decisions_made: Option<Vec<String>>,
+    open_questions: Option<Vec<String>>,
+    verification_status: Option<String>,
+    next_step_acceptance_criteria: Option<Vec<String>>,
+}
+
+const VERIFICATION_STATUSES: [&str; 4] = ["passed", "failed", "partial", "not_run"];
+
+/// The text of `done`, or every problem of the report at once, as JSON the agent can act on.
+fn validate_report(input: &ReportInput) -> Result<String, HubError> {
+    let mut problems = Vec::new();
+    let done = [Some(input.done.as_str()), input.summary.as_deref()]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|text| !text.is_empty());
+    if done.is_none() {
+        problems
+            .push(json!({ "field": "done", "message": "say what was done, in done or summary" }));
+    }
+    if let Some(status) = input.verification_status.as_deref()
+        && !VERIFICATION_STATUSES.contains(&status)
+    {
+        problems.push(json!({
+            "field": "verificationStatus",
+            "message": format!("use one of: {}", VERIFICATION_STATUSES.join(", ")),
+        }));
+    }
+    let lists = [
+        ("filesTouched", &input.files_touched),
+        ("decisionsMade", &input.decisions_made),
+        ("openQuestions", &input.open_questions),
+        (
+            "nextStepAcceptanceCriteria",
+            &input.next_step_acceptance_criteria,
+        ),
+    ];
+    for (field, list) in lists {
+        if list.iter().flatten().any(|entry| entry.trim().is_empty()) {
+            problems.push(json!({ "field": field, "message": "no entry can be blank" }));
+        }
+    }
+    match (done, problems.is_empty()) {
+        (Some(done), true) => Ok(done.to_owned()),
+        _ => Err(HubError::Refused(
+            json!({ "error": "invalid_report", "problems": problems }).to_string(),
+        )),
+    }
+}
+
+/// What the structured fields add to the report; nothing when the agent used none of them.
+fn structured_sections(input: &ReportInput) -> String {
+    let lists = [
+        ("Arquivos tocados", &input.files_touched),
+        ("Decisões", &input.decisions_made),
+        ("Perguntas em aberto", &input.open_questions),
+        (
+            "Critérios de aceite do próximo passo",
+            &input.next_step_acceptance_criteria,
+        ),
+    ];
+    let mut text = String::new();
+    for (label, list) in lists {
+        let Some(entries) = list.as_ref().filter(|entries| !entries.is_empty()) else {
+            continue;
+        };
+        text.push_str(&format!("\n\n**{label}:**"));
+        for entry in entries {
+            text.push_str(&format!("\n- {}", entry.trim()));
+        }
+    }
+    if let Some(status) = &input.verification_status {
+        text.push_str(&format!("\n\n**Verificação:** {status}"));
+    }
+    text
+}
+
+#[derive(Deserialize)]
+struct ProposeDagInput {
+    nodes: Vec<ProposedNode>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProposedNode {
+    key: String,
+    kind: String,
+    title: String,
+    description: Option<String>,
+    assignee: Option<String>,
+    depends_on: Option<Vec<String>>,
+    autonomy: Option<String>,
 }
 
 #[derive(Deserialize)]
