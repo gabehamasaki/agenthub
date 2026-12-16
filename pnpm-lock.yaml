@@ -33,7 +33,7 @@ importers:
         specifier: ^2.7.3
         version: 2.7.3
       hamasakis-ui:
-        specifier: github:gabehamasaki/hamasakis-ui#8792732
+        specifier: github:gabehamasaki/hamasakis-ui#v0.4.1
         version: https://codeload.github.com/gabehamasaki/hamasakis-ui/tar.gz/87927329416dd74d11bbefb9352f4579403c7901(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)
       react:
         specifier: ^19.3.1
