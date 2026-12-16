@@ -3602,17 +3602,6 @@ dialog.window:not([open]) {
   font: 600 24px/1.2 var(--display);
 }
 
-.usage-periods {
-  display: flex;
-  gap: 6px;
-}
-
-.usage-periods [aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-  border-bottom-color: var(--lamp-shade);
-}
-
 .usage-tiles {
   display: flex;
   flex-wrap: wrap;

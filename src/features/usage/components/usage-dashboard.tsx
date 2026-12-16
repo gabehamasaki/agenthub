@@ -1,3 +1,6 @@
+import { Notice } from "hamasakis-ui/notice";
+import { ToggleGroup } from "hamasakis-ui/toggle";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import { useDailySpends } from "../api/daily-spends";
 import {
@@ -11,16 +14,15 @@ import {
 } from "../utils/summarize";
 
 const PERIODS = [
-  { days: 7, label: "7 dias" },
-  { days: 30, label: "30 dias" },
-  { days: null, label: "Tudo" },
+  { value: "7", label: "7 dias" },
+  { value: "30", label: "30 dias" },
+  { value: "all", label: "Tudo" },
 ];
 
 function Breakdown({ title, tallies }: { title: string; tallies: Tally[] }) {
   const biggest = Math.max(1, ...tallies.map(({ tokens }) => tokens));
   return (
-    <section className="window usage-breakdown">
-      <h2 className="window-title">{title}</h2>
+    <Window title={title} className="usage-breakdown shrink-0">
       <ul>
         {tallies.map((tally) => (
           <li key={tally.key}>
@@ -37,15 +39,14 @@ function Breakdown({ title, tallies }: { title: string; tallies: Tally[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Window>
   );
 }
 
 function DailyBars({ days }: { days: Tally[] }) {
   const biggest = Math.max(1, ...days.map(({ tokens }) => tokens));
   return (
-    <section className="window">
-      <h2 className="window-title">Por dia</h2>
+    <Window title="Por dia" className="shrink-0">
       <div className="usage-days" role="img" aria-label="Tokens gastos por dia">
         {days.map((day) => (
           <span
@@ -61,7 +62,7 @@ function DailyBars({ days }: { days: Tally[] }) {
         <span>{days[0]?.key}</span>
         <span>{days.at(-1)?.key}</span>
       </p>
-    </section>
+    </Window>
   );
 }
 
@@ -77,21 +78,13 @@ export function UsageDashboard() {
     <main className="stage-scroll usage">
       <header className="usage-bar-top">
         <h1>Uso</h1>
-        <div className="usage-periods" role="group" aria-label="Período">
-          {PERIODS.map(({ days: option, label }) => (
-            <button
-              key={label}
-              type="button"
-              className="button"
-              aria-pressed={option === days}
-              onClick={() => setDays(option)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ToggleGroup
+          options={PERIODS}
+          value={days === null ? "all" : String(days)}
+          onValueChange={(value) => setDays(value === "all" ? null : Number(value))}
+        />
       </header>
-      {spends.error && <p className="error">{spends.error.message}</p>}
+      {spends.error && <Notice variant="error">{spends.error.message}</Notice>}
       {spends.data?.length === 0 && (
         <p className="usage-empty">
           Ainda não há uso neste período. Os tokens aparecem aqui depois que um guaxinim trabalhar.
