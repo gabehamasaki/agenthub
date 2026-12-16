@@ -130,6 +130,23 @@ export const areaOf = ({ feet }: Character): Area => ({
 });
 
 /**
+ * A patch with an edge between two screen pixels is blended by the canvas, so the redrawn border
+ * is never fully opaque or fully cleared and leaves a faint line at every step. Growing it to
+ * whole screen pixels makes the clear and the copy of the background cover exactly the same pixels.
+ */
+function alignToPixels(context: CanvasRenderingContext2D, { left, top, width, height }: Area): Area {
+  const { a: scale, e: offsetX, f: offsetY } = context.getTransform();
+  const first = { x: Math.floor(left * scale + offsetX), y: Math.floor(top * scale + offsetY) };
+  const last = { x: Math.ceil((left + width) * scale + offsetX), y: Math.ceil((top + height) * scale + offsetY) };
+  return {
+    left: (first.x - offsetX) / scale,
+    top: (first.y - offsetY) / scale,
+    width: (last.x - first.x) / scale,
+    height: (last.y - first.y) / scale,
+  };
+}
+
+/**
  * Draws again only around whoever changed, since the whole building costs too much to draw at
  * every frame. Without `before`, draws everything. Nothing outside `visible` is drawn.
  */
@@ -161,7 +178,7 @@ export function drawScene(
   ];
   layers.sort((a, b) => a.middle - b.middle);
   for (const area of changed) {
-    const { left, top, width, height } = area;
+    const { left, top, width, height } = alignToPixels(context, area);
     context.save();
     context.beginPath();
     context.rect(left, top, width, height);
