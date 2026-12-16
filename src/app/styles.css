@@ -56,6 +56,35 @@
   color-scheme: dark;
 }
 
+/* Pixel-art scrollbar: square thumb with a dark outline, in the window palette. Not using
+   scrollbar-color: in current Chromium it turns these ::-webkit-scrollbar rules off. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: var(--well);
+  border-left: 3px solid var(--line);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--key);
+  border: 3px solid var(--line);
+  box-shadow: inset 0 -3px 0 var(--key-shade);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--lamp);
+  box-shadow: inset 0 -3px 0 var(--lamp-shade);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--lamp-shade);
+  box-shadow: none;
+}
+
 * {
   box-sizing: border-box;
 }
