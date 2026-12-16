@@ -1,3 +1,5 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
 import type { Agent } from "../features/agents/types/agent";
 import { useAssignTask } from "../features/conversation/api/conversation";
 
@@ -11,16 +13,12 @@ export function ReadmeRequest({ projectId, ceo, onAsked }: ReadmeRequestProps) {
   const assignTask = useAssignTask(projectId, ceo.id);
 
   return (
-    <div className="form">
+    <div className="flex flex-col gap-3">
       <p>Este projeto não tem README.md. {ceo.name} pode ler a pasta e escrever um.</p>
-      {assignTask.error && (
-        <p className="error" role="alert">
-          {assignTask.error.message}
-        </p>
-      )}
-      <button
+      {assignTask.error && <Notice variant="error">{assignTask.error.message}</Notice>}
+      <Button
         type="button"
-        className="button"
+        className="self-start"
         disabled={assignTask.isPending}
         onClick={() =>
           assignTask.mutate("Escreva o README.md deste projeto. Use a skill readme.", {
@@ -29,7 +27,7 @@ export function ReadmeRequest({ projectId, ceo, onAsked }: ReadmeRequestProps) {
         }
       >
         Pedir o README a {ceo.name}
-      </button>
+      </Button>
     </div>
   );
 }
