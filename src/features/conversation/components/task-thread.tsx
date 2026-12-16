@@ -198,10 +198,10 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
                   variant={isRecommended ? "primary" : "default"}
                   disabled={!onChoose}
                   onClick={() => onChoose?.(label)}
-                  className="max-w-full text-left"
+                  className="inline-flex max-w-full items-center gap-2 text-left"
                 >
                   {label}
-                  {isRecommended && <Badge>recomendado</Badge>}
+                  {isRecommended && <span className="border-2 border-current px-1.5 text-xs font-bold uppercase">recomendado</span>}
                 </Button>
               ))}
               {onChoose && (
