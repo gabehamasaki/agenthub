@@ -8,6 +8,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.33.0] - 2026-12-16
+
+### Alterado
+
+- Ao abrir uma reunião, a tela mostra o avatar e o cargo de cada participante, e o CEO passa a ser obrigatório na reunião.
+
 ## [1.32.0] - 2026-12-16
 
 ### Adicionado
