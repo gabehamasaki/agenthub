@@ -1,6 +1,6 @@
+import { Dialog } from "hamasakis-ui/dialog";
 import { Button } from "hamasakis-ui/button";
 import { Notice } from "hamasakis-ui/notice";
-import { useEffect, useRef } from "react";
 import { Markdown } from "../../../components/markdown";
 import { type ReportedTask, useCycleReport } from "../api/cycle-report";
 import { formatCost } from "../../usage/utils/summarize";
@@ -29,19 +29,9 @@ export function CycleReport({
   onClose,
 }: CycleReportProps) {
   const report = useCycleReport(taskId);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   return (
-    <dialog
-      ref={dialog}
-      className="window cycle-report"
-      aria-label="Relatório do ciclo"
-      onClose={onClose}
-    >
-      <h2 className="window-title">Relatório do ciclo</h2>
+    <Dialog open title="Relatório do ciclo" className="w-[min(45rem,calc(100vw-2rem))]" onClose={onClose}>
       {report.data && <CycleCost tasks={report.data} />}
       {report.isPending && <p>Lendo o que foi feito…</p>}
       {report.error && <Notice variant="error">{report.error.message}</Notice>}
@@ -53,11 +43,11 @@ export function CycleReport({
         />
       ))}
       <footer className="actions">
-        <Button type="button" onClick={() => dialog.current?.close()}>
+        <Button type="button" onClick={onClose}>
           Fechar
         </Button>
       </footer>
-    </dialog>
+    </Dialog>
   );
 }
 

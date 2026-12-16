@@ -1,3 +1,4 @@
+import { Dialog } from "hamasakis-ui/dialog";
 import { Button } from "hamasakis-ui/button";
 import { Textarea } from "hamasakis-ui/form";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
@@ -243,28 +244,20 @@ interface AlertDialogProps {
 
 /** In the middle of the screen, over a dimmed backdrop: the user switches between alerts by hand. */
 function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenReport, onAnswer, onOpenConversation }: AlertDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [position, setPosition] = useState(0);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   const index = Math.min(position, alerts.length - 1);
   const alert = alerts[index];
   const hasMany = alerts.length > 1;
 
   return (
-    <dialog
-      ref={dialog}
-      className={`window work-alert-dialog${alert.kind === "stopped" ? " is-error" : ""}${alert.kind === "meeting" ? " is-meeting" : ""}`}
-      aria-label="Avisos"
-      onCancel={(event) => {
-        event.preventDefault();
-        onDismiss(alert.id);
-      }}
+    <Dialog
+      open
+      title={alert.title}
+      className={alert.kind === "meeting" ? "w-[min(35rem,calc(100vw-2.5rem))] shadow-[0_0_0_3px_#f2b84b,0_0_24px_rgb(242_184_75/45%)]!" : "w-[min(35rem,calc(100vw-2.5rem))]"}
+      onClose={() => onDismiss(alert.id)}
     >
       <section role={alert.kind === "stopped" ? "alert" : "status"} className="work-alert">
-        <h2 className="window-title">{alert.title}</h2>
         {alert.message ? (
           <div className="work-alert-message">
             <Markdown text={alert.message} onOpenDocument={onOpenDocument} />
@@ -325,7 +318,7 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
           </nav>
         )}
       </section>
-    </dialog>
+    </Dialog>
   );
 }
 
