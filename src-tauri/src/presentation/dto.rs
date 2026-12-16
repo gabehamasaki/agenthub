@@ -1624,3 +1624,42 @@ impl From<&Playbook> for PlaybookDto {
         }
     }
 }
+
+/// How a card is worked on: its autonomy and the runs it had so far, newest last.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowDto {
+    autonomy: &'static str,
+    runs: Vec<RunDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunDto {
+    id: Uuid,
+    agent_id: Uuid,
+    status: &'static str,
+    branch_name: Option<String>,
+    fix_attempts: u32,
+}
+
+impl WorkflowDto {
+    pub fn new(
+        autonomy: crate::orchestration::workflow_engine::AutonomyMode,
+        runs: Vec<crate::orchestration::workflow_engine::WorkRun>,
+    ) -> Self {
+        Self {
+            autonomy: autonomy.key(),
+            runs: runs
+                .into_iter()
+                .map(|run| RunDto {
+                    id: run.id,
+                    agent_id: run.agent_id.0,
+                    status: run.status.key(),
+                    branch_name: run.branch_name,
+                    fix_attempts: run.fix_attempts,
+                })
+                .collect(),
+        }
+    }
+}

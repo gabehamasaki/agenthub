@@ -13,6 +13,7 @@ import type {
 } from "../types/work-item";
 import { Attachments } from "./attachments";
 import { Comments } from "./comments";
+import { CardWorkflowSection } from "./card-workflow";
 import { needsParent, possibleParents } from "../utils/hierarchy";
 
 /** Radix Select cannot hold an empty value, so "none" has its own. */
@@ -70,6 +71,7 @@ export function WorkItemDialog({
             onOpen={onOpen}
             onDone={onClose}
           />
+          <CardWorkflowSection projectId={projectId} item={item} items={items} people={people} />
           <Comments workItemId={item.id} people={people} />
           <Attachments workItemId={item.id} people={people} />
         </>
