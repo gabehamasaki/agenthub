@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Dialog } from "hamasakis-ui/dialog";
 import type { Project } from "../api/projects";
 import { ProjectForm } from "./project-form";
 
@@ -8,15 +8,9 @@ interface NewProjectDialogProps {
 }
 
 export function NewProjectDialog({ onCreated, onClose }: NewProjectDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
-
   return (
-    <dialog ref={dialog} className="window new-project" aria-label="Novo projeto" onClose={onClose}>
-      <h2 className="window-title">Novo projeto</h2>
+    <Dialog open onClose={onClose} title="Novo projeto">
       <ProjectForm onCreated={onCreated} onCancel={onClose} />
-    </dialog>
+    </Dialog>
   );
 }

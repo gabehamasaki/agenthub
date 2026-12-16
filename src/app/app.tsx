@@ -1,3 +1,4 @@
+import { Window } from "hamasakis-ui/window";
 import { useCallback, useState } from "react";
 import { useCeo } from "../features/agents/api/ceo";
 import { useLiveAgents } from "../features/agents/api/live-agents";
@@ -270,11 +271,10 @@ export function App() {
         )}
         {projects.data?.length === 0 && page !== "settings" && (
           <main className="stage-scroll">
-            <section className="window welcome">
-              <h1 className="window-title">Abra sua primeira sala</h1>
+            <Window title="Abra sua primeira sala" className="welcome">
               <p>Cada projeto é uma pasta sua e vira uma sala, onde {ceo.data?.name ?? "o CEO"} já espera.</p>
               <ProjectForm onCreated={open} />
-            </section>
+            </Window>
           </main>
         )}
       </div>
