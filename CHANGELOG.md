@@ -8,6 +8,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.34.1] - 2026-12-16
+
+### Alterado
+
+- Interface: seletor de runner em cascata, aprovação de ferramentas e visualização de diff, medidores de uso (blocos e anel) e controles de zoom agora usam os componentes do kit hamasakis-ui (v0.7.1), sem mudança de comportamento.
+
 ## [1.34.0] - 2026-12-16
 
 ### Adicionado
