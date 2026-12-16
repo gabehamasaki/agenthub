@@ -186,6 +186,66 @@ impl WorkRunRepository for SqliteDatabase {
         Ok(pending)
     }
 
+    fn touch_run(&self, id: Uuid, now: i64) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "UPDATE work_runs SET last_activity_at = ?2 WHERE id = ?1",
+            params![id.to_string(), now],
+        )?;
+        Ok(())
+    }
+
+    fn active_run_count(&self, project_id: ProjectId) -> Result<usize, RepositoryError> {
+        let count: i64 = self.connection().query_row(
+            "SELECT count(*) FROM work_runs
+             WHERE project_id = ?1 AND status IN ('provisioning_workspace', 'running', 'verifying')",
+            [project_id.0.to_string()],
+            |row| row.get(0),
+        )?;
+        Ok(count as usize)
+    }
+
+    fn stalled_runs(
+        &self,
+        project_id: ProjectId,
+        quiet_since: i64,
+    ) -> Result<Vec<WorkRun>, RepositoryError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!(
+            "{SELECT_RUNS}
+             WHERE project_id = ?1 AND status = 'running' AND last_activity_at < ?2"
+        ))?;
+        let runs = statement
+            .query_map(params![project_id.0.to_string(), quiet_since], read_run)?
+            .collect::<Result<_, _>>()?;
+        Ok(runs)
+    }
+
+    fn queue_for_merge(&self, id: Uuid, now: i64) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "UPDATE work_runs SET status = 'merge_queued', queued_for_merge_at = ?2 WHERE id = ?1",
+            params![id.to_string(), now],
+        )?;
+        Ok(())
+    }
+
+    fn next_in_merge_queue(
+        &self,
+        project_id: ProjectId,
+    ) -> Result<Option<WorkRun>, RepositoryError> {
+        Ok(self
+            .connection()
+            .query_row(
+                &format!(
+                    "{SELECT_RUNS}
+                     WHERE project_id = ?1 AND status = 'merge_queued'
+                     ORDER BY queued_for_merge_at, id LIMIT 1"
+                ),
+                [project_id.0.to_string()],
+                read_run,
+            )
+            .optional()?)
+    }
+
     fn protected_paths(&self, project_id: ProjectId) -> Result<Vec<String>, RepositoryError> {
         let json: Option<String> = self
             .connection()

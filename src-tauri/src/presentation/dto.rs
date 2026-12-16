@@ -45,6 +45,7 @@ use crate::{
         git_changes::{ChangeKind, ChangedFile, FileDiff},
         voice::DownloadProgress,
     },
+    orchestration::dependency_graph::Dependency,
 };
 
 #[derive(Serialize)]
@@ -1575,6 +1576,22 @@ impl From<GodotStatus> for GodotStatusDto {
             executable_path: status.executable_path,
             version: status.version,
             problem: status.problem,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DependencyDto {
+    item_id: Uuid,
+    depends_on_id: Uuid,
+}
+
+impl From<Dependency> for DependencyDto {
+    fn from(dependency: Dependency) -> Self {
+        Self {
+            item_id: dependency.item.0,
+            depends_on_id: dependency.depends_on.0,
         }
     }
 }

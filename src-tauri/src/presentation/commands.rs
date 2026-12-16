@@ -10,12 +10,12 @@ use uuid::Uuid;
 use super::{
     dto::{
         AgentDto, AgentInput, ApprovalRequestDto, AttachmentDto, ChangedFileDto, CliExtensionsDto,
-        CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DownloadProgressDto,
-        EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto, MeetingDto,
-        MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto, ProjectSkillDto,
-        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto,
-        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DependencyDto,
+        DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto,
+        MeetingDto, MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto,
+        NewMemberInput, PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto,
+        ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
+        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -66,8 +66,14 @@ use crate::{
         voice::{DownloadProgress, VoiceKit, VoicePart},
     },
     orchestration::{
-        sandbox::SandboxRepository, workflow_engine::WorkRunRepository,
-        workspace_manager::protected_changes,
+        dependency_graph::{Dependency, DependencyRepository, add_dependency},
+        merge_queue::{MergeOutcome, MergeSettings, advance_merge_queue},
+        sandbox::SandboxRepository,
+        verification_runner::GateRepository,
+        workflow_engine::{
+            AutonomyMode, Reopen, WorkRunRepository, WorkflowEngine, WorkflowSettings,
+        },
+        workspace_manager::{WorkspaceManager, protected_changes, shared_env},
     },
 };
 
@@ -1447,4 +1453,139 @@ pub async fn close_meeting(
         tasks: &*runner,
     };
     Ok(meetings.close_meeting(MeetingId(meeting_id))?)
+}
+
+/// Every "waits for" edge of the project's board.
+#[tauri::command(async)]
+pub fn list_work_item_dependencies(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Vec<DependencyDto>, CommandError> {
+    let edges = database.dependencies_of_project(ProjectId(project_id))?;
+    Ok(edges.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command(async)]
+pub fn add_work_item_dependency(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    item_id: Uuid,
+    depends_on_id: Uuid,
+) -> Result<(), CommandError> {
+    let edge = Dependency {
+        item: WorkItemId(item_id),
+        depends_on: WorkItemId(depends_on_id),
+    };
+    Ok(add_dependency(&**database, ProjectId(project_id), edge)?)
+}
+
+#[tauri::command(async)]
+pub fn remove_work_item_dependency(
+    database: State<'_, Arc<SqliteDatabase>>,
+    item_id: Uuid,
+    depends_on_id: Uuid,
+) -> Result<(), CommandError> {
+    let edge = Dependency {
+        item: WorkItemId(item_id),
+        depends_on: WorkItemId(depends_on_id),
+    };
+    Ok(database.delete_dependency(edge)?)
+}
+
+#[tauri::command(async)]
+pub fn set_work_item_autonomy(
+    database: State<'_, Arc<SqliteDatabase>>,
+    item_id: Uuid,
+    mode: String,
+) -> Result<(), CommandError> {
+    let mode =
+        AutonomyMode::from_key(&mode).ok_or_else(|| CommandError::invalid_autonomy_mode(&mode))?;
+    Ok(database.set_autonomy(WorkItemId(item_id), mode)?)
+}
+
+#[tauri::command(async)]
+pub fn read_auto_merge(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<bool, CommandError> {
+    Ok(database.auto_merge_enabled(ProjectId(project_id))?)
+}
+
+#[tauri::command(async)]
+pub fn save_auto_merge(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    enabled: bool,
+) -> Result<(), CommandError> {
+    Ok(database.set_auto_merge_enabled(ProjectId(project_id), enabled)?)
+}
+
+/// Brings a failed run back: in the same worktree, or in a new one.
+#[tauri::command(async)]
+pub fn reopen_run(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+    run_id: Uuid,
+    fresh_worktree: bool,
+) -> Result<(), CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    let how = if fresh_worktree {
+        Reopen::FreshWorktree
+    } else {
+        Reopen::SameWorktree
+    };
+    let workspaces = WorkspaceManager::default();
+    let engine = WorkflowEngine {
+        repository: &**database,
+        workspaces: &workspaces,
+    };
+    engine.reopen(project.path(), run_id, how, unix_now())?;
+    Ok(())
+}
+
+/// The person approves a run that waited for review: it joins the merge queue.
+#[tauri::command(async)]
+pub fn approve_run_merge(
+    database: State<'_, Arc<SqliteDatabase>>,
+    run_id: Uuid,
+) -> Result<(), CommandError> {
+    let workspaces = WorkspaceManager::default();
+    let engine = WorkflowEngine {
+        repository: &**database,
+        workspaces: &workspaces,
+    };
+    Ok(engine.approve_merge(run_id, unix_now())?)
+}
+
+/// Merges the next run of the queue. Says why when it did not merge anything.
+#[tauri::command]
+pub async fn advance_project_merge_queue(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<String, CommandError> {
+    let project = ProjectRepository::find(&**database, ProjectId(project_id))?
+        .ok_or_else(CommandError::project_not_found)?;
+    let workspaces = WorkspaceManager::default();
+    let settings = MergeSettings {
+        project_id: project.id(),
+        project_root: project.path(),
+        gates: database.project_gates(project.id())?,
+        env: shared_env(project.path()),
+    };
+    let outcome = advance_merge_queue(&**database, &workspaces, settings).await?;
+    Ok(match outcome {
+        MergeOutcome::Idle => "idle",
+        MergeOutcome::Merged => "merged",
+        MergeOutcome::Conflict { .. } => "conflict",
+        MergeOutcome::GateFailed { .. } => "gateFailed",
+        MergeOutcome::Blocked { .. } => "blocked",
+    }
+    .to_owned())
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs() as i64)
 }

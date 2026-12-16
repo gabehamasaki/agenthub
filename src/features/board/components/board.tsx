@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
-import { useWorkItems } from "../api/work-items";
-import type { Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
+import { useDependencies, useWorkItems } from "../api/work-items";
+import type { Dependency, Person, WorkItem, WorkItemKind, WorkItemStatus } from "../types/work-item";
+import { blockersOf } from "../utils/dependencies";
 import { epicOf, epicProgress, subtaskProgress } from "../utils/hierarchy";
 import { Assignee } from "./assignee";
 import { HierarchyView } from "./hierarchy-view";
@@ -41,6 +42,7 @@ type Opened = string | "new" | null;
 
 export function Board({ projectId, people }: BoardProps) {
   const items = useWorkItems(projectId);
+  const dependencies = useDependencies(projectId).data ?? [];
   const [kind, setKind] = useState<WorkItemKind | "">("");
   const [assignee, setAssignee] = useState("");
   const [view, setView] = useState<View>("columns");
@@ -105,12 +107,12 @@ export function Board({ projectId, people }: BoardProps) {
       {view === "hierarchy" && <HierarchyView items={all} people={people} onOpen={setOpened} />}
       {view === "backlog" && (
         <CardList cards={shown.filter(({ status }) => status === "backlog")} empty="O backlog está vazio.">
-          {(item) => <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />}
+          {(item) => <Card item={item} items={all} dependencies={dependencies} people={people} onOpen={() => setOpened(item.id)} />}
         </CardList>
       )}
       {view === "epics" && (
         <CardList cards={all.filter(({ kind }) => kind === "epic")} empty="Nenhum épico ainda.">
-          {(item) => <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />}
+          {(item) => <Card item={item} items={all} dependencies={dependencies} people={people} onOpen={() => setOpened(item.id)} />}
         </CardList>
       )}
       {view === "columns" && (
@@ -125,7 +127,7 @@ export function Board({ projectId, people }: BoardProps) {
                 <ul>
                   {cards.map((item) => (
                     <li key={item.id}>
-                      <Card item={item} items={all} people={people} onOpen={() => setOpened(item.id)} />
+                      <Card item={item} items={all} dependencies={dependencies} people={people} onOpen={() => setOpened(item.id)} />
                     </li>
                   ))}
                 </ul>
@@ -169,6 +171,7 @@ function CardList({ cards, empty, children }: CardListProps) {
 interface CardProps {
   item: WorkItem;
   items: WorkItem[];
+  dependencies: Dependency[];
   people: Person[];
   onOpen: () => void;
 }
@@ -181,7 +184,7 @@ const KIND_ICONS: Record<WorkItemKind, string> = {
   bug: "!",
 };
 
-function Card({ item, items, people, onOpen }: CardProps) {
+function Card({ item, items, dependencies, people, onOpen }: CardProps) {
   const epic = epicOf(item, items);
   const parent = items.find(({ id }) => id === item.parentId);
   const assignee = people.find(({ id }) => id === item.assigneeId);
@@ -189,6 +192,7 @@ function Card({ item, items, people, onOpen }: CardProps) {
   const creator = item.reporterId ? (nameOf(item.reporterId) ?? "alguém que saiu do time") : "você";
   const { subtasks, done, total } = subtaskProgress(item, items);
   const progress = item.kind === "epic" ? epicProgress(item, items) : null;
+  const blockers = blockersOf(item, dependencies, items);
   return (
     <button type="button" className="work-card" data-kind={item.kind} onClick={onOpen}>
       <span className="work-head">
@@ -204,6 +208,11 @@ function Card({ item, items, people, onOpen }: CardProps) {
         <span className="epic-chip" style={epicStyle(epic)}>
           {epic.title}
         </span>
+      )}
+      {blockers.length > 0 && (
+        <small className="work-blocked">
+          Bloqueado por {blockers.map(({ number }) => `#${number}`).join(", ")}
+        </small>
       )}
       {parent && parent !== epic && (
         <small>

@@ -3245,6 +3245,11 @@ dialog.window:not([open]) {
   color: var(--soft);
 }
 
+.work-blocked {
+  color: var(--soft);
+  font-weight: 600;
+}
+
 .subtask-list progress {
   width: 100%;
   height: 6px;
