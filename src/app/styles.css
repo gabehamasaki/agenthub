@@ -4845,9 +4845,24 @@ button.note-link {
 }
 
 .meeting-form {
+  width: calc(100% - 28px);
   min-width: 320px;
-  max-width: 560px;
+  max-width: 720px;
   margin: 14px;
+}
+
+.meeting-invites ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-invites legend small {
+  margin-left: 8px;
+  color: var(--soft);
 }
 
 .meeting-form .meeting-guest {
@@ -4855,11 +4870,28 @@ button.note-link {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-left: 5px solid var(--who, var(--line));
+  background: var(--well);
+  cursor: pointer;
+}
+
+.meeting-form .meeting-guest[data-locked="true"] {
+  background: var(--bar);
+  cursor: default;
 }
 
 .meeting-form .meeting-guest input {
   width: auto;
+}
+
+.meeting-guest-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .comments {
