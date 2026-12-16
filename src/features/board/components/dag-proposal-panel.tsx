@@ -17,7 +17,7 @@ interface DagProposalPanelProps {
 /** Radix Select cannot hold an empty value, so "no assignee" has its own. */
 const NONE = "none";
 
-const AUTONOMY_LABELS: Record<NonNullable<DagNode["autonomy"]>, string> = {
+export const AUTONOMY_LABELS: Record<NonNullable<DagNode["autonomy"]>, string> = {
   ask: "Só responde",
   plan: "Planeja antes",
   supervised: "Supervisionado",

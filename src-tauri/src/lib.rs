@@ -174,6 +174,7 @@ pub fn run() {
             commands::add_work_item_dependency,
             commands::remove_work_item_dependency,
             commands::set_work_item_autonomy,
+            commands::read_work_item_workflow,
             commands::read_workflow_enabled,
             commands::save_workflow_enabled,
             commands::read_auto_merge,

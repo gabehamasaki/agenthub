@@ -4457,3 +4457,32 @@ button.note-link {
 .command-palette .palette-chosen {
   margin: 0 0 8px;
 }
+
+.card-workflow {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 2px solid var(--line);
+}
+
+.workflow-list {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--well);
+}
+
+.workflow-list li > span {
+  flex: 1;
+  min-width: 0;
+}

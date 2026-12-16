@@ -16,7 +16,7 @@ use super::{
         NewMemberInput, PermissionsDto, PlanLimitDto, PlaybookDto, PluginDto, ProjectBriefDto,
         ProjectDto, ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto,
         ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
-        WorkItemEditInput,
+        WorkItemEditInput, WorkflowDto,
     },
     error::CommandError,
     events::TauriEvents,
@@ -1535,6 +1535,18 @@ pub fn set_work_item_autonomy(
     let mode =
         AutonomyMode::from_key(&mode).ok_or_else(|| CommandError::invalid_autonomy_mode(&mode))?;
     Ok(database.set_autonomy(WorkItemId(item_id), mode)?)
+}
+
+#[tauri::command(async)]
+pub fn read_work_item_workflow(
+    database: State<'_, Arc<SqliteDatabase>>,
+    item_id: Uuid,
+) -> Result<WorkflowDto, CommandError> {
+    let item = WorkItemId(item_id);
+    Ok(WorkflowDto::new(
+        database.autonomy_of(item)?,
+        database.runs_of_item(item)?,
+    ))
 }
 
 #[tauri::command(async)]

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { callCommand } from "../../../lib/tauri";
 import { useListEvents } from "../../../lib/use-list-events";
-import type { Attachment, Comment, DagProposal, Dependency, Playbook, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
+import type { Attachment, Autonomy, CardWorkflow, Comment, DagProposal, Dependency, Playbook, WorkItem, WorkItemDraft, WorkItemEdit } from "../types/work-item";
 
 export const workItemsKey = (projectId: string) => ["workItems", projectId];
 const workItemsKeyOf = (item: WorkItem) => workItemsKey(item.projectId);
@@ -148,4 +148,50 @@ export function useRunPlaybook(projectId: string) {
       void queryClient.invalidateQueries({ queryKey: ["dependencies", projectId] });
     },
   });
+}
+
+const workflowKey = (itemId: string) => ["cardWorkflow", itemId];
+
+export function useCardWorkflow(itemId: string) {
+  return useQuery({
+    queryKey: workflowKey(itemId),
+    queryFn: () => callCommand<CardWorkflow>("read_work_item_workflow", { itemId }),
+    refetchInterval: 3000,
+  });
+}
+
+export function useSetAutonomy(itemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (mode: Autonomy) => callCommand<null>("set_work_item_autonomy", { itemId, mode }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workflowKey(itemId) }),
+  });
+}
+
+export function useChangeDependency(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: { itemId: string; dependsOnId: string; add: boolean }) =>
+      callCommand<null>(change.add ? "add_work_item_dependency" : "remove_work_item_dependency", {
+        projectId,
+        itemId: change.itemId,
+        dependsOnId: change.dependsOnId,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["dependencies", projectId] }),
+  });
+}
+
+export function useRunActions(projectId: string, itemId: string) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: workflowKey(itemId) });
+  const approve = useMutation({
+    mutationFn: (runId: string) => callCommand<null>("approve_run_merge", { runId }),
+    onSuccess: refresh,
+  });
+  const reopen = useMutation({
+    mutationFn: (run: { runId: string; freshWorktree: boolean }) =>
+      callCommand<null>("reopen_run", { projectId, ...run }),
+    onSuccess: refresh,
+  });
+  return { approve, reopen };
 }

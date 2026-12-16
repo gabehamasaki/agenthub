@@ -90,3 +90,19 @@ export interface Playbook {
   title: string;
   steps: number;
 }
+
+export type Autonomy = "ask" | "plan" | "supervised" | "autonomous";
+
+export interface WorkRun {
+  id: string;
+  agentId: string;
+  status: string;
+  branchName: string | null;
+  fixAttempts: number;
+}
+
+/** How a card is worked on: its autonomy and the runs it had so far, newest last. */
+export interface CardWorkflow {
+  autonomy: Autonomy;
+  runs: WorkRun[];
+}
