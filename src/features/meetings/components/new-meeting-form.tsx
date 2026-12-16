@@ -1,3 +1,7 @@
+import { Button } from "hamasakis-ui/button";
+import { Checkbox } from "hamasakis-ui/checkbox";
+import { Field, Form, Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { useOpenMeeting } from "../api/meetings";
 import type { Meeting, Person } from "../types/meeting";
@@ -23,17 +27,16 @@ export function NewMeetingForm({ projectId, people, onOpened }: NewMeetingFormPr
   }
 
   return (
-    <form
-      className="form meeting-form"
+    <Form
+      className="meeting-form"
       onSubmit={(event) => {
         event.preventDefault();
         open.mutate({ topic, participantIds: invited.map(({ id }) => id) }, { onSuccess: onOpened });
       }}
     >
-      <label>
-        Pauta
-        <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="O que vamos decidir?" />
-      </label>
+      <Field label="Pauta">
+        <Input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="O que vamos decidir?" />
+      </Field>
       <fieldset className="meeting-invites">
         <legend>
           Quem participa <small>{invited.length} de {people.length}</small>
@@ -42,11 +45,10 @@ export function NewMeetingForm({ projectId, people, onOpened }: NewMeetingFormPr
           {ordered.map((person) => (
             <li key={person.id} style={colorOf(person.id)}>
               <label className="meeting-guest" data-locked={person.isCeo}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={person.isCeo || !left.has(person.id)}
                   disabled={person.isCeo}
-                  onChange={() => toggle(person.id)}
+                  onCheckedChange={() => toggle(person.id)}
                 />
                 <Avatar person={person} />
                 <span className="meeting-guest-name">
@@ -59,10 +61,10 @@ export function NewMeetingForm({ projectId, people, onOpened }: NewMeetingFormPr
           ))}
         </ul>
       </fieldset>
-      {open.error && <p className="error">{open.error.message}</p>}
-      <button type="submit" className="button" disabled={open.isPending}>
+      {open.error && <Notice variant="error">{open.error.message}</Notice>}
+      <Button type="submit" variant="primary" className="self-start" disabled={open.isPending}>
         Abrir reunião
-      </button>
-    </form>
+      </Button>
+    </Form>
   );
 }
