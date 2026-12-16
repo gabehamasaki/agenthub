@@ -1,3 +1,5 @@
+import { listen } from "@tauri-apps/api/event";
+import { useEffect } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { playSound } from "../../../lib/sounds";
 import { callCommand } from "../../../lib/tauri";
@@ -6,6 +8,7 @@ import type { Entry, Task } from "../types/conversation";
 
 const tasksKey = (projectId: string, agentId: string) => ["tasks", projectId, agentId];
 const entriesKey = (projectId: string, agentId: string) => ["entries", projectId, agentId];
+const archivedKey = (kind: "tasks" | "entries", projectId: string, agentId: string) => [kind, projectId, agentId, "archived"];
 const tasksKeyOf = (task: Task) => tasksKey(task.projectId, task.assigneeId);
 const entriesKeyOf = (entry: Entry) => entriesKey(entry.projectId, entry.agentId);
 
@@ -13,12 +16,40 @@ const entriesKeyOf = (entry: Entry) => entriesKey(entry.projectId, entry.agentId
 export function useConversationEvents() {
   useListEvents<Task>("task-changed", tasksKeyOf);
   useListEvents<Entry>("entry-changed", entriesKeyOf);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    // The chat was renewed in the background: what was on screen moved to the history.
+    const listening = listen<{ projectId: string; agentId: string }>("chat-archived", ({ payload }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: tasksKey(payload.projectId, payload.agentId) }),
+        queryClient.invalidateQueries({ queryKey: entriesKey(payload.projectId, payload.agentId) }),
+      ]),
+    );
+    return () => {
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [queryClient]);
 }
 
 export function useTasks(projectId: string, agentId: string) {
   return useQuery({
     queryKey: tasksKey(projectId, agentId),
     queryFn: () => callCommand<Task[]>("list_tasks", { projectId, agentId }),
+  });
+}
+
+/** Conversations the agent left behind when its chat was renewed. They are only read. */
+export function useArchivedTasks(projectId: string, agentId: string) {
+  return useQuery({
+    queryKey: archivedKey("tasks", projectId, agentId),
+    queryFn: () => callCommand<Task[]>("list_tasks", { projectId, agentId, archived: true }),
+  });
+}
+
+export function useArchivedEntries(projectId: string, agentId: string) {
+  return useQuery({
+    queryKey: archivedKey("entries", projectId, agentId),
+    queryFn: () => callCommand<Entry[]>("list_entries", { projectId, agentId, archived: true }),
   });
 }
 
@@ -63,7 +94,11 @@ export function useRenewChat(projectId: string, agentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => callCommand<boolean>("renew_agent_chat", { projectId, agentId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: entriesKey(projectId, agentId) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: tasksKey(projectId, agentId) }),
+        queryClient.invalidateQueries({ queryKey: entriesKey(projectId, agentId) }),
+      ]),
   });
 }
 

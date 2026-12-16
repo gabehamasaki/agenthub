@@ -1539,6 +1539,22 @@ async fn an_idle_agent_with_a_heavy_chat_swaps_it_for_a_note() {
 }
 
 #[tokio::test]
+async fn renewing_an_idle_chat_empties_it_and_keeps_the_old_one_as_history() {
+    let office = Office::open();
+    let seat = office.seat(&office.zeca);
+    let task = office.assign(&office.zeca, "half full chat");
+    office.until_idle().await;
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 1);
+
+    assert!(office.db.tasks_shown(seat, false).unwrap().is_empty());
+    assert!(office.db.entries_shown(seat, false).unwrap().is_empty());
+    let history = office.db.tasks_shown(seat, true).unwrap();
+    assert_eq!(history.iter().map(|task| task.id()).collect::<Vec<_>>(), [task]);
+    assert!(!office.db.entries_shown(seat, true).unwrap().is_empty());
+    assert!(office.db.latest_handoff(seat).unwrap().is_some());
+}
+
+#[tokio::test]
 async fn a_chat_that_is_not_heavy_is_kept_when_idle() {
     let office = Office::open();
     office.assign(&office.zeca, "plan");

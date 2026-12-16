@@ -13,6 +13,17 @@ use crate::domain::{
 /// Tasks the user can still see: those after the last time the chat was cleared, or still open.
 pub(super) const VISIBLE_SINCE_CLEAR: &str = "(task.created_at >= COALESCE((SELECT cleared_at FROM chat_clears WHERE project_id = task.project_id AND agent_id = task.assignee_id), '') OR task.status IN ('queued', 'running', 'waiting'))";
 
+const OPEN_TASK: &str = "task.status IN ('queued', 'running', 'waiting')";
+const RENEWED_AT: &str = "COALESCE((SELECT renewed_at FROM chat_renewals WHERE project_id = task.project_id AND agent_id = task.assignee_id), '')";
+
+/// Which tasks the chat on screen shows (open ones always stay) and which the history shows.
+pub(super) fn shown_filter(archived: bool) -> String {
+    match archived {
+        true => format!("{VISIBLE_SINCE_CLEAR} AND task.created_at < {RENEWED_AT} AND NOT {OPEN_TASK}"),
+        false => format!("{VISIBLE_SINCE_CLEAR} AND (task.created_at >= {RENEWED_AT} OR {OPEN_TASK})"),
+    }
+}
+
 const SELECT_TASKS: &str = "
     SELECT task.id, task.project_id, task.assignee_id, task.description, task.status,
            task.failure_code, task.failure_detail, origin.id, origin.assignee_id,
@@ -70,6 +81,16 @@ impl TaskRepository for SqliteDatabase {
     fn tasks_of(&self, seat: Seat) -> Result<Vec<Task>, RepositoryError> {
         let connection = self.connection();
         let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND {VISIBLE_SINCE_CLEAR} ORDER BY task.rowid"))?;
+        let tasks = statement
+            .query_map(seat_params(seat), read_task)?
+            .collect::<Result<_, _>>()?;
+        Ok(tasks)
+    }
+
+    fn tasks_shown(&self, seat: Seat, archived: bool) -> Result<Vec<Task>, RepositoryError> {
+        let filter = shown_filter(archived);
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!("{SELECT_TASKS} WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND {filter} ORDER BY task.rowid"))?;
         let tasks = statement
             .query_map(seat_params(seat), read_task)?
             .collect::<Result<_, _>>()?;

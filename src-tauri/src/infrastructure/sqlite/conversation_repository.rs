@@ -2,7 +2,7 @@ use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    SqliteDatabase, invalid_column, parse_uuid, seat_params, task_repository::VISIBLE_SINCE_CLEAR,
+    SqliteDatabase, invalid_column, parse_uuid, seat_params, task_repository::{VISIBLE_SINCE_CLEAR, shown_filter},
 };
 use crate::domain::{
     conversation::{
@@ -74,6 +74,23 @@ impl ConversationRepository for SqliteDatabase {
              JOIN tasks AS task ON task.id = entry.task_id
              WHERE task.project_id = ?1 AND task.assignee_id = ?2
                    AND {VISIBLE_SINCE_CLEAR}
+             ORDER BY entry.rowid"
+        ))?;
+        let entries = statement
+            .query_map(seat_params(seat), read_entry)?
+            .collect::<Result<_, _>>()?;
+        Ok(entries)
+    }
+
+    fn entries_shown(&self, seat: Seat, archived: bool) -> Result<Vec<Entry>, RepositoryError> {
+        let filter = shown_filter(archived);
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!(
+            "SELECT entry.id, entry.task_id, entry.kind, entry.content, entry.tool_status,
+                    entry.tool_kind, entry.tool_changes
+             FROM conversation_entries AS entry
+             JOIN tasks AS task ON task.id = entry.task_id
+             WHERE task.project_id = ?1 AND task.assignee_id = ?2 AND {filter}
              ORDER BY entry.rowid"
         ))?;
         let entries = statement
