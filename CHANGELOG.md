@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- As abas do painel do agente (Conversa, Histórico, Perfil) e os botões "Apagar a conversa?" e "Permitir tudo neste projeto" usam `Tabs` e `Button` do hamasakis-ui.
 - A aba Skills e plugins, o uso do plano e a oferta de download das vozes usam `Window`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
 - O pedido de aprovação e o relatório do ciclo usam `Button`, `Textarea` e `Notice` do hamasakis-ui.
 - Os ajustes do projeto (permissões, renovação de contexto, retomada após o limite e repasse do CEO) usam `RadioGroup`, `Checkbox`, `Select`, `Field`, `Button` e `Notice` do hamasakis-ui.

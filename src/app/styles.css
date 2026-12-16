@@ -407,24 +407,6 @@ ul {
   flex-wrap: nowrap;
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-  padding-block: 4px;
-}
-
-.tabs button {
-  padding: 4px 10px;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.tabs button[aria-pressed="true"] {
-  background: var(--bar);
-  font-weight: 700;
-}
-
 .conversation {
   display: flex;
   flex: 1;
@@ -2712,7 +2694,7 @@ dialog.window:not([open]) {
   gap: 12px;
 }
 
-.panel-actions button,
+.panel-actions button[data-resize],
 .close {
   padding: 0;
   border: 0;
@@ -2721,7 +2703,7 @@ dialog.window:not([open]) {
   cursor: pointer;
 }
 
-.panel-actions button:hover {
+.panel-actions button[data-resize]:hover {
   text-decoration: underline;
 }
 
