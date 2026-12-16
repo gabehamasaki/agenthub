@@ -33,6 +33,8 @@ pub enum MeetingsError {
     ProjectNotFound,
     #[error("a participant is not in the company anymore")]
     AgentNotFound,
+    #[error("the minutes are already being written")]
+    MinutesInProgress,
     #[error("the CEO is not in the company yet")]
     NoCeo,
     #[error("the message cannot be blank")]
@@ -208,6 +210,9 @@ where
     /// The owner wants to end: the CEO writes the minutes for him to approve.
     pub fn request_minutes(&self, id: MeetingId) -> Result<(), MeetingsError> {
         let meeting = self.find_open(id)?;
+        if self.store.is_writing_minutes(id)? {
+            return Err(MeetingsError::MinutesInProgress);
+        }
         let seat = self.ceo_seat(&meeting)?;
         let transcript = self.describe_transcript(&meeting, seat.agent_id)?;
         let request = prompts::render(

@@ -12,7 +12,7 @@ use agenthub_lib::{
         create_project::create_project,
         describe_project::describe_project,
         hub::Delegation,
-        meetings::Meetings,
+        meetings::{Meetings, MeetingsError},
         ports::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -33,7 +33,7 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
-        meeting::{MeetingId, Speaker},
+        meeting::{MeetingId, MeetingTaskKind, Speaker},
         memory::{Memory, MemoryPush},
         project::{Permissions, Project, ProjectId},
         repositories::{
@@ -1718,4 +1718,35 @@ async fn directors_speak_one_at_a_time_and_see_what_came_before() {
         .find(|prompt| prompt.contains("sua vez de falar") && prompt.contains("Duda"))
         .unwrap();
     assert!(duda_turn.contains("Zeca (Dev): Vou testar."));
+}
+
+#[tokio::test]
+async fn the_minutes_cannot_be_asked_again_while_they_are_being_written() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Cacau".into(), Provider::Claude, None).unwrap();
+    let meetings = Meetings {
+        store: &*office.db,
+        tasks: &office.runner,
+    };
+    let meeting = meetings
+        .open(office.project.id(), "Combate", vec![ceo.id()])
+        .unwrap();
+    let writing = office
+        .runner
+        .assign_task(Seat::of(&ceo, &office.project), "wait")
+        .unwrap();
+    office
+        .db
+        .link_meeting_task(meeting.id(), writing.id(), MeetingTaskKind::Minutes)
+        .unwrap();
+
+    assert!(office.db.is_writing_minutes(meeting.id()).unwrap());
+    assert!(matches!(
+        meetings.request_minutes(meeting.id()),
+        Err(MeetingsError::MinutesInProgress)
+    ));
+
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+    assert!(!office.db.is_writing_minutes(meeting.id()).unwrap());
 }

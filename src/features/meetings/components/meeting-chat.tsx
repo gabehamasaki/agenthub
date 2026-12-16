@@ -144,10 +144,10 @@ export function MeetingChat({ meeting, projectId, people, onOpenDocument }: Meet
             <button
               type="button"
               className="button"
-              disabled={requestMinutes.isPending}
+              disabled={requestMinutes.isPending || meeting.writingMinutes}
               onClick={() => requestMinutes.mutate({})}
             >
-              Encerrar e pedir a ata
+              {requestMinutes.isPending || meeting.writingMinutes ? "Gerando a ata…" : "Encerrar e pedir a ata"}
             </button>
             {!meeting.minutes && (
               <button type="button" className="button" disabled={close.isPending} onClick={() => close.mutate({})}>

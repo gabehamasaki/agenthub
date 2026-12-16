@@ -6,6 +6,8 @@ export interface Meeting {
   round: number;
   /** A draft while the meeting is open, the approved ones once it is closed. */
   minutes: string | null;
+  /** The CEO is still writing the minutes. */
+  writingMinutes: boolean;
   participantIds: string[];
 }
 

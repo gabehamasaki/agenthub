@@ -131,6 +131,18 @@ impl MeetingRepository for SqliteDatabase {
             .optional()?)
     }
 
+    fn is_writing_minutes(&self, id: MeetingId) -> Result<bool, RepositoryError> {
+        Ok(self.connection().query_row(
+            "SELECT EXISTS (
+                 SELECT 1 FROM meeting_round_tasks link
+                 JOIN tasks task ON task.id = link.task_id
+                 WHERE link.meeting_id = ?1 AND link.kind = 'minutes'
+                   AND task.status IN ('queued', 'running', 'waiting'))",
+            [id.0.to_string()],
+            |row| row.get(0),
+        )?)
+    }
+
     fn save_speaking_order(
         &self,
         id: MeetingId,
