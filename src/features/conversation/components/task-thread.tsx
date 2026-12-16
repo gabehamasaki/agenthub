@@ -1,4 +1,6 @@
 import { Message } from "hamasakis-ui/chat/message";
+import { Badge } from "hamasakis-ui/badge";
+import { Button } from "hamasakis-ui/button";
 import { Notice } from "hamasakis-ui/notice";
 import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
@@ -40,17 +42,10 @@ function RequestCard({
 }) {
   const card = CARD_LINE.exec(description);
   return (
-    <section className="request" aria-label={`Pedido de ${from}`}>
-      <header>
-        <strong>Pedido de {from}</strong>
-        {card && (
-          <span className="request-card">
-            card #{card[1]} · {card[2]}
-          </span>
-        )}
-      </header>
+    <Message role="assistant" author={`Pedido de ${from}`}>
+      {card && <Badge className="self-start">card #{card[1]} · {card[2]}</Badge>}
       <p>{card ? description.slice(0, card.index) : description}</p>
-    </section>
+    </Message>
   );
 }
 
@@ -197,16 +192,17 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
               aria-label="Respostas sugeridas"
             >
               {choices.map(({ label, isRecommended }) => (
-                <button
+                <Button
                   key={label}
-                  type="button"
-                  className={isRecommended ? "button primary" : "button"}
+                  size="sm"
+                  variant={isRecommended ? "primary" : "default"}
                   disabled={!onChoose}
                   onClick={() => onChoose?.(label)}
+                  className="max-w-full text-left"
                 >
                   {label}
-                  {isRecommended && <small>recomendado</small>}
-                </button>
+                  {isRecommended && <Badge>recomendado</Badge>}
+                </Button>
               ))}
               {onChoose && (
                 <small>Ou responda com as suas palavras, abaixo.</small>
