@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.33.1] - 2026-12-16
+
 ### Alterado
 
 - As barras de rolagem do app agora seguem o visual pixel-art, com polegar quadrado e contorno escuro, em vez da barra padrão do Windows.
