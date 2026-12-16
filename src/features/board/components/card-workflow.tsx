@@ -110,7 +110,7 @@ export function CardWorkflowSection({ projectId, item, items, people }: CardWork
                     {" · "}
                     {people.find(({ id }) => id === run.agentId)?.name ?? "alguém que saiu do time"}
                     {run.branchName && ` · ${run.branchName}`}
-                    {run.fixAttempts > 0 && ` · ${run.fixAttempts} correções`}
+                    {run.fixAttempts > 0 && ` · ${run.fixAttempts} ${run.fixAttempts === 1 ? "correção" : "correções"}`}
                   </small>
                 </span>
                 {run.status === "awaiting_review" && (

@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Dialog do card ganhou a seção "Fluxo": autonomia (só responde, planeja, supervisionado, autônomo), do que o card espera (adicionar e tirar dependências) e as execuções, com "Aprovar merge" para o que espera revisão e "Reabrir" / "Do zero" para o que falhou ou deu conflito.
 - Ferramenta `handoff_assist`: um colega faz uma parte pequena do trabalho dentro da worktree do run de quem pediu. Antes salva um checkpoint e, em cards supervisionados, pede a sua aprovação; em modo Ask ou sem worktree é recusado. O gasto vai para a tarefa de quem pediu (#181).
 - Proposta de grafo de cards: o CEO propõe vários cards que dependem uns dos outros (ferramenta `propose_dag`, skill `dag_proposal`) e o quadro avisa com um botão "Revisar", que abre um diálogo para ajustar títulos, responsável e autonomia de cada card, tirar cards e criar tudo de uma vez, com as dependências. Nada vira card antes da sua aprovação (#180).
 - `report_back` validado: aceita `summary`, `filesTouched`, `decisionsMade`, `openQuestions`, `verificationStatus` e `nextStepAcceptanceCriteria` além dos campos de antes, e um relatório inválido volta ao agente com a lista do que corrigir (#180).
