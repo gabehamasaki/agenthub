@@ -1,3 +1,7 @@
+import { Button } from "hamasakis-ui/button";
+import { Field } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { Select } from "hamasakis-ui/select";
 import { type Project, useRenewIdleChats, useSetIdleRenewalPercent } from "../api/projects";
 
 const CHOICES = [
@@ -13,38 +17,28 @@ export function IdleRenewal({ project }: { project: Project }) {
   const renew = useRenewIdleChats(project.id);
 
   return (
-    <div className="form trust">
-      <label>
-        <span>
-          Renovar o contexto de quem está ocioso
-          <small>
-            Sem tarefa, fila, reunião ou aprovação pendente, o agente com mais desse tanto do contexto cheio deixa uma nota e o próximo chat começa leve.
-          </small>
-        </span>
-        <select
-          value={project.idleRenewalPercent}
+    <div className="flex flex-col gap-3">
+      <Field
+        label="Renovar o contexto de quem está ocioso"
+        hint="Sem tarefa, fila, reunião ou aprovação pendente, o agente com mais desse tanto do contexto cheio deixa uma nota e o próximo chat começa leve."
+      >
+        <Select
+          value={String(project.idleRenewalPercent)}
           disabled={setPercent.isPending}
-          onChange={(event) => setPercent.mutate(Number(event.target.value))}
-        >
-          {CHOICES.map(({ percent, label }) => (
-            <option key={percent} value={percent}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="button" className="button" disabled={renew.isPending} onClick={() => renew.mutate()}>
+          onValueChange={(value) => setPercent.mutate(Number(value))}
+          options={CHOICES.map(({ percent, label }) => ({ value: String(percent), label }))}
+        />
+      </Field>
+      <Button type="button" className="self-start" disabled={renew.isPending} onClick={() => renew.mutate()}>
         {renew.isPending ? "Renovando…" : "Renovar agora os ociosos"}
-      </button>
+      </Button>
       {renew.data !== undefined && (
         <p role="status">
           {renew.data === 0 ? "Ninguém precisou renovar." : `${renew.data} agente(s) renovado(s).`}
         </p>
       )}
       {(setPercent.error || renew.error) && (
-        <p className="error" role="alert">
-          {(setPercent.error ?? renew.error)?.message}
-        </p>
+        <Notice variant="error">{(setPercent.error ?? renew.error)?.message}</Notice>
       )}
     </div>
   );
