@@ -1,3 +1,4 @@
+import { Notice } from "hamasakis-ui/notice";
 import { type ComponentType, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useEntries, useTasks } from "../api/conversation";
 import type { Task } from "../types/conversation";
@@ -67,7 +68,7 @@ export function Conversation({
           followsBottom.current = distance < BOTTOM_TOLERANCE;
         }}
       >
-        {error && <p className="error">{error.message}</p>}
+        {error && <Notice variant="error">{error.message}</Notice>}
         {tasks.data?.length === 0 && (
           <div className="blank">
             {avatar}
