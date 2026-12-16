@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- O app passa a usar Tailwind v4 e o kit hamasakis-ui (tokens e tema), a base para trocar o CSS próprio por componentes do kit, tela por tela.
+
 ## [1.33.3] - 2026-12-16
 
 ### Corrigido

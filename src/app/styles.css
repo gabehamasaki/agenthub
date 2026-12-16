@@ -1,3 +1,8 @@
+@import "tailwindcss";
+@import "hamasakis-ui/tokens.css";
+@import "hamasakis-ui/theme.css";
+@source "../../node_modules/hamasakis-ui/src";
+
 :root {
   --title-bar: 32px;
   --lamp: #ffc94a;
@@ -520,6 +525,8 @@ textarea {
 }
 
 .choices > small {
+  /* O reset do Tailwind usa 80%; o navegador usa `smaller`, que é o que o app sempre mostrou. */
+  font-size: smaller;
   color: var(--soft);
 }
 
@@ -583,6 +590,8 @@ textarea {
 }
 
 .plan header small {
+  /* O reset do Tailwind usa 80%; o navegador usa `smaller`, que é o que o app sempre mostrou. */
+  font-size: smaller;
   color: var(--soft);
 }
 
@@ -1973,6 +1982,8 @@ h4 {
 }
 
 small {
+  /* O reset do Tailwind usa 80%; o navegador usa `smaller`, que é o que o app sempre mostrou. */
+  font-size: smaller;
   color: var(--soft);
 }
 
@@ -2210,6 +2221,8 @@ small {
 }
 
 .window-control {
+  display: grid;
+  place-items: center;
   align-self: stretch;
   width: 46px;
   border: 0;
