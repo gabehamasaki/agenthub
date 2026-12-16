@@ -1,3 +1,7 @@
+import { Button } from "hamasakis-ui/button";
+import { Form, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import { type Prompt, usePrompts, useResetPrompt, useSavePrompt } from "../api/prompts";
 
@@ -28,7 +32,7 @@ export function PromptEditor({ drafts, onDraftsChange }: PromptEditorProps) {
     <main className="reader">
       <aside className="window document-list">
         <h2 className="window-title">Prompts</h2>
-        {prompts.error && <p className="error">{prompts.error.message}</p>}
+        {prompts.error && <Notice variant="error">{prompts.error.message}</Notice>}
         {groups.map((group) => (
           <section key={group.title} className="prompt-group">
             <h3>{group.title}</h3>
@@ -76,55 +80,44 @@ function PromptForm({ prompt, text, onChange }: PromptFormProps) {
   const hasChanges = text !== prompt.text;
 
   return (
-    <form
-      className="window form prompt-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        savePrompt.mutate(text, { onSuccess: () => onChange() });
-      }}
-    >
-      <h2 className="window-title">{prompt.title}</h2>
+    <Window title={prompt.title} className="overflow-hidden">
       <p>{prompt.description}</p>
       {prompt.placeholders.length > 0 && (
         <p>
           O app troca pelo valor real:{" "}
           {prompt.placeholders.map((name) => (
-            <code key={name}>{`{${name}}`}</code>
+            <code key={name} className="mr-2 bg-well px-1">{`{${name}}`}</code>
           ))}
         </p>
       )}
-      <textarea
-        aria-label={`Texto de ${prompt.title}`}
-        spellCheck={false}
-        value={text}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
-      )}
-      <div className="actions">
-        <button type="submit" className="button primary" disabled={!hasChanges || isBusy}>
-          Salvar
-        </button>
-        {hasChanges && (
-          <button type="button" className="button" onClick={() => onChange()}>
-            Desfazer
-          </button>
-        )}
-        {prompt.isEdited && !hasChanges && (
-          <button
-            type="button"
-            className="button"
-            disabled={isBusy}
-            onClick={() => resetPrompt.mutate()}
-          >
-            Restaurar padrão
-          </button>
-        )}
-        <small>Vale a partir da próxima tarefa de cada guaxinim.</small>
-      </div>
-    </form>
+      <Form
+        className="min-h-0 flex-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          savePrompt.mutate(text, { onSuccess: () => onChange() });
+        }}
+      >
+        <Textarea
+          aria-label={`Texto de ${prompt.title}`}
+          spellCheck={false}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+          className="min-h-0 flex-1 resize-none leading-normal"
+        />
+        {error && <Notice variant="error">{error.message}</Notice>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" disabled={!hasChanges || isBusy}>
+            Salvar
+          </Button>
+          {hasChanges && <Button onClick={() => onChange()}>Desfazer</Button>}
+          {prompt.isEdited && !hasChanges && (
+            <Button disabled={isBusy} onClick={() => resetPrompt.mutate()}>
+              Restaurar padrão
+            </Button>
+          )}
+          <small className="text-soft">Vale a partir da próxima tarefa de cada guaxinim.</small>
+        </div>
+      </Form>
+    </Window>
   );
 }
