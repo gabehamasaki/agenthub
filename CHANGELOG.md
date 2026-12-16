@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- O selo "recomendado" das respostas sugeridas não cobre mais o texto do botão.
 - Os pedidos de outros agentes e as respostas sugeridas da conversa usam `Message`, `Badge` e `Button` do hamasakis-ui.
 - As mensagens da conversa (suas, do agente, de erro com "Tentar de novo" e avisos) usam o chat kit do hamasakis-ui.
 
