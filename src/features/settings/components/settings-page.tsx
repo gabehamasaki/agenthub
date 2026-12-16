@@ -17,13 +17,13 @@ const TABS: { id: SettingsTab; label: string }[] = [
 interface SettingsPageProps {
   tab: SettingsTab;
   onTabChange: (tab: SettingsTab) => void;
-  /** The theme switch lives in the app, which features cannot import. */
-  themeControl: ReactNode;
+  /** The theme, palette and accessibility controls live in the app, which features cannot import. */
+  appearance: ReactNode;
   promptDrafts: PromptDrafts;
   onPromptDraftsChange: (drafts: PromptDrafts) => void;
 }
 
-export function SettingsPage({ tab, onTabChange, themeControl, promptDrafts, onPromptDraftsChange }: SettingsPageProps) {
+export function SettingsPage({ tab, onTabChange, appearance, promptDrafts, onPromptDraftsChange }: SettingsPageProps) {
   const version = useAppVersion();
 
   return (
@@ -35,7 +35,7 @@ export function SettingsPage({ tab, onTabChange, themeControl, promptDrafts, onP
           </button>
         ))}
       </nav>
-      {tab === "general" && <GeneralSettings themeControl={themeControl} />}
+      {tab === "general" && <GeneralSettings appearance={appearance} />}
       {tab === "whatsNew" && <WhatsNew currentVersion={version.data} />}
       {tab === "prompts" && <PromptEditor drafts={promptDrafts} onDraftsChange={onPromptDraftsChange} />}
       {tab === "usage" && <UsageDashboard />}
