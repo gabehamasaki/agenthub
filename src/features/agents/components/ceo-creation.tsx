@@ -1,3 +1,7 @@
+import { Button } from "hamasakis-ui/button";
+import { Form } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import { useSuggestedName } from "../api/agents";
 import { useCreateCeo } from "../api/ceo";
@@ -27,33 +31,29 @@ export function CeoCreation({ providers }: { providers: Provider[] }) {
         <div className="platform" />
         <div className="standing-raccoon" />
       </div>
-      <form
-        className="window form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          createCeo.mutate({ name, ...runner });
-        }}
-      >
-        <h1 className="window-title">Crie o CEO da sua empresa</h1>
-        <p>Ele responde só a você e acompanha todos os projetos.</p>
-        <NameField
-          teamId={null}
-          value={name}
-          onChange={(typed) => {
-            createCeo.reset();
-            setTypedName(typed);
+      <Window title="Crie o CEO da sua empresa" className="w-110 flex-none max-h-[calc(100%-6px)]">
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            createCeo.mutate({ name, ...runner });
           }}
-        />
-        <RunnerPicker value={runner} providers={providers} onChange={setRunner} />
-        {createCeo.error && (
-          <p className="error" role="alert">
-            {createCeo.error.message}
-          </p>
-        )}
-        <button type="submit" className="button primary" disabled={createCeo.isPending}>
-          Criar CEO
-        </button>
-      </form>
+        >
+          <p>Ele responde só a você e acompanha todos os projetos.</p>
+          <NameField
+            teamId={null}
+            value={name}
+            onChange={(typed) => {
+              createCeo.reset();
+              setTypedName(typed);
+            }}
+          />
+          <RunnerPicker value={runner} providers={providers} onChange={setRunner} />
+          {createCeo.error && <Notice variant="error">{createCeo.error.message}</Notice>}
+          <Button type="submit" variant="primary" disabled={createCeo.isPending}>
+            Criar CEO
+          </Button>
+        </Form>
+      </Window>
     </main>
   );
 }

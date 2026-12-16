@@ -1,3 +1,5 @@
+import { Field, Input, Textarea } from "hamasakis-ui/form";
+import { Select } from "hamasakis-ui/select";
 import type { ReactNode } from "react";
 import { useCeo } from "../api/ceo";
 import { type AgentInput, CAST, type Gender, GENDER_LABELS, type Provider, VOICE_LABELS, type Voice } from "../types/agent";
@@ -24,6 +26,9 @@ interface AgentFieldsProps {
   onChange: (values: Partial<AgentInput>) => void;
 }
 
+/** Radix Select cannot hold an empty value, so "unset" has its own. */
+const UNSET = "unset";
+
 function reportsToAgent(candidate: Member, agentId: string, team: Member[]): boolean {
   if (candidate.reportsTo === null) return false;
   if (candidate.reportsTo === agentId) return true;
@@ -38,27 +43,26 @@ export function AgentFields({ agentId, value, team, providers, nameField, isCeo,
     ? team.filter((member) => member.id !== agentId && !reportsToAgent(member, agentId, team))
     : team;
 
+  const orUnset = (id: string) => (id === UNSET ? undefined : id);
+
   return (
     <>
       {nameField ?? (
-        <label>
-          Nome
-          <input value={value.name} onChange={(event) => onChange({ name: event.target.value })} />
-        </label>
+        <Field label="Nome">
+          <Input value={value.name} onChange={(event) => onChange({ name: event.target.value })} />
+        </Field>
       )}
       {!isCeo && (
         <>
-          <label>
-            Cargo
-            <input
+          <Field label="Cargo">
+            <Input
               value={value.roleTitle}
               onChange={(event) => onChange({ roleTitle: event.target.value })}
               placeholder="Desenvolvedor backend"
             />
-          </label>
-          <label>
-            Área
-            <input
+          </Field>
+          <Field label="Área">
+            <Input
               list="team-areas"
               value={value.area ?? ""}
               onChange={(event) => onChange({ area: event.target.value || null })}
@@ -69,78 +73,61 @@ export function AgentFields({ agentId, value, team, providers, nameField, isCeo,
                 <option key={area} value={area} />
               ))}
             </datalist>
-          </label>
-          <label>
-            Responde a
-            <select
-              value={value.reportsTo ?? ""}
-              onChange={(event) => onChange({ reportsTo: event.target.value || null })}
-            >
-              <option value="">{ceo.data ? `${ceo.data.name} (CEO)` : "CEO"}</option>
-              {managers.map((manager) => (
-                <option key={manager.id} value={manager.id}>
-                  {manager.name} ({manager.roleTitle})
-                </option>
-              ))}
-            </select>
-          </label>
+          </Field>
+          <Field label="Responde a">
+            <Select
+              value={value.reportsTo ?? UNSET}
+              onValueChange={(id) => onChange({ reportsTo: orUnset(id) ?? null })}
+              options={[
+                { value: UNSET, label: ceo.data ? `${ceo.data.name} (CEO)` : "CEO" },
+                ...managers.map((manager) => ({
+                  value: manager.id,
+                  label: `${manager.name} (${manager.roleTitle})`,
+                })),
+              ]}
+            />
+          </Field>
         </>
       )}
       <RunnerPicker value={value} providers={providers} onChange={onChange} />
-      <label>
-        Gênero
-        <select
-          value={value.gender ?? ""}
-          onChange={(event) =>
-            // The look and the voice follow the gender, so the ones picked for the old one go.
-            onChange({ gender: (event.target.value || undefined) as Gender | undefined, outfit: undefined, voice: undefined })
-          }
-        >
-          {!value.gender && <option value="">Pelo nome</option>}
-          {Object.entries(GENDER_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <small>Define o visual do guaxinim e a voz que lê as respostas.</small>
-      </label>
-      <label>
-        Roupa
-        <select
-          value={value.outfit ?? ""}
-          onChange={(event) => onChange({ outfit: event.target.value || undefined })}
-        >
-          {!value.outfit && <option value="">Escolhida pelo app</option>}
-          {Object.entries(CAST).map(([series, characters]) => (
-            <optgroup key={series} label={series}>
-              {characters.map((character) => (
-                <option key={character} value={character.toLowerCase()}>
-                  {character}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <label>
-        Voz
-        <select
-          value={value.voice ?? ""}
-          onChange={(event) => onChange({ voice: (event.target.value || undefined) as Voice | undefined })}
-        >
-          {!value.voice && <option value="">Escolhida pelo app</option>}
-          {Object.entries(VOICE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <small>Usada para ler as respostas em voz alta.</small>
-      </label>
-      <label>
-        Instruções
-        <textarea
+      <Field label="Gênero" hint="Define o visual do guaxinim e a voz que lê as respostas.">
+        <Select
+          value={value.gender ?? UNSET}
+          // The look and the voice follow the gender, so the ones picked for the old one go.
+          onValueChange={(key) => onChange({ gender: orUnset(key) as Gender | undefined, outfit: undefined, voice: undefined })}
+          options={[
+            ...(value.gender ? [] : [{ value: UNSET, label: "Pelo nome" }]),
+            ...Object.entries(GENDER_LABELS).map(([key, label]) => ({ value: key, label })),
+          ]}
+        />
+      </Field>
+      <Field label="Roupa">
+        <Select
+          value={value.outfit ?? UNSET}
+          onValueChange={(outfit) => onChange({ outfit: orUnset(outfit) })}
+          options={[
+            ...(value.outfit ? [] : [{ value: UNSET, label: "Escolhida pelo app" }]),
+            ...Object.entries(CAST).flatMap(([series, characters]) =>
+              characters.map((character) => ({
+                value: character.toLowerCase(),
+                label: `${character} · ${series}`,
+              })),
+            ),
+          ]}
+        />
+      </Field>
+      <Field label="Voz" hint="Usada para ler as respostas em voz alta.">
+        <Select
+          value={value.voice ?? UNSET}
+          onValueChange={(voice) => onChange({ voice: orUnset(voice) as Voice | undefined })}
+          options={[
+            ...(value.voice ? [] : [{ value: UNSET, label: "Escolhida pelo app" }]),
+            ...Object.entries(VOICE_LABELS).map(([key, label]) => ({ value: key, label })),
+          ]}
+        />
+      </Field>
+      <Field label="Instruções">
+        <Textarea
           rows={6}
           value={value.instructions}
           onChange={(event) => onChange({ instructions: event.target.value })}
@@ -150,7 +137,7 @@ export function AgentFields({ agentId, value, team, providers, nameField, isCeo,
               : "O que este cargo faz, como trabalha e o que deve evitar."
           }
         />
-      </label>
+      </Field>
     </>
   );
 }
