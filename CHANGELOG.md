@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- O pedido de aprovação e o relatório do ciclo usam `Button`, `Textarea` e `Notice` do hamasakis-ui.
 - Os avisos de trabalho (diálogo "Boss respondeu…") usam `Button` e `Textarea` do hamasakis-ui nas opções, na resposta e na navegação.
 - A tela de montar o time, a conexão do plano e a escolha das vozes usam `Window`, `Form`, `Field`, `Textarea`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
 - A preparação do escritório, o login do plano, o pedido de README e o caminho do Godot usam `Window`, `Form`, `Field`, `Input`, `Button` e `Notice` do hamasakis-ui.
