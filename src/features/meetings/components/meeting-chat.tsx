@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Markdown } from "../../../components/markdown";
 import { splitChoices } from "../../../utils/choices";
@@ -104,12 +107,12 @@ export function MeetingChat({ meeting, projectId, people, onOpenDocument }: Meet
             <Markdown text={meeting.minutes} onOpenDocument={onOpenDocument} />
             {meeting.isOpen && (
               <footer>
-                <button type="button" className="button" data-primary="true" disabled={approve.isPending} onClick={() => approve.mutate({})}>
+                <Button type="button" variant="primary" disabled={approve.isPending} onClick={() => approve.mutate({})}>
                   Aprovar e passar ao time
-                </button>
-                <button type="button" className="button" disabled={close.isPending} onClick={() => close.mutate({})}>
+                </Button>
+                <Button type="button" disabled={close.isPending} onClick={() => close.mutate({})}>
                   Encerrar sem passar ao time
-                </button>
+                </Button>
                 <small>Para pedir ajustes, escreva abaixo.</small>
               </footer>
             )}
@@ -117,7 +120,7 @@ export function MeetingChat({ meeting, projectId, people, onOpenDocument }: Meet
         )}
         <div ref={end} />
       </div>
-      {error && <p className="error">{error.message}</p>}
+      {error && <Notice variant="error">{error.message}</Notice>}
       {meeting.isOpen && (
         <form
           className="meeting-compose"
@@ -131,28 +134,27 @@ export function MeetingChat({ meeting, projectId, people, onOpenDocument }: Meet
             send(text);
           }}
         >
-          <textarea
+          <Textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder="Fale com o CEO e os diretores (Ctrl+Enter envia)"
             rows={2}
           />
           <div className="meeting-actions">
-            <button type="submit" className="button" disabled={say.isPending || !text.trim()}>
+            <Button type="submit" variant="primary" disabled={say.isPending || !text.trim()}>
               Enviar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="button"
               disabled={requestMinutes.isPending || meeting.writingMinutes}
               onClick={() => requestMinutes.mutate({})}
             >
               {requestMinutes.isPending || meeting.writingMinutes ? "Gerando a ata…" : "Encerrar e pedir a ata"}
-            </button>
+            </Button>
             {!meeting.minutes && (
-              <button type="button" className="button" disabled={close.isPending} onClick={() => close.mutate({})}>
+              <Button type="button" disabled={close.isPending} onClick={() => close.mutate({})}>
                 Encerrar sem ata
-              </button>
+              </Button>
             )}
           </div>
         </form>

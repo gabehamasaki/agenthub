@@ -4652,11 +4652,6 @@ button.note-link {
   color: var(--soft);
 }
 
-.meeting-room .button[data-primary="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-}
-
 .meeting-tag[data-approved="true"] {
   background: var(--code-value);
 }
