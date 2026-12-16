@@ -800,34 +800,6 @@ textarea {
   max-height: 220px;
 }
 
-.request {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: min(92%, 64ch);
-  padding: 8px 12px;
-  border-left: 4px solid var(--lamp-shade);
-  background: var(--well);
-  color: var(--text);
-}
-
-.request > header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  color: var(--soft);
-}
-
-.request-card {
-  font-size: 13px;
-}
-
-.request > p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .alert-mark {
   flex: none;
   width: 30px;
