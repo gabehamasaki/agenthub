@@ -1,16 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchPlaybooks } from "./palette.ts";
+import { type PaletteCommand, agentCommands, matchCommands, playbookCommands } from "./palette.ts";
 
-const playbooks = [
-  { id: "bugfix", title: "Corrigir um bug", steps: 3 },
-  { id: "feature-tdd", title: "Feature com TDD", steps: 3 },
+const commands: PaletteCommand[] = [
+  { kind: "page", id: "board", title: "Ir para Quadro", hint: "Tela" },
+  { kind: "page", id: "review", title: "Ir para Revisão", hint: "Tela" },
+  ...agentCommands([{ id: "zeca", name: "Zeca", roleTitle: "Dev" }]),
+  ...playbookCommands([
+    { id: "bugfix", title: "Corrigir um bug", steps: 3 },
+    { id: "feature-tdd", title: "Feature com TDD", steps: 3 },
+  ]),
 ];
 
-test("matches by the command or by the title, with or without the slash", () => {
-  assert.deepEqual(matchPlaybooks(playbooks, "/bug").map(({ id }) => id), ["bugfix"]);
-  assert.deepEqual(matchPlaybooks(playbooks, "tdd").map(({ id }) => id), ["feature-tdd"]);
-  assert.deepEqual(matchPlaybooks(playbooks, "corrigir").map(({ id }) => id), ["bugfix"]);
-  assert.equal(matchPlaybooks(playbooks, "").length, 2);
-  assert.equal(matchPlaybooks(playbooks, "zzz").length, 0);
+const ids = (query: string) => matchCommands(commands, query).map(({ id }) => id);
+
+test("matches screens and playbooks by their title", () => {
+  assert.deepEqual(ids("quadro"), ["board"]);
+  assert.deepEqual(ids("corrigir"), ["/bugfix"]);
+  assert.equal(ids("").length, 5);
+  assert.deepEqual(ids("zeca"), ["zeca"]);
+  assert.deepEqual(ids("dev"), []);
+  assert.equal(ids("zzz").length, 0);
+});
+
+test("a slash narrows to the playbooks", () => {
+  assert.deepEqual(ids("/bug"), ["/bugfix"]);
+  assert.deepEqual(ids("/"), ["/bugfix", "/feature-tdd"]);
 });

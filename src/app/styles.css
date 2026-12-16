@@ -2125,8 +2125,37 @@ small {
   align-self: stretch;
   display: flex;
   align-items: center;
+  gap: 8px;
   padding-left: 12px;
   font: 600 16px/1 var(--display);
+}
+
+.title-bar-logo {
+  image-rendering: pixelated;
+}
+
+.title-search {
+  align-self: center;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-right: 12px;
+  padding: 3px 10px;
+  border: 2px solid var(--line);
+  background: var(--well);
+  color: var(--soft);
+  font: 400 13px/1.2 inherit;
+  cursor: pointer;
+}
+
+.title-search:hover {
+  color: inherit;
+}
+
+.title-search kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  font-size: 0.85em;
 }
 
 .stop-all {
@@ -4883,66 +4912,72 @@ button.note-link {
   overflow-wrap: anywhere;
 }
 
-.dag-proposal {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
+.dag-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  background: var(--well);
 }
 
-.dag-proposal h2 {
-  margin: 0;
-  font-size: 1em;
+.dag-dialog {
+  width: min(680px, 100%);
+  margin: auto;
+  color: inherit;
 }
 
-.dag-proposal p {
-  margin: 0;
+.dag-dialog::backdrop {
+  background: rgb(12 16 30 / 60%);
+}
+
+.dag-hint {
+  margin: 0 0 10px;
   color: var(--soft);
 }
 
 .dag-nodes {
   display: grid;
-  gap: 2px;
-  margin: 0;
+  gap: 10px;
+  max-height: 55vh;
+  margin: 0 0 12px;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
-.dag-nodes li {
+.dag-title {
   display: grid;
   grid-template-columns: 4.5rem minmax(0, 1fr) auto;
-  gap: 0 8px;
+  gap: 8px;
   align-items: center;
-  padding: 4px 0;
-  border-top: 1px solid var(--line);
 }
 
-.dag-nodes input {
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  background: transparent;
+.dag-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 0 calc(4.5rem + 8px);
 }
 
-.dag-nodes input:hover,
-.dag-nodes input:focus {
-  border-color: var(--line);
-  background: var(--well);
+.dag-meta select {
+  width: auto;
+  min-width: 10rem;
 }
 
-.dag-nodes li small {
-  grid-column: 2;
-  padding: 0 6px;
+.dag-meta small {
   color: var(--soft);
-}
-
-.dag-nodes .button {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  padding: 2px 8px;
 }
 
 .dag-actions {
   display: flex;
   gap: 8px;
+}
+
+.dag-discard {
+  margin-left: auto;
 }
 
 .command-palette {

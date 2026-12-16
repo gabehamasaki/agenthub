@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { useLiveAgents } from "../features/agents/api/live-agents";
 import { useCancelAllTasks } from "../features/conversation/api/conversation";
+import { OPEN_PALETTE_EVENT } from "../features/board/utils/palette";
 
 const MINIMIZE = "M2 8h8v2H2z";
 const MAXIMIZE = "M2 2h8v8H2zM4 4v4h4V4z";
@@ -66,8 +67,17 @@ export function TitleBar() {
     <div className="title-bar">
       {/* Dragging and double-click to maximize are handled by the drag region. */}
       <div className="title-bar-name" data-tauri-drag-region>
+        <img className="title-bar-logo" src="/logo.png" alt="" width="20" height="20" />
         AgentHub
       </div>
+      <button
+        type="button"
+        className="title-search"
+        title="Ir para uma tela, falar com um agente ou rodar um playbook"
+        onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+      >
+        Buscar comandos <kbd>Ctrl K</kbd>
+      </button>
       <StopAllButton />
       <button type="button" className="window-control" aria-label="Minimizar" title="Minimizar" onClick={() => void appWindow.minimize()}>
         <ControlIcon path={MINIMIZE} />

@@ -10,9 +10,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
-- Proposta de grafo de cards: o CEO propõe vários cards que dependem uns dos outros (ferramenta `propose_dag`, skill `dag_proposal`) e o quadro mostra a proposta para você ajustar os títulos, tirar cards e criar tudo de uma vez, com as dependências e o modo de autonomia de cada um. Nada vira card antes da sua aprovação (#180).
+- Proposta de grafo de cards: o CEO propõe vários cards que dependem uns dos outros (ferramenta `propose_dag`, skill `dag_proposal`) e o quadro avisa com um botão "Revisar", que abre um diálogo para ajustar títulos, responsável e autonomia de cada card, tirar cards e criar tudo de uma vez, com as dependências. Nada vira card antes da sua aprovação (#180).
 - `report_back` validado: aceita `summary`, `filesTouched`, `decisionsMade`, `openQuestions`, `verificationStatus` e `nextStepAcceptanceCriteria` além dos campos de antes, e um relatório inválido volta ao agente com a lista do que corrigir (#180).
 - Playbooks (`bugfix`, `feature-tdd`, `refactor`, `testes-headless`, `exe-de-teste`): aperte Ctrl+K (ou Cmd+K), escolha um, diga sobre o quê e ele cria a cadeia de cards já ligada por dependências (#180).
+- Paleta de comandos (Ctrl+K em qualquer tela, ou o campo "Buscar comandos" na barra de cima): ir para uma tela do projeto, conversar com um agente (inclusive o CEO) ou rodar um playbook. A logo do app agora aparece ao lado do nome na barra de título (#180).
 
 - AgentHub v2, Push Memory: as notas do projeto chegam ao agente sem ele pedir. Uma nota pode ter `paths` (globs dos arquivos de que fala) ou `always`, e quem começa uma tarefa sobre esses arquivos já recebe a nota no prompt, dentro de um limite de bytes por projeto (padrão 2 KB, configurável). Cada entrega conta como consulta, então o Cérebro mostra o uso real (#178).
 - Uma nota amarrada a arquivos vira obsoleta quando esses arquivos mudam desde o commit em que foi escrita (ou quando vence) e deixa de ser entregue até ser reescrita. A tela "Memória e skills" ganhou o painel "Saúde do contexto": entregues pelo app contra consultas dos agentes, notas obsoletas e o limite de bytes (#178).
