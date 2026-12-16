@@ -3,7 +3,7 @@ import { hasErrorCode } from "../../../lib/tauri";
 import { usePlanAccess, usePlanLimitEvents, usePlanLimits } from "../api/plans";
 import type { PlanProvider } from "../types/plan";
 import { remainingInPlan } from "../utils/remaining";
-import { Meter } from "./meter";
+import { BlockMeter } from "hamasakis-ui/meter";
 import { PlanUsage } from "./plan-usage";
 
 const DETAILS_ID = "plan-details";
@@ -43,7 +43,7 @@ function PlanMeter({ provider, name }: { provider: PlanProvider; name: string })
       {!limits.error && limits.isPending && <span>Lendo…</span>}
       {!limits.error && limits.data && remaining === null && <span>Sem limite</span>}
       {!limits.error && remaining !== null && (
-        <Meter percent={remaining} label={`${remaining}% livre`} />
+        <BlockMeter className="meter gap-px [&>i]:h-2 [&>i]:w-1" percent={remaining} label={`${remaining}% livre`} />
       )}
     </span>
   );
