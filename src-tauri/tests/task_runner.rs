@@ -169,6 +169,18 @@ impl AgentRuntime for ScriptedRuntime {
         } else if request.prompt.contains("faça") && request.prompt.contains("Ao terminar, leia") {
             std::fs::write(request.directory.join("change.txt"), "x").unwrap();
         }
+        if request.prompt.contains("pede a sua ajuda") {
+            std::fs::write(request.directory.join("helped.txt"), "x").unwrap();
+            observer.on_update(TurnUpdate::Text("Feito.".into()));
+            observer.on_update(TurnUpdate::TokensSpent(vec![TokenSpend {
+                model: "peer-model".into(),
+                input_tokens: 50,
+                output_tokens: 10,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+            }]));
+            return Ok(TurnOutcome::Completed);
+        }
         if request.prompt.contains(") pergunta:") {
             observer.on_update(TurnUpdate::Text("O cupom fica em checkout.rs.".into()));
             observer.on_update(TurnUpdate::TokensSpent(vec![TokenSpend {
@@ -2175,5 +2187,147 @@ async fn an_autonomous_card_in_a_project_that_allows_it_merges_by_itself() {
     assert_eq!(office.run_of(card).status, RunStatus::Completed);
     assert!(office.project.path().join("change.txt").exists());
     office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+impl Office {
+    /// Duda works on the card in its worktree and stays at her desk until the gate opens.
+    async fn duda_waits_on(&self, card: WorkItemId) -> (Seat, TaskId) {
+        let ceo = create_ceo(&*self.db, "Bento".into(), Provider::Claude, None).unwrap();
+        let request = self.assign(&ceo, "wait");
+        self.until("the CEO works", || !self.runner.working_agents().is_empty())
+            .await;
+        self.runner
+            .delegate_task(self.seat(&ceo), self.duda.id(), "wait", Some(card))
+            .unwrap();
+        let duda = self.seat(&self.duda);
+        self.until("duda works", || {
+            self.runner
+                .working_agents()
+                .iter()
+                .any(|live| live.seat.agent_id == self.duda.id())
+        })
+        .await;
+        (duda, self.db.tasks_delegated_from(request).unwrap()[0].id())
+    }
+}
+
+#[tokio::test]
+async fn a_colleague_helps_inside_the_run_after_a_checkpoint_when_the_card_is_autonomous() {
+    let office = Office::with_workflow(NEEDS_OK_FILE, 1);
+    let card = office.card();
+    office
+        .db
+        .set_autonomy(card, AutonomyMode::Autonomous)
+        .unwrap();
+    let (duda, task) = office.duda_waits_on(card).await;
+    office
+        .until("the run opens", || {
+            office.db.working_run_of_item(card).unwrap().is_some()
+        })
+        .await;
+    let run = office.run_of(card);
+
+    let answer = office
+        .runner
+        .handoff_assist(duda, office.zeca.id(), "faça a arte")
+        .await
+        .unwrap();
+
+    assert_eq!(answer, "Feito.");
+    assert!(
+        run.worktree_path
+            .clone()
+            .unwrap()
+            .join("helped.txt")
+            .exists()
+    );
+    assert_eq!(office.db.list_checkpoints(run.id).unwrap().len(), 1);
+    let helped = office.db.peer_interactions_of_task(task).unwrap();
+    assert_eq!(helped[0].run_id, Some(run.id));
+    office.runtime.gate.add_permits(3);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn a_supervised_card_asks_the_owner_before_the_colleague_writes() {
+    let office = Office::with_workflow(NEEDS_OK_FILE, 1);
+    let card = office.card();
+    office
+        .db
+        .set_autonomy(card, AutonomyMode::Supervised)
+        .unwrap();
+    let (duda, _) = office.duda_waits_on(card).await;
+    office
+        .until("the run opens", || {
+            office.db.working_run_of_item(card).unwrap().is_some()
+        })
+        .await;
+    let run = office.run_of(card);
+    let worktree = run.worktree_path.clone().unwrap();
+    let pending = || {
+        office
+            .runner
+            .working_agents()
+            .iter()
+            .find(|live| live.seat.agent_id == office.duda.id())
+            .and_then(|live| live.permissions.first().cloned())
+    };
+
+    let refused = tokio::join!(
+        office
+            .runner
+            .handoff_assist(duda, office.zeca.id(), "faça a arte"),
+        async {
+            office
+                .until("the owner is asked", || pending().is_some())
+                .await;
+            office
+                .runner
+                .answer_permission(duda, pending().unwrap().id, "reject".into())
+                .unwrap();
+        }
+    )
+    .0;
+    assert!(matches!(refused, Err(TaskRunnerError::AssistRefused(_))));
+    assert!(!worktree.join("helped.txt").exists());
+
+    let approved = tokio::join!(
+        office
+            .runner
+            .handoff_assist(duda, office.zeca.id(), "faça a arte"),
+        async {
+            office
+                .until("the owner is asked", || pending().is_some())
+                .await;
+            office
+                .runner
+                .answer_permission(duda, pending().unwrap().id, "approve".into())
+                .unwrap();
+        }
+    )
+    .0;
+    assert_eq!(approved.unwrap(), "Feito.");
+    assert!(worktree.join("helped.txt").exists());
+    office.runtime.gate.add_permits(3);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn without_a_worktree_or_in_ask_mode_nobody_helps_inside_the_task() {
+    let office = Office::with_workflow(NEEDS_OK_FILE, 1);
+    let card = office.card();
+    let (duda, _) = office.duda_waits_on(card).await;
+
+    let result = office
+        .runner
+        .handoff_assist(duda, office.zeca.id(), "faça a arte")
+        .await;
+
+    assert!(matches!(
+        result,
+        Err(TaskRunnerError::Peer(PeerError::NoWorktree))
+    ));
+    office.runtime.gate.add_permits(3);
     office.until_idle().await;
 }
