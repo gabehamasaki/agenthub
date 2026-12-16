@@ -15,6 +15,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - A aba Novidades e o botão de atualizar da barra superior usam `Window`, `Badge`, `Button` e `Notice` do hamasakis-ui.
 - O campo de mensagem do chat, os anexos e a fila de mensagens usam `Composer`, `Attachment` e `Queue` do hamasakis-ui (o menu de `/` e `@` e o ditado continuam iguais).
 - A aba Geral das configurações usa `Window`, `Switch`, `Slider`, `Button` e `Notice` do hamasakis-ui.
+- A barra do Quadro (filtros, visualização, novo card) e as colunas usam `Select`, `ToggleGroup`, `Button`, `Window` e `Notice` do hamasakis-ui.
 - A tela Memória e skills (lista, formulários de nota e skill, pedido de estudo) usa `Window`, `Form`, `Field`, `Input`, `Textarea`, `ToggleGroup`, `Button` e `Notice` do hamasakis-ui.
 - A barra lateral da Revisão (arquivos alterados, enviar comentários e commit) usa `Window`, `Select`, `Checkbox`, `Textarea`, `Button` e `Notice` do hamasakis-ui. Os botões do kit agora mostram a cor e a fonte certas (o reset antigo `button { color: inherit; font: inherit }` as anulava).
 - A tela Documentos e a lista de Prompts usam `Window` do hamasakis-ui. As barras de título dos painéis do kit (Configurações, Documentos) agora ocupam a largura toda: o reset antigo de margens do app (`h2`, `p`, `ul`, `figure`) anulava as margens negativas do `Window`.
