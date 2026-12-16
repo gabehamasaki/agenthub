@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- Os avisos de trabalho (diálogo "Boss respondeu…") usam `Button` e `Textarea` do hamasakis-ui nas opções, na resposta e na navegação.
 - A preparação do escritório, o login do plano, o pedido de README e o caminho do Godot usam `Window`, `Form`, `Field`, `Input`, `Button` e `Notice` do hamasakis-ui.
 - A reunião usa `Form`, `Field`, `Input`, `Checkbox`, `Textarea`, `Button` e `Notice` do hamasakis-ui (nova reunião, ata e campo de fala).
 - Os formulários de projeto (novo projeto, primeira sala, descrição, time e limite de custo) usam `Dialog`, `Window`, `Form`, `Field`, `Input`, `Select`, `RadioGroup`, `Button` e `Notice` do hamasakis-ui.
