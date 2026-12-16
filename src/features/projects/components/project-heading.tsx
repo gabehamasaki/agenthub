@@ -1,3 +1,4 @@
+import { Notice } from "hamasakis-ui/notice";
 import { type GitStatus, useProjectGit } from "../api/git";
 import type { Project } from "../api/projects";
 import { useTeams } from "../api/teams";
@@ -40,7 +41,7 @@ export function ProjectHeading({ project }: { project: Project }) {
       >
         <h2 className="window-title">{project.name}</h2>
         <p className="path">{project.path}</p>
-        {git.error && <p className="error">{git.error.message}</p>}
+        {git.error && <Notice variant="error">{git.error.message}</Notice>}
         <ProjectBrief project={project} />
         <TrustToggle key={`trust-${project.id}`} project={project} />
         <CostCap
