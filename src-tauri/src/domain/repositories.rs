@@ -226,6 +226,8 @@ pub trait MeetingRepository {
         &self,
         task_id: TaskId,
     ) -> Result<Option<(MeetingId, MeetingTaskKind)>, RepositoryError>;
+    /// Whether the CEO is still writing the minutes: a task for them that has not ended.
+    fn is_writing_minutes(&self, id: MeetingId) -> Result<bool, RepositoryError>;
     /// Who speaks in the round, in order, as the CEO chose.
     fn save_speaking_order(
         &self,

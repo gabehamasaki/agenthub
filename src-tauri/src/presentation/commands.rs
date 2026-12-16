@@ -1369,7 +1369,13 @@ pub fn list_meetings(
     project_id: Uuid,
 ) -> Result<Vec<MeetingDto>, CommandError> {
     let meetings = database.meetings_of(ProjectId(project_id))?;
-    Ok(meetings.iter().map(Into::into).collect())
+    meetings
+        .iter()
+        .map(|meeting| {
+            let writing = database.is_writing_minutes(meeting.id())?;
+            Ok(MeetingDto::from(meeting).writing_minutes(writing))
+        })
+        .collect()
 }
 
 /// The meeting that a task belongs to and whether the owner is waiting for it: only the CEO's
