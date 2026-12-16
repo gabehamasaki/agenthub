@@ -1,5 +1,5 @@
 import type { FileChange } from "../../../types/file-change";
-import { FileDiff } from "../../../components/file-diff";
+import { DiffView } from "hamasakis-ui/chat/diff-view";
 import { diffLines } from "../../../utils/line-diff";
 import { describeSteps, type ToolEntry } from "../utils/steps";
 
@@ -24,7 +24,7 @@ function EditedFile({ change }: { change: FileChange }) {
           <ins>+{added}</ins> <del>-{removed}</del>
         </span>
       </summary>
-      <FileDiff change={change} />
+      <DiffView file={change.path} oldText={change.oldText} newText={change.newText} />
     </details>
   );
 }
@@ -50,7 +50,7 @@ export function Steps({ tools, taskIsOpen }: StepsProps) {
                       <code>{title || "Ferramenta"}</code>
                     </summary>
                     {changes.map((change, index) => (
-                      <FileDiff key={index} change={change} />
+                      <DiffView key={index} file={change.path} oldText={change.oldText} newText={change.newText} />
                     ))}
                   </details>
                 ) : (
