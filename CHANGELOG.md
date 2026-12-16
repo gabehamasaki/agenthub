@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- Os campos de texto do app (reunião, chat, formulários) passam a ter o mesmo visual pixel-art: fundo escuro, borda dura, sombra interna e foco âmbar, sem a alça de redimensionar.
+
 ## [1.33.1] - 2026-12-16
 
 ### Alterado
