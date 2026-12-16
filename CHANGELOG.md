@@ -8,6 +8,15 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- Na reunião, o CEO escolhe quem fala e em que ordem. Cada diretor fala na sua vez, vendo o que os anteriores disseram, e cada fala aparece no chat assim que termina, em vez de tudo de uma vez no fim da rodada. Falas vazias ("entreguei minha fala") e duplicadas deixam de ir para o chat, e quem não tem o que acrescentar passa a vez.
+- A ata agora recebe as falas do dono e o resumo de cada rodada.
+
+### Corrigido
+
+- O aviso de que a reunião espera pelo dono (resumo ou ata) toca uma vez só, e as falas dos diretores não disparam aviso.
+
 ## [1.33.1] - 2026-12-16
 
 ### Alterado

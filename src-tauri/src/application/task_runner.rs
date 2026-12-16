@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     hub::{Delegation, describe_skills},
-    meetings::AssignTask,
+    meetings::{AssignTask, Meetings, MeetingsError},
     permissions::{denied_command, goes_ahead},
     ports::{
         AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PendingPermission,
@@ -42,6 +42,13 @@ use crate::infrastructure::git_changes::read_changed_files;
 use crate::orchestration::sandbox::{SandboxPolicy, SandboxRepository, cap_effort};
 
 /// The individual note where each agent keeps what they are doing, so a new chat can pick it up.
+/// What a director answers in a meeting when it has nothing to add.
+fn is_pass(text: &str) -> bool {
+    text.trim()
+        .trim_end_matches('.')
+        .eq_ignore_ascii_case("passo")
+}
+
 const CURRENT_STATE_TITLE: &str = "Estado atual";
 
 pub trait WorkStore:
@@ -1126,10 +1133,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         ))
     }
 
-    /// When the CEO finishes what the meeting asked, it goes into the meeting: after a round, what
-    /// the directors answered and the CEO's summary, and the next round begins; after the minutes,
-    /// the draft for the owner to approve.
-    fn record_meeting_round(&self, task: &Task) -> Result<(), RepositoryError> {
+    /// When a task of a meeting ends it goes into the meeting at once: a director's speech is
+    /// shown and the next one gets the turn; the CEO's summary closes the round and the next one
+    /// begins; the minutes become the draft for the owner to approve.
+    fn record_meeting_round(self: &Arc<Self>, task: &Task) -> Result<(), TaskRunnerError> {
         if *task.status() != TaskStatus::Done {
             return Ok(());
         }
@@ -1139,18 +1146,83 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let Some(mut meeting) = self.store.find_meeting(meeting_id)? else {
             return Ok(());
         };
-        if kind == MeetingTaskKind::Minutes {
-            return self.record_minutes(&mut meeting, task);
+        match kind {
+            MeetingTaskKind::Minutes => Ok(self.record_minutes(&mut meeting, task)?),
+            MeetingTaskKind::Order => self.record_order(&meeting, task),
+            MeetingTaskKind::Speech => self.record_speech(&meeting, task),
+            MeetingTaskKind::Round => {
+                self.record_meeting_message(&meeting, task.seat().agent_id, task)?;
+                // A meeting that ended meanwhile has no next round.
+                if meeting.start_next_round().is_ok() {
+                    self.store.save_meeting(&meeting)?;
+                }
+                Ok(())
+            }
         }
-        for answered in self.store.tasks_delegated_from(task.id())? {
-            self.record_meeting_message(&meeting, answered.seat().agent_id, &answered)?;
+    }
+
+    fn record_order(
+        self: &Arc<Self>,
+        meeting: &Meeting,
+        task: &Task,
+    ) -> Result<(), TaskRunnerError> {
+        let answer = self.answer_of(task)?.unwrap_or_default();
+        let meetings = Meetings {
+            store: &*self.store,
+            tasks: self,
+        };
+        Self::ignore_closed_meeting(meetings.start_round(meeting.id(), &answer))
+    }
+
+    /// A meeting that ended meanwhile has no one else to speak.
+    fn ignore_closed_meeting(result: Result<(), MeetingsError>) -> Result<(), TaskRunnerError> {
+        match result {
+            Err(MeetingsError::Task(error)) => Err(error),
+            Err(MeetingsError::Repository(error)) => Err(error.into()),
+            Ok(()) | Err(_) => Ok(()),
         }
-        self.record_meeting_message(&meeting, task.seat().agent_id, task)?;
-        // A meeting that ended meanwhile has no next round.
-        if meeting.start_next_round().is_ok() {
-            self.store.save_meeting(&meeting)?;
+    }
+
+    fn record_speech(
+        self: &Arc<Self>,
+        meeting: &Meeting,
+        task: &Task,
+    ) -> Result<(), TaskRunnerError> {
+        let speaker = task.seat().agent_id;
+        if let Some(speech) = self.speech_of(task)?.filter(|text| !is_pass(text)) {
+            self.store.append_meeting_message(&MeetingMessage {
+                meeting_id: meeting.id(),
+                speaker: Speaker::Agent(speaker),
+                round: meeting.round(),
+                body: speech,
+            })?;
         }
-        Ok(())
+        let meetings = Meetings {
+            store: &*self.store,
+            tasks: self,
+        };
+        Self::ignore_closed_meeting(meetings.give_turn(meeting.id(), Some(speaker)))
+    }
+
+    /// What the director said: the longest thing it wrote, because some close with a short
+    /// "delivered" after the real speech.
+    fn speech_of(&self, task: &Task) -> Result<Option<String>, RepositoryError> {
+        let mut texts: Vec<String> = task.report().map(str::to_owned).into_iter().collect();
+        texts.extend(
+            self.store
+                .entries_of(task.seat())?
+                .into_iter()
+                .filter(|entry| entry.task_id == task.id())
+                .filter_map(|entry| match entry.content {
+                    EntryContent::Text(text) => Some(text),
+                    _ => None,
+                }),
+        );
+        Ok(texts
+            .into_iter()
+            .map(|text| text.trim().to_owned())
+            .max_by_key(|text| text.chars().count())
+            .filter(|text| !text.is_empty()))
     }
 
     fn record_minutes(&self, meeting: &mut Meeting, task: &Task) -> Result<(), RepositoryError> {
