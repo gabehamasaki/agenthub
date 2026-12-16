@@ -40,7 +40,7 @@ use agenthub_lib::{
         },
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
-        work_item::{WorkItem, WorkItemKind, WorkItemStatus},
+        work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -379,6 +379,19 @@ impl Office {
     fn assign(&self, agent: &Agent, prompt: &str) -> TaskId {
         self.runner
             .assign_task(self.seat(agent), prompt)
+            .unwrap()
+            .id()
+    }
+
+    fn card(&self) -> WorkItemId {
+        let draft = WorkItemDraft {
+            kind: WorkItemKind::Task,
+            title: "Task".into(),
+            description: String::new(),
+            parent_id: None,
+            assignee_id: None,
+        };
+        create_work_item(&*self.db, self.project.id(), None, draft)
             .unwrap()
             .id()
     }
@@ -1115,18 +1128,20 @@ async fn the_ceo_passes_a_task_on_and_reads_the_result() {
     office
         .until("the CEO starts", || !office.prompts().is_empty())
         .await;
-    let stranger =
-        office
-            .runner
-            .delegate_task(office.seat(&office.zeca), office.duda.id(), "x", None);
+    let stranger = office.runner.delegate_task(
+        office.seat(&office.zeca),
+        office.duda.id(),
+        "x",
+        Some(office.card()),
+    );
     assert!(matches!(stranger, Err(TaskRunnerError::NotWorking)));
     office
         .runner
-        .delegate_task(seat, office.zeca.id(), "test it", None)
+        .delegate_task(seat, office.zeca.id(), "test it", Some(office.card()))
         .unwrap();
     office
         .runner
-        .delegate_task(seat, office.duda.id(), "crash", None)
+        .delegate_task(seat, office.duda.id(), "crash", Some(office.card()))
         .unwrap();
     office.runtime.gate.add_permits(1);
     office
@@ -1342,7 +1357,12 @@ async fn cancelling_a_task_cancels_what_was_passed_on() {
         .await;
     office
         .runner
-        .delegate_task(office.seat(&ceo), office.zeca.id(), "ask", None)
+        .delegate_task(
+            office.seat(&ceo),
+            office.zeca.id(),
+            "ask",
+            Some(office.card()),
+        )
         .unwrap();
     office.runtime.gate.add_permits(1);
     office

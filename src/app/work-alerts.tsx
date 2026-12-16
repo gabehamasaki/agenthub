@@ -15,6 +15,7 @@ import type { Choice } from "../utils/choices";
 import { describeFailure } from "../features/conversation/utils/describe-failure";
 import { finishMessage } from "../features/conversation/utils/finish-message";
 import type { Project } from "../features/projects/api/projects";
+import { callCommand } from "../lib/tauri";
 import { playSound, type Sound } from "../lib/sounds";
 
 const SOUND_OF: Record<Alert["kind"], Sound> = {
@@ -23,6 +24,7 @@ const SOUND_OF: Record<Alert["kind"], Sound> = {
   paused: "paused",
   resumed: "resumed",
   update: "resumed",
+  meeting: "meeting",
 };
 
 /** Time to see whether an agent that went back to work after a pause really got the limit back. */
@@ -36,7 +38,7 @@ interface Alert {
   projectId: string;
   /** Who the user answers to: whoever had the task. */
   agentId: string;
-  kind: "stopped" | "finished" | "paused" | "resumed" | "update";
+  kind: "stopped" | "finished" | "paused" | "resumed" | "update" | "meeting";
   title: string;
   body: string;
   /** What the agent reported when the cycle finished, in Markdown. */
@@ -57,6 +59,8 @@ interface WorkAlertsProps {
   onOpenDocument: (path: string) => void;
   /** Takes the user to the chat with the agent, to answer in their own words. */
   onOpenConversation: (projectId: string, agentId: string) => void;
+  /** Takes the user to the meeting room of the project. */
+  onOpenMeeting: (projectId: string) => void;
 }
 
 /**
@@ -64,7 +68,7 @@ interface WorkAlertsProps {
  * request they made is done, with everything that was delegated for it. The agent who answers
  * to the user, usually the CEO, comes back with the result and the ways to go on, as buttons.
  */
-export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: WorkAlertsProps) {
+export function WorkAlerts({ projects, onOpenDocument, onOpenConversation, onOpenMeeting }: WorkAlertsProps) {
   const queryClient = useQueryClient();
   const startTask = useStartTask();
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -76,7 +80,11 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
 
   const show = useCallback((alert: Alert) => {
     playSound(SOUND_OF[alert.kind]);
-    setAlerts((current) => [...current.filter(({ id }) => id !== alert.id), alert]);
+    // The meeting is waiting for the owner: its alert goes on top of the others.
+    setAlerts((current) => {
+      const others = current.filter(({ id }) => id !== alert.id);
+      return alert.kind === "meeting" ? [alert, ...others] : [...others, alert];
+    });
     notifySystem(alert).catch((error: unknown) => console.error("could not notify the user", error));
   }, []);
 
@@ -94,6 +102,11 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
         const reported = report.find(({ id }) => id === task.id);
         const agentName = reported?.agentName ?? "Um guaxinim";
         const room = projects?.find(({ id }) => id === task.projectId)?.name ?? "um projeto";
+        const meetingId = kind === "finished" ? await callCommand<string | null>("meeting_of_task", { taskId: task.id }) : null;
+        if (meetingId) {
+          show(describeMeetingAlert(task, agentName, room, finishMessage(reported?.entries ?? []).text));
+          return;
+        }
         const alert = describeAlert(kind, task, agentName, room, finishMessage(reported?.entries ?? []), report.length > 1);
         show(alert);
       })().catch((error: unknown) => console.error("could not alert the user", error));
@@ -192,7 +205,8 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
           onAnswer={answer}
           onOpenConversation={(alert) => {
             dismiss(alert.id);
-            onOpenConversation(alert.projectId, alert.agentId);
+            if (alert.kind === "meeting") onOpenMeeting(alert.projectId);
+            else onOpenConversation(alert.projectId, alert.agentId);
           }}
         />
       )}
@@ -228,7 +242,7 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
   return (
     <dialog
       ref={dialog}
-      className={alert.kind === "stopped" ? "window work-alert-dialog is-error" : "window work-alert-dialog"}
+      className={`window work-alert-dialog${alert.kind === "stopped" ? " is-error" : ""}${alert.kind === "meeting" ? " is-meeting" : ""}`}
       aria-label="Avisos"
       onCancel={(event) => {
         event.preventDefault();
@@ -265,9 +279,9 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
         )}
         <footer className="actions">
           <button type="button" className="button" onClick={() => onOpenConversation(alert)}>
-            Abrir conversa
+            {alert.kind === "meeting" ? "Voltar à reunião" : "Abrir conversa"}
           </button>
-          {alert.taskId && (
+          {alert.taskId && alert.kind !== "meeting" && (
             <button type="button" className="button" onClick={() => onOpenReport(alert)}>
               Ver relatório
             </button>
@@ -366,6 +380,21 @@ function describeAlert(
   };
 }
 
+function describeMeetingAlert(task: Task, agentName: string, room: string, text: string): Alert {
+  const message = text.trim();
+  return {
+    id: `meeting-${task.id}`,
+    taskId: task.id,
+    projectId: task.projectId,
+    agentId: task.assigneeId,
+    kind: "meeting",
+    title: `Reunião em ${room}: sua vez`,
+    body: `${agentName}: ${shorten(message)} A reunião espera por você.`,
+    message,
+    choices: [],
+  };
+}
+
 function describeLimitAlert(kind: "paused" | "resumed", live: LiveAgent, agentName: string, room: string): Alert {
   const base = { id: `limit-${live.id}`, taskId: null, projectId: live.projectId, agentId: live.agentId, kind };
   const message = "";
@@ -410,7 +439,7 @@ export async function notifySystem(alert: Pick<Alert, "title" | "body" | "kind">
   if (await window.isFocused()) return;
   const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";
   if (granted) sendNotification({ title: alert.title, body: alert.body });
-  const isUrgent = alert.kind === "stopped" || alert.kind === "paused";
+  const isUrgent = alert.kind === "stopped" || alert.kind === "paused" || alert.kind === "meeting";
   const attention = isUrgent ? UserAttentionType.Critical : UserAttentionType.Informational;
   await window.requestUserAttention(attention);
 }

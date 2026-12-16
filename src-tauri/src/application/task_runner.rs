@@ -98,6 +98,11 @@ pub enum TaskRunnerError {
     TaskNotFound,
     #[error("only whoever is working on a task can delegate part of it")]
     NotWorking,
+    #[error(
+        "plan it on the board first: create the card with create_work_item and pass its number \
+         in item"
+    )]
+    CardRequired,
     #[error("this person does not report to you")]
     NotSubordinate,
     #[error("this work was already passed on {MAX_DELEGATIONS} times, so do it yourself")]
@@ -401,6 +406,20 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         self.save_task(&delegated)?;
         self.wake(to)?;
         Ok(delegated)
+    }
+
+    /// Whether the task that the agent is working on is one that the CEO runs for a meeting.
+    fn is_in_meeting(&self, seat: Seat) -> Result<bool, TaskRunnerError> {
+        let Some(working_on) = self
+            .floor()
+            .desks
+            .get(&seat)
+            .filter(|desk| !desk.cancel.is_cancelled())
+            .map(|desk| desk.task_id)
+        else {
+            return Ok(false);
+        };
+        Ok(self.store.meeting_of_task(working_on)?.is_some())
     }
 
     /// Queues a request for the CEO under the task that the agent is working on, so the agent
@@ -1512,6 +1531,9 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
         description: &str,
         card: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError> {
+        if card.is_none() && !self.is_in_meeting(seat)? {
+            return Err(TaskRunnerError::CardRequired);
+        }
         self.pass_on(seat, to, description, card).map(|_| ())
     }
 

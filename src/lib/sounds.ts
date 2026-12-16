@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export type Sound = "click" | "sent" | "approval" | "finished" | "failed" | "paused" | "resumed";
+export type Sound = "click" | "sent" | "approval" | "finished" | "failed" | "paused" | "resumed" | "meeting";
 
 interface Note {
   /** Frequency in Hz. */
@@ -38,6 +38,12 @@ const NOTES: Record<Sound, Note[]> = {
   resumed: [
     { hz: 349, at: 0, length: 0.08 },
     { hz: 523, at: 0.08, length: 0.14 },
+  ],
+  meeting: [
+    { hz: 784, at: 0, length: 0.1 },
+    { hz: 988, at: 0.12, length: 0.1 },
+    { hz: 784, at: 0.3, length: 0.1 },
+    { hz: 988, at: 0.42, length: 0.16 },
   ],
 };
 
