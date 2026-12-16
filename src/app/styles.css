@@ -275,20 +275,9 @@ ul {
 .form select,
 .form textarea,
 .board-bar select,
-.runner-toggle {
-  width: 100%;
-  min-width: 0;
-  padding: 7px 9px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: var(--well);
-  font-weight: 400;
-}
-
 /* The system draws its own list in gray, out of both palettes. */
 .form select,
-.board-bar select,
-.runner-toggle {
+.board-bar select {
   appearance: none;
   padding-right: 34px;
   background-image:
@@ -303,62 +292,6 @@ ul {
 
 .form textarea {
   resize: vertical;
-}
-
-.runner-toggle {
-  text-align: left;
-  cursor: pointer;
-}
-
-.runner-columns {
-  display: flex;
-  border: 2px solid var(--line);
-  background: var(--well);
-  font-weight: 400;
-}
-
-.runner-columns > div {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
-  max-height: 252px;
-  overflow-y: auto;
-}
-
-.runner-columns > div:nth-child(2) {
-  flex-grow: 1.35;
-}
-
-.runner-columns > div + div {
-  border-left: 2px solid var(--line);
-}
-
-.runner-columns button {
-  flex: none;
-  padding: 6px 9px;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.runner-columns button:hover {
-  background: var(--bar);
-}
-
-.runner-columns button:focus-visible {
-  outline-offset: -3px;
-}
-
-.runner-columns button[aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-  font-weight: 600;
-}
-
-.runner-columns small {
-  padding: 6px 9px;
 }
 
 .field-row,
@@ -3600,9 +3533,7 @@ dialog.window:not([open]) {
   color: var(--antigravity);
 }
 
-.plan-meter .provider-icon,
-.runner-toggle .provider-icon,
-.runner-columns .provider-icon {
+.plan-meter .provider-icon {
   margin-right: 4px;
 }
 
