@@ -74,7 +74,7 @@ async fn a_failing_gate_is_fixed_by_the_agent_and_passes_on_the_next_try() {
 async fn the_run_fails_when_the_fixes_run_out_and_the_log_stays_on_disk() {
     let setup = setup();
     let run = start_run(&setup);
-    let noisy = "node -e \"for (let i = 0; i < 20000; i++) console.error('error: thing ' + i + ' broke'); process.exit(1)\"";
+    let noisy = "node -e \"for (let i = 0; i < 20000; i++) console.error('error: thing ' + i + ' broke'); process.exitCode = 1\"";
     let calls = Cell::new(0);
 
     let outcome = verify_run(
