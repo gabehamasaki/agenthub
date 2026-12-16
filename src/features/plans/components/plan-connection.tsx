@@ -1,3 +1,5 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
 import { ProviderIcon } from "../../../components/provider-icon";
 import { hasErrorCode } from "../../../lib/tauri";
 import { useInstallCli, usePlanLimits } from "../api/plans";
@@ -21,24 +23,14 @@ export function PlanConnection({ provider, name }: { provider: PlanProvider; nam
         {limits.data && <span className="connected">Conectado</span>}
         {isLoggedOut && <span>Falta entrar</span>}
         {isMissing && (
-          <button
-            type="button"
-            className="button"
-            disabled={install.isPending || limits.isFetching}
-            onClick={() => install.mutate()}
-          >
+          <Button type="button" disabled={install.isPending || limits.isFetching} onClick={() => install.mutate()}>
             {install.isPending ? "Instalando…" : "Instalar"}
-          </button>
+          </Button>
         )}
         {limits.error && !isLoggedOut && !isMissing && (
-          <button
-            type="button"
-            className="button"
-            disabled={limits.isFetching}
-            onClick={() => void limits.refetch()}
-          >
+          <Button type="button" disabled={limits.isFetching} onClick={() => void limits.refetch()}>
             {limits.isFetching ? "Verificando…" : "Verificar de novo"}
-          </button>
+          </Button>
         )}
       </header>
       {isMissing && !install.error && (
@@ -48,12 +40,8 @@ export function PlanConnection({ provider, name }: { provider: PlanProvider; nam
             : "Não está instalado. O app instala para você, sem precisar de administrador."}
         </small>
       )}
-      {install.error && (
-        <p className="error" role="alert">
-          {install.error.message}
-        </p>
-      )}
-      {limits.error && !isMissing && !isLoggedOut && <p className="error">{limits.error.message}</p>}
+      {install.error && <Notice variant="error">{install.error.message}</Notice>}
+      {limits.error && !isMissing && !isLoggedOut && <Notice variant="error">{limits.error.message}</Notice>}
       {isLoggedOut && <PlanLogin provider={provider} />}
     </section>
   );
