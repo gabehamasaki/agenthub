@@ -2952,36 +2952,6 @@ dialog.window:not([open]) {
   gap: 12px;
 }
 
-.board-bar select {
-  width: 180px;
-}
-
-.board-bar .button {
-  margin-left: auto;
-}
-
-.view-switch {
-  display: flex;
-  margin-left: auto;
-}
-
-.view-switch + .button {
-  margin-left: 0;
-}
-
-.view-switch button {
-  padding: 6px 14px;
-  border: 2px solid var(--line);
-  background: var(--well);
-  cursor: pointer;
-}
-
-.view-switch button[aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-  font-weight: 600;
-}
-
 .tree {
   display: flex;
   flex-direction: column;
@@ -3106,22 +3076,6 @@ dialog.window:not([open]) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.board-column .window-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.board-column .window-title small {
-  min-width: 26px;
-  padding: 0 8px;
-  border: 2px solid var(--line);
-  background: var(--well);
-  color: var(--text);
-  font-size: 14px;
-  text-align: center;
 }
 
 .board-column ul {
