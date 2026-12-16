@@ -212,6 +212,7 @@ pub fn run() {
             commands::read_image,
             commands::read_aloud,
             commands::list_tasks,
+            commands::meeting_of_task,
             commands::list_entries,
             commands::clear_chat,
             commands::assign_task,

@@ -260,6 +260,7 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::Busy => "agentBusy",
             TaskRunnerError::NotWorking
             | TaskRunnerError::NotSubordinate
+            | TaskRunnerError::CardRequired
             | TaskRunnerError::TooManyDelegations => "delegationRefused",
             TaskRunnerError::NoCommitMessage => "noCommitMessage",
             TaskRunnerError::Runtime(error) => return error.into(),

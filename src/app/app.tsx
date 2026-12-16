@@ -137,6 +137,11 @@ export function App() {
     setPanel(agentId);
   }
 
+  function openMeeting(projectId: string) {
+    setPage("meeting");
+    choose(projectId);
+  }
+
   function open(created: Project) {
     setIsAdding(false);
     choose(created.id);
@@ -276,7 +281,7 @@ export function App() {
       <RecoveryNotice />
       {project && <PluginDetectionNotice key={project.id} projectId={project.id} />}
       <ApprovalRequests onOpenDocument={openDocument} />
-      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
+      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} onOpenMeeting={openMeeting} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>
   );

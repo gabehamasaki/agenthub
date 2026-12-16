@@ -1372,6 +1372,16 @@ pub fn list_meetings(
     Ok(meetings.iter().map(Into::into).collect())
 }
 
+/// The meeting that a task belongs to, so its alert can send the owner to the meeting and not to a chat.
+#[tauri::command(async)]
+pub fn meeting_of_task(
+    database: State<'_, Arc<SqliteDatabase>>,
+    task_id: Uuid,
+) -> Result<Option<Uuid>, CommandError> {
+    let meeting = database.meeting_of_task(TaskId(task_id))?;
+    Ok(meeting.map(|(id, _)| id.0))
+}
+
 #[tauri::command(async)]
 pub fn list_meeting_messages(
     database: State<'_, Arc<SqliteDatabase>>,
