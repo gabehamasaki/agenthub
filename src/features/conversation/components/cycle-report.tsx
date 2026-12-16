@@ -1,3 +1,5 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
 import { useEffect, useRef } from "react";
 import { Markdown } from "../../../components/markdown";
 import { type ReportedTask, useCycleReport } from "../api/cycle-report";
@@ -42,11 +44,7 @@ export function CycleReport({
       <h2 className="window-title">Relatório do ciclo</h2>
       {report.data && <CycleCost tasks={report.data} />}
       {report.isPending && <p>Lendo o que foi feito…</p>}
-      {report.error && (
-        <p className="error" role="alert">
-          {report.error.message}
-        </p>
-      )}
+      {report.error && <Notice variant="error">{report.error.message}</Notice>}
       {report.data?.map((task) => (
         <ReportedTaskView
           key={task.id}
@@ -55,13 +53,9 @@ export function CycleReport({
         />
       ))}
       <footer className="actions">
-        <button
-          type="button"
-          className="button"
-          onClick={() => dialog.current?.close()}
-        >
+        <Button type="button" onClick={() => dialog.current?.close()}>
           Fechar
-        </button>
+        </Button>
       </footer>
     </dialog>
   );
@@ -112,7 +106,7 @@ function ReportedTaskView({ task, onOpenDocument }: ReportedTaskViewProps) {
         <p className="steps-summary">{describeSteps(tools)}.</p>
       )}
       {task.status === "failed" && (
-        <p className="error">{describeFailure(task.failure)}</p>
+        <Notice variant="error">{describeFailure(task.failure)}</Notice>
       )}
       {answer?.kind === "text" && (
         <Markdown text={answer.text} onOpenDocument={onOpenDocument} />
