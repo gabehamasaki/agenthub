@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- A aba Skills e plugins, o uso do plano e a oferta de download das vozes usam `Window`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
 - O pedido de aprovação e o relatório do ciclo usam `Button`, `Textarea` e `Notice` do hamasakis-ui.
 - Os ajustes do projeto (permissões, renovação de contexto, retomada após o limite e repasse do CEO) usam `RadioGroup`, `Checkbox`, `Select`, `Field`, `Button` e `Notice` do hamasakis-ui.
 - Os avisos de trabalho (diálogo "Boss respondeu…") usam `Button` e `Textarea` do hamasakis-ui nas opções, na resposta e na navegação.

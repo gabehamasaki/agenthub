@@ -1,3 +1,6 @@
+import { Checkbox } from "hamasakis-ui/checkbox";
+import { Notice } from "hamasakis-ui/notice";
+import { Window } from "hamasakis-ui/window";
 import { GodotSettings } from "./godot-settings";
 import { usePlugins, useSetPluginEnabled } from "../api/plugins";
 
@@ -11,23 +14,19 @@ export function PluginsSection({ projectId }: PluginsSectionProps) {
   const setEnabled = useSetPluginEnabled(projectId);
 
   return (
-    <section className="window plugins">
-      <h2 className="window-title">Plugins do AgentHub</h2>
-      <p className="hint">Integrações opcionais. Desligadas, os agentes nem veem as ferramentas delas.</p>
-      {plugins.isPending && <p className="hint">Carregando…</p>}
-      {plugins.error && <p className="error">{plugins.error.message}</p>}
-      {setEnabled.error && <p className="error">{setEnabled.error.message}</p>}
+    <Window title="Plugins do AgentHub" className="plugins">
+      <p className="text-soft">Integrações opcionais. Desligadas, os agentes nem veem as ferramentas delas.</p>
+      {plugins.isPending && <p className="text-soft">Carregando…</p>}
+      {plugins.error && <Notice variant="error">{plugins.error.message}</Notice>}
+      {setEnabled.error && <Notice variant="error">{setEnabled.error.message}</Notice>}
       <ul>
         {plugins.data?.map((plugin) => (
           <li key={plugin.id}>
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={plugin.enabled}
                 disabled={setEnabled.isPending}
-                onChange={(event) =>
-                  setEnabled.mutate({ pluginId: plugin.id, enabled: event.target.checked })
-                }
+                onCheckedChange={(checked) => setEnabled.mutate({ pluginId: plugin.id, enabled: checked === true })}
               />
               <strong>{plugin.name}</strong>
             </label>
@@ -36,6 +35,6 @@ export function PluginsSection({ projectId }: PluginsSectionProps) {
           </li>
         ))}
       </ul>
-    </section>
+    </Window>
   );
 }
