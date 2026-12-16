@@ -1,0 +1,6 @@
+# Versions published less than a day ago break the install policy of the release build.
+# Remove an override once its version is a day old and the lockfile can move to it.
+overrides:
+  enhanced-resolve: 5.27.2
+  magic-string: 1.4.5
+  react-resizable-panels: 4.27.3
