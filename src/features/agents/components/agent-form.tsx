@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Form } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { useSaveAgent, useSuggestedName } from "../api/agents";
 import type { Agent, AgentInput, Provider } from "../types/agent";
@@ -37,8 +40,7 @@ export function AgentForm({ teamId, team, agent, providers, onSaved }: AgentForm
   }
 
   return (
-      <form
-        className="form"
+      <Form
         onSubmit={(event) => {
           event.preventDefault();
           saveAgent.mutate({ ...draft, name }, { onSuccess: onSaved });
@@ -55,17 +57,13 @@ export function AgentForm({ teamId, team, agent, providers, onSaved }: AgentForm
             <NameField teamId={teamId} value={name} onChange={(other) => change({ name: other })} />
           }
         />
-        {saveAgent.error && (
-          <p className="error" role="alert">
-            {saveAgent.error.message}
-          </p>
-        )}
-        <div className="actions">
-          <button type="submit" className="button primary" disabled={saveAgent.isPending}>
+        {saveAgent.error && <Notice variant="error">{saveAgent.error.message}</Notice>}
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="primary" disabled={saveAgent.isPending}>
             {agent ? "Salvar alterações" : "Contratar"}
-          </button>
+          </Button>
           {saveAgent.isSuccess && <span role="status">Alterações salvas</span>}
         </div>
-      </form>
+      </Form>
   );
 }

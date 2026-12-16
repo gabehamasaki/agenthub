@@ -1896,12 +1896,6 @@ small {
   overflow: hidden;
 }
 
-.character-creation > .window {
-  flex: none;
-  width: 440px;
-  max-height: calc(100% - 6px);
-}
-
 @media (max-width: 1180px), (max-height: 760px) {
   .character-creation {
     --pixel: 4px;
