@@ -42,7 +42,7 @@ use crate::{
         agent::AgentId,
         agent_name,
         hiring::Proposal,
-        meeting::MeetingId,
+        meeting::{MeetingId, MeetingTaskKind},
         memory::Memory,
         plugin::Plugin,
         project::ProjectId,
@@ -821,8 +821,9 @@ pub fn list_tasks(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent_id: Uuid,
+    archived: Option<bool>,
 ) -> Result<Vec<TaskDto>, CommandError> {
-    let tasks = database.tasks_of(seat(project_id, agent_id))?;
+    let tasks = database.tasks_shown(seat(project_id, agent_id), archived.unwrap_or(false))?;
     Ok(tasks.iter().map(Into::into).collect())
 }
 
@@ -831,9 +832,10 @@ pub fn list_entries(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent_id: Uuid,
+    archived: Option<bool>,
 ) -> Result<Vec<EntryDto>, CommandError> {
     let seat = seat(project_id, agent_id);
-    let entries = database.entries_of(seat)?;
+    let entries = database.entries_shown(seat, archived.unwrap_or(false))?;
     Ok(entries
         .iter()
         .map(|entry| EntryDto::new(seat, entry))
@@ -1378,7 +1380,34 @@ pub fn list_meetings(
     project_id: Uuid,
 ) -> Result<Vec<MeetingDto>, CommandError> {
     let meetings = database.meetings_of(ProjectId(project_id))?;
-    Ok(meetings.iter().map(Into::into).collect())
+    meetings
+        .iter()
+        .map(|meeting| {
+            let writing = database.is_writing_minutes(meeting.id())?;
+            Ok(MeetingDto::from(meeting).writing_minutes(writing))
+        })
+        .collect()
+}
+
+/// The meeting that a task belongs to and whether the owner is waiting for it: only the CEO's
+/// summary and minutes call for an alert, not the speeches that come before.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingTaskDto {
+    meeting_id: Uuid,
+    awaits_owner: bool,
+}
+
+#[tauri::command(async)]
+pub fn meeting_of_task(
+    database: State<'_, Arc<SqliteDatabase>>,
+    task_id: Uuid,
+) -> Result<Option<MeetingTaskDto>, CommandError> {
+    let meeting = database.meeting_of_task(TaskId(task_id))?;
+    Ok(meeting.map(|(id, kind)| MeetingTaskDto {
+        meeting_id: id.0,
+        awaits_owner: matches!(kind, MeetingTaskKind::Round | MeetingTaskKind::Minutes),
+    }))
 }
 
 #[tauri::command(async)]

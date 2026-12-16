@@ -20,8 +20,12 @@ pub enum Speaker {
 /// What the CEO was asked when a task was linked to the meeting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeetingTaskKind {
-    /// Run a round: consult the directors and summarize.
+    /// Choose who speaks in the round and in which order.
+    Order,
+    /// Close a round: summarize what the directors said.
     Round,
+    /// A director's turn to speak in a round, after the ones before.
+    Speech,
     /// Write the minutes that the owner will approve.
     Minutes,
 }

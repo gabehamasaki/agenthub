@@ -1,3 +1,4 @@
+import { Notice } from "hamasakis-ui/notice";
 import { PluginsSection } from "../../plugins/components/plugins-section";
 import { ProviderIcon } from "../../../components/provider-icon";
 import {
@@ -42,9 +43,9 @@ export function CliExtensionsPage({ projectId }: CliExtensionsPageProps) {
         Os guaxinins já usam tudo isto: cada CLI carrega sozinha o que você instalou nela. Para instalar ou
         remover, use a própria CLI. A lista se atualiza quando você volta para o app.
       </p>
-      {found.error && <p className="error">{found.error.message}</p>}
+      {found.error && <Notice variant="error">{found.error.message}</Notice>}
       {unreadable.length > 0 && (
-        <div className="error">
+        <Notice variant="error">
           <p>Não consegui ler estes arquivos, então o que está neles ficou de fora:</p>
           <ul>
             {unreadable.map(({ path, reason }) => (
@@ -53,7 +54,7 @@ export function CliExtensionsPage({ projectId }: CliExtensionsPageProps) {
               </li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
       <div className="cli-extensions-columns">
         {CLIS.map(({ provider, name }) => (

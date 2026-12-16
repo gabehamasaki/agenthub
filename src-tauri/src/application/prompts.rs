@@ -36,6 +36,8 @@ pub const QA_CHECK: &Prompt = &PROMPTS[11];
 pub const MEETING_ROUND: &Prompt = &PROMPTS[13];
 pub const MEETING_MINUTES: &Prompt = &PROMPTS[14];
 pub const MEETING_HANDOFF: &Prompt = &PROMPTS[15];
+pub const MEETING_SPEECH: &Prompt = &PROMPTS[16];
+pub const MEETING_ORDER: &Prompt = &PROMPTS[17];
 
 const PROMPTS: &[Prompt] = &[
     Prompt {
@@ -153,9 +155,9 @@ const PROMPTS: &[Prompt] = &[
         id: "meeting_round",
         title: "Rodada de reunião",
         kind: PromptKind::Base,
-        description: "O que o CEO recebe a cada fala do dono numa reunião de planejamento: a \
-                      pauta, quem participa, o resumo da rodada anterior e o que o dono disse.",
-        placeholders: &["topic", "round", "directors", "summary", "owner_message"],
+        description: "O que o CEO recebe para fechar cada rodada de uma reunião de planejamento: a \
+                      pauta, o resumo da rodada anterior, o que o dono disse e as falas da rodada.",
+        placeholders: &["topic", "round", "summary", "owner_message", "speeches"],
         default_text: include_str!("prompts/meeting_round.md"),
     },
     Prompt {
@@ -164,7 +166,7 @@ const PROMPTS: &[Prompt] = &[
         kind: PromptKind::Base,
         description: "O que o CEO recebe quando o dono encerra a reunião: escrever a ata para \
                       aprovação.",
-        placeholders: &["topic"],
+        placeholders: &["topic", "transcript"],
         default_text: include_str!("prompts/meeting_minutes.md"),
     },
     Prompt {
@@ -175,6 +177,32 @@ const PROMPTS: &[Prompt] = &[
                       ao time.",
         placeholders: &["topic", "minutes"],
         default_text: include_str!("prompts/meeting_handoff.md"),
+    },
+    Prompt {
+        id: "meeting_speech",
+        title: "Fala na reunião",
+        kind: PromptKind::Base,
+        description: "O que cada diretor recebe na sua vez de falar numa rodada: a pauta, o \
+                      resumo da rodada anterior, o que o dono disse e as falas dos colegas que \
+                      falaram antes.",
+        placeholders: &[
+            "topic",
+            "round",
+            "speaker",
+            "summary",
+            "owner_message",
+            "earlier",
+        ],
+        default_text: include_str!("prompts/meeting_speech.md"),
+    },
+    Prompt {
+        id: "meeting_order",
+        title: "Ordem de fala na reunião",
+        kind: PromptKind::Base,
+        description: "O que o CEO recebe a cada fala do dono numa reunião: escolher quem fala na \
+                      rodada e em que ordem, com base no que o dono disse.",
+        placeholders: &["topic", "round", "directors", "summary", "owner_message"],
+        default_text: include_str!("prompts/meeting_order.md"),
     },
     // New prompts go at the end: the constants above point at fixed positions.
     Prompt {

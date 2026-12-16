@@ -1,71 +1,66 @@
+@import "tailwindcss";
+@import "hamasakis-ui/tokens.css";
+@import "hamasakis-ui/theme.css";
+@source "../../node_modules/hamasakis-ui/src";
+
 :root {
   --title-bar: 32px;
-  --lamp: #ffc94a;
-  --lamp-shade: #d99a1f;
-  /* Text over the lamp color, and over the selected name in the room. */
-  --on-lamp: #1b2136;
-  --display: "Pixelify Sans Variable", sans-serif;
-
-  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1.45;
   color: var(--text);
 }
 
-/* Daytime outside the office. */
+/* Colors only the app uses; the base palette, light/dark and contrast come from the kit. */
 :root[data-theme="light"] {
-  --line: #1b2136;
-  --text: #1b2136;
-  --soft: #4c5878;
-  --window: #e6ebf2;
-  --bar: #c3cddd;
-  --well: #f9fafc;
-  --key: #ffffff;
-  --key-shade: #b4bfd0;
-  --sky: #a5c3de;
-  --sky-tile: #97b7d5;
   --claude: #c75f2e;
   --antigravity: #2f6fd0;
-  --danger: #a3202c;
-  --danger-text: #a3202c;
   --code-key: #8a3ea0;
   --code-name: #1f62b5;
   --code-value: #1d6532;
-  color-scheme: light;
 }
 
-/* Night outside the office. */
 :root[data-theme="dark"] {
-  --line: #0c101e;
-  --text: #e8ecf5;
-  --soft: #a5b1cd;
-  --window: #27314d;
-  --bar: #344061;
-  --well: #1a2138;
-  --key: #43517a;
-  --key-shade: #2b3657;
-  --sky: #1f2947;
-  --sky-tile: #19223d;
   --claude: #ec8a58;
   --antigravity: #6ea3f2;
-  --danger: #c63b45;
-  --danger-text: #ffabab;
   --code-key: #d6a3ea;
   --code-name: #8fbfff;
   --code-value: #8fe0a8;
-  color-scheme: dark;
+}
+
+/* Pixel-art scrollbar: square thumb with a dark outline, in the window palette. Not using
+   scrollbar-color: in current Chromium it turns these ::-webkit-scrollbar rules off. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: var(--well);
+  border-left: 3px solid var(--line);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--key);
+  border: 3px solid var(--line);
+  box-shadow: inset 0 -3px 0 var(--key-shade);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--lamp);
+  box-shadow: inset 0 -3px 0 var(--lamp-shade);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--lamp-shade);
+  box-shadow: none;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body,
-h2,
-h3,
-p,
-ul,
-figure {
+body {
   margin: 0;
   padding: 0;
 }
@@ -74,12 +69,34 @@ ul {
   list-style: none;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
+/* One look for every text field. Low specificity (:where) so a field that sets its own size or
+   padding keeps it, and the ones that already matched stay as they were. */
+:where(
+  textarea,
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="email"],
+  input[type="number"],
+  input[type="password"]
+) {
+  padding: 7px 9px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.18);
+  resize: none;
+}
+
+:where(textarea, input)::placeholder {
+  color: var(--soft);
+  opacity: 0.8;
+}
+
+:where(textarea, input[type="text"], input[type="search"]):focus-visible {
+  outline: 0;
+  border-color: var(--lamp);
 }
 
 :focus-visible {
@@ -130,12 +147,7 @@ textarea {
   text-decoration: none;
 }
 
-.file-card .file-diff {
-  margin: 0;
-  border-top: 1px solid var(--key-shade);
-}
-
-.file-card .file-diff figcaption {
+.file-card figure figcaption {
   display: none;
 }
 
@@ -162,15 +174,6 @@ textarea {
   font-size: 15px;
 }
 
-.refresh {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .plan-group {
   display: grid;
   gap: 6px;
@@ -183,7 +186,6 @@ textarea {
 .portrait,
 .team-dock,
 .bubble,
-.permission,
 .nameplate {
   border: 0;
   box-shadow:
@@ -267,20 +269,9 @@ textarea {
 .form select,
 .form textarea,
 .board-bar select,
-.runner-toggle {
-  width: 100%;
-  min-width: 0;
-  padding: 7px 9px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: var(--well);
-  font-weight: 400;
-}
-
 /* The system draws its own list in gray, out of both palettes. */
 .form select,
-.board-bar select,
-.runner-toggle {
+.board-bar select {
   appearance: none;
   padding-right: 34px;
   background-image:
@@ -297,62 +288,6 @@ textarea {
   resize: vertical;
 }
 
-.runner-toggle {
-  text-align: left;
-  cursor: pointer;
-}
-
-.runner-columns {
-  display: flex;
-  border: 2px solid var(--line);
-  background: var(--well);
-  font-weight: 400;
-}
-
-.runner-columns > div {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
-  max-height: 252px;
-  overflow-y: auto;
-}
-
-.runner-columns > div:nth-child(2) {
-  flex-grow: 1.35;
-}
-
-.runner-columns > div + div {
-  border-left: 2px solid var(--line);
-}
-
-.runner-columns button {
-  flex: none;
-  padding: 6px 9px;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.runner-columns button:hover {
-  background: var(--bar);
-}
-
-.runner-columns button:focus-visible {
-  outline-offset: -3px;
-}
-
-.runner-columns button[aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-  font-weight: 600;
-}
-
-.runner-columns small {
-  padding: 6px 9px;
-}
-
 .field-row,
 .actions {
   display: flex;
@@ -363,24 +298,6 @@ textarea {
 
 .field-row {
   flex-wrap: nowrap;
-}
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  padding-block: 4px;
-}
-
-.tabs button {
-  padding: 4px 10px;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.tabs button[aria-pressed="true"] {
-  background: var(--bar);
-  font-weight: 700;
 }
 
 .conversation {
@@ -417,12 +334,6 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.reply {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 12px;
-}
-
 /* Beside the text only the head fits. */
 .reply > .face {
   height: 38px;
@@ -433,7 +344,6 @@ textarea {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding-top: 6px;
 }
 
 .choices {
@@ -461,6 +371,8 @@ textarea {
 }
 
 .choices > small {
+  /* O reset do Tailwind usa 80%; o navegador usa `smaller`, que é o que o app sempre mostrou. */
+  font-size: smaller;
   color: var(--soft);
 }
 
@@ -524,6 +436,8 @@ textarea {
 }
 
 .plan header small {
+  /* O reset do Tailwind usa 80%; o navegador usa `smaller`, que é o que o app sempre mostrou. */
+  font-size: smaller;
   color: var(--soft);
 }
 
@@ -566,77 +480,6 @@ textarea {
 .plan [data-status="completed"] .plan-mark {
   border-color: var(--code-value);
   background: var(--code-value);
-}
-
-.file-diff {
-  display: grid;
-  margin: 0 0 8px;
-  border: 2px solid var(--line);
-  background: var(--well);
-  font-size: 13px;
-}
-
-.file-diff figcaption {
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  padding: 4px 8px;
-  background: var(--bar);
-  color: var(--text);
-}
-
-.file-diff figcaption code {
-  overflow: hidden;
-  /* Long paths keep their end, which names the file. */
-  direction: rtl;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.file-diff figcaption span {
-  flex: none;
-}
-
-.file-diff ins {
-  color: var(--code-value);
-  text-decoration: none;
-}
-
-.file-diff del {
-  color: var(--danger-text);
-  text-decoration: none;
-}
-
-.file-diff pre {
-  display: grid;
-  /* Changed lines stay colored when a long line scrolls sideways. */
-  grid-auto-columns: minmax(100%, max-content);
-  max-height: 320px;
-  margin: 0;
-  padding: 4px 0;
-  overflow: auto;
-  background: none;
-}
-
-.file-diff pre span {
-  padding: 0 8px;
-  white-space: pre;
-}
-
-.file-diff [data-line="added"] {
-  background: color-mix(in srgb, var(--code-value) 18%, transparent);
-  color: var(--text);
-}
-
-.file-diff [data-line="removed"] {
-  background: color-mix(in srgb, var(--danger) 22%, transparent);
-  color: var(--text);
-}
-
-.file-diff .skipped {
-  color: var(--soft);
-  font-style: italic;
 }
 
 .steps [data-failed="true"],
@@ -694,89 +537,6 @@ textarea {
   margin-top: 8px;
 }
 
-/* Shrinks before the answers leave the screen: only the command scrolls. */
-.permission {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: 10px;
-  margin: 3px 17px 14px;
-  padding: 12px 14px;
-  background: var(--well);
-  overflow-wrap: anywhere;
-  max-height: 60%;
-  overflow-y: auto;
-}
-
-.permission > * {
-  flex: none;
-}
-
-.permission header {
-  display: flex;
-  gap: 12px;
-}
-
-.permission header p {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* In a very short window the whole request scrolls, with the answers still in sight. */
-.permission .actions {
-  position: sticky;
-  bottom: -12px;
-  padding-block: 4px;
-  background: var(--well);
-}
-
-.permission > pre,
-.permission .file-diff {
-  flex: 0 1 auto;
-  min-height: 48px;
-  max-height: 220px;
-}
-
-.request {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: min(92%, 64ch);
-  padding: 8px 12px;
-  border-left: 4px solid var(--lamp-shade);
-  background: var(--well);
-  color: var(--text);
-}
-
-.request > header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  color: var(--soft);
-}
-
-.request-card {
-  font-size: 13px;
-}
-
-.request > p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.alert-mark {
-  flex: none;
-  width: 30px;
-  height: 34px;
-  background: var(--danger);
-  color: #fff;
-  font: 700 26px/34px var(--display);
-  text-align: center;
-}
-
 code,
 pre {
   font-family: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
@@ -788,79 +548,6 @@ pre {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.composer {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 10px 14px;
-  border-top: 3px solid var(--line);
-  background: var(--bar);
-}
-
-.composer textarea {
-  flex: 1;
-  min-width: 0;
-  /* Grows with the message up to a few lines, then scrolls. */
-  field-sizing: content;
-  min-height: calc(2lh + 20px);
-  max-height: calc(8lh + 20px);
-  padding: 8px 10px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: var(--well);
-  resize: none;
-}
-
-.composer textarea.is-dictating {
-  color: var(--soft);
-  font-style: italic;
-}
-
-.composer .button {
-  padding: 4px 12px;
-  font-size: 14px;
-}
-
-.composer {
-  position: relative;
-}
-
-.message-queue {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 14px;
-  border-top: 3px solid var(--line);
-  background: var(--window);
-}
-
-.message-queue ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.message-queue li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.message-queue li p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mention-menu {
@@ -937,10 +624,6 @@ pre {
 
 .attachments button:hover {
   color: var(--text);
-}
-
-.composer .error {
-  width: 100%;
 }
 
 .markdown {
@@ -1128,6 +811,7 @@ pre {
 
 .document-list {
   align-self: start;
+  overflow-x: hidden;
   max-height: calc(100% - 6px);
   gap: 8px;
   padding-bottom: 8px;
@@ -1141,7 +825,7 @@ pre {
   margin: 0 -14px;
 }
 
-.document-list button {
+.document-list li > button {
   display: grid;
   width: 100%;
   padding: 7px 14px 7px 20px;
@@ -1153,11 +837,11 @@ pre {
   cursor: pointer;
 }
 
-.document-list button:hover {
+.document-list li > button:hover {
   background: var(--bar);
 }
 
-.document-list button:focus-visible,
+.document-list li > button:focus-visible,
 .paper:focus-visible {
   outline-offset: -3px;
 }
@@ -1196,18 +880,7 @@ pre {
   min-width: 0;
   max-height: calc(100% - 6px);
   gap: 0;
-  padding: 0;
-  overflow: hidden;
   background: var(--well);
-}
-
-.review-file .window-title {
-  position: static;
-  flex: none;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .hunk-diff {
@@ -1445,13 +1118,6 @@ pre {
     3px 0 var(--line);
 }
 
-.zoom-controls .button {
-  min-width: 40px;
-  padding: 2px 8px;
-  font-size: 18px;
-  font-weight: 700;
-}
-
 .room-canvas {
   position: absolute;
   inset: 0;
@@ -1541,6 +1207,7 @@ pre {
 .character .context-ring {
   flex: none;
   width: 16px;
+  height: auto;
 }
 
 .character .balloon {
@@ -1703,10 +1370,6 @@ pre {
   }
 }
 
-.onboarding > .button {
-  margin-top: 10px;
-}
-
 .review {
   width: min(100%, 560px);
 }
@@ -1856,20 +1519,7 @@ pre {
 .context-ring {
   grid-area: 1 / 2 / 3 / 3;
   width: 34px;
-}
-
-.context-ring circle {
-  fill: none;
-  stroke: var(--key-shade);
-  stroke-width: 6;
-}
-
-.context-ring .used {
-  stroke: currentColor;
-}
-
-.context-ring .over {
-  stroke: var(--danger);
+  height: auto;
 }
 
 .nameplate .engine {
@@ -1914,6 +1564,8 @@ h4 {
 }
 
 small {
+  /* O reset do Tailwind usa 80%; o navegador usa `smaller`, que é o que o app sempre mostrou. */
+  font-size: smaller;
   color: var(--soft);
 }
 
@@ -1948,12 +1600,6 @@ small {
   min-height: 0;
   padding: 24px 28px;
   overflow: hidden;
-}
-
-.character-creation > .window {
-  flex: none;
-  width: 440px;
-  max-height: calc(100% - 6px);
 }
 
 @media (max-width: 1180px), (max-height: 760px) {
@@ -2180,6 +1826,8 @@ small {
 }
 
 .window-control {
+  display: grid;
+  place-items: center;
   align-self: stretch;
   width: 46px;
   border: 0;
@@ -2243,38 +1891,6 @@ small {
 .project-heading .trust-mark {
   color: var(--danger-text);
   font-weight: 600;
-}
-
-.trust label {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.trust input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-
-.trust {
-  border: 0;
-  padding: 0;
-}
-
-.trust legend {
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.trust label span {
-  display: flex;
-  flex-direction: column;
-}
-
-.trust label small {
-  color: var(--soft);
 }
 
 .pages {
@@ -2395,23 +2011,6 @@ small {
   --provider: var(--antigravity);
 }
 
-.meter {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 2px solid var(--line);
-  background: var(--well);
-}
-
-.meter i {
-  width: 5px;
-  height: 7px;
-}
-
-.meter [data-lit="true"] {
-  background: var(--provider);
-}
-
 .theme-toggle {
   align-self: center;
   display: grid;
@@ -2457,14 +2056,8 @@ dialog.window:not([open]) {
   gap: 2px 8px;
 }
 
-.limit .meter,
 .limit small {
   grid-column: 1 / -1;
-}
-
-.limit .meter i {
-  flex: 1;
-  height: 8px;
 }
 
 .limit .share {
@@ -2475,18 +2068,9 @@ dialog.window:not([open]) {
   color: var(--danger-text);
 }
 
-.new-project,
 .welcome {
   width: min(440px, 100%);
   color: inherit;
-}
-
-.new-project {
-  margin: auto;
-}
-
-.new-project::backdrop {
-  background: rgb(12 16 30 / 60%);
 }
 
 .workspace {
@@ -2576,9 +2160,6 @@ dialog.window:not([open]) {
 
 .onboarding {
   width: min(100%, 420px);
-  padding: 14px;
-  border: 3px solid var(--line);
-  background: var(--window);
 }
 
 .review {
@@ -2755,7 +2336,14 @@ dialog.window:not([open]) {
   padding-inline: max(14px, calc((100% - 110ch) / 2));
 }
 
-.agent-panel[data-full="true"] .permission {
+.permission-card {
+  flex: 0 1 auto;
+  max-height: 60%;
+  margin: 3px 17px 14px;
+  overflow-wrap: anywhere;
+}
+
+.agent-panel[data-full="true"] .permission-card {
   align-self: center;
   width: min(100% - 34px, 110ch);
 }
@@ -2829,6 +2417,7 @@ dialog.window:not([open]) {
 .agent-header .context-ring {
   flex: none;
   width: 38px;
+  height: auto;
 }
 
 .context-meter {
@@ -2856,7 +2445,7 @@ dialog.window:not([open]) {
   gap: 12px;
 }
 
-.panel-actions button,
+.panel-actions button[data-resize],
 .close {
   padding: 0;
   border: 0;
@@ -2865,7 +2454,7 @@ dialog.window:not([open]) {
   cursor: pointer;
 }
 
-.panel-actions button:hover {
+.panel-actions button[data-resize]:hover {
   text-decoration: underline;
 }
 
@@ -2962,11 +2551,6 @@ dialog.window:not([open]) {
   gap: 8px;
 }
 
-.update .error {
-  margin: 0;
-  font-size: 13px;
-}
-
 .download-status progress {
   width: 120px;
 }
@@ -2976,14 +2560,6 @@ dialog.window:not([open]) {
   align-items: flex-start;
   gap: 10px;
   cursor: pointer;
-}
-
-.office-setup .choice input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  padding: 0;
 }
 
 .office-setup .choice span {
@@ -3036,36 +2612,6 @@ dialog.window:not([open]) {
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
-}
-
-.board-bar select {
-  width: 180px;
-}
-
-.board-bar .button {
-  margin-left: auto;
-}
-
-.view-switch {
-  display: flex;
-  margin-left: auto;
-}
-
-.view-switch + .button {
-  margin-left: 0;
-}
-
-.view-switch button {
-  padding: 6px 14px;
-  border: 2px solid var(--line);
-  background: var(--well);
-  cursor: pointer;
-}
-
-.view-switch button[aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-  font-weight: 600;
 }
 
 .tree {
@@ -3192,22 +2738,6 @@ dialog.window:not([open]) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.board-column .window-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.board-column .window-title small {
-  min-width: 26px;
-  padding: 0 8px;
-  border: 2px solid var(--line);
-  background: var(--well);
-  color: var(--text);
-  font-size: 14px;
-  text-align: center;
 }
 
 .board-column ul {
@@ -3385,16 +2915,6 @@ dialog.window:not([open]) {
   font-weight: 600;
 }
 
-.work-item-dialog {
-  width: min(520px, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.work-item-dialog::backdrop {
-  background: rgb(12 16 30 / 60%);
-}
-
 .work-children button {
   display: flex;
   justify-content: space-between;
@@ -3448,18 +2968,6 @@ dialog.window:not([open]) {
   height: 14px;
 }
 
-/* Centered over a dimmed backdrop, where a finished cycle or a stopped task is seen from any page. */
-.work-alert-dialog {
-  width: min(560px, calc(100% - 40px));
-  max-height: min(80vh, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.work-alert-dialog::backdrop {
-  background: rgb(12 16 30 / 60%);
-}
-
 .work-alert-nav {
   display: flex;
   align-items: center;
@@ -3509,10 +3017,6 @@ dialog.window:not([open]) {
   field-sizing: content;
   min-height: calc(2lh + 20px);
   max-height: calc(6lh + 20px);
-  padding: 8px 10px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: var(--well);
   resize: none;
 }
 
@@ -3520,17 +3024,6 @@ dialog.window:not([open]) {
   margin: 0;
   color: var(--text);
   overflow-wrap: anywhere;
-}
-
-.cycle-report {
-  width: min(720px, 100%);
-  max-height: min(80vh, 100%);
-  margin: auto;
-  color: inherit;
-}
-
-.cycle-report::backdrop {
-  background: rgb(12 16 30 / 60%);
 }
 
 .reported-task {
@@ -3573,7 +3066,7 @@ dialog.window:not([open]) {
   background: var(--well);
 }
 
-.plugins label {
+.plugins li > label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3587,16 +3080,7 @@ dialog.window:not([open]) {
 }
 
 .godot-settings {
-  display: grid;
-  gap: 6px;
   margin: 8px 0 0 24px;
-  justify-items: start;
-}
-
-.godot-settings label {
-  display: grid;
-  gap: 4px;
-  width: min(100%, 520px);
 }
 
 .cli-extensions-intro {
@@ -3673,17 +3157,6 @@ dialog.window:not([open]) {
 .usage-bar-top h1 {
   margin: 0;
   font: 600 24px/1.2 var(--display);
-}
-
-.usage-periods {
-  display: flex;
-  gap: 6px;
-}
-
-.usage-periods [aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-  border-bottom-color: var(--lamp-shade);
 }
 
 .usage-tiles {
@@ -3928,9 +3401,7 @@ dialog.window:not([open]) {
   color: var(--antigravity);
 }
 
-.plan-meter .provider-icon,
-.runner-toggle .provider-icon,
-.runner-columns .provider-icon {
+.plan-meter .provider-icon {
   margin-right: 4px;
 }
 
@@ -4051,30 +3522,6 @@ dialog.window:not([open]) {
   outline: 0;
 }
 
-.review-file .window-title {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.preview-toggle {
-  display: flex;
-  flex: none;
-  gap: 6px;
-  align-items: center;
-  padding: 2px 10px;
-  border: 2px solid currentColor;
-  background: none;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.preview-toggle[aria-pressed="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-}
-
 .review-preview {
   max-height: 70vh;
   overflow: auto;
@@ -4157,23 +3604,6 @@ dialog.window:not([open]) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-}
-
-.whats-new .window-title small {
-  margin-left: 8px;
-  font: 400 14px/1 var(--body, inherit);
-  opacity: 0.7;
-}
-
-.current-version {
-  float: right;
-  font: 600 13px/1.6 var(--body, inherit);
-  color: var(--lamp-shade);
-}
-
-.settings-general > .window,
-.whats-new > .window {
-  flex: none;
 }
 
 .attachments {
@@ -4579,10 +4009,6 @@ button.note-link {
   field-sizing: content;
   min-height: calc(2lh + 20px);
   max-height: calc(6lh + 20px);
-  padding: 8px 10px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: var(--well);
   resize: none;
 }
 
@@ -4827,11 +4253,6 @@ button.note-link {
   color: var(--soft);
 }
 
-.meeting-room .button[data-primary="true"] {
-  background: var(--lamp);
-  color: var(--on-lamp);
-}
-
 .meeting-tag[data-approved="true"] {
   background: var(--code-value);
 }
@@ -4873,9 +4294,24 @@ button.note-link {
 }
 
 .meeting-form {
+  width: calc(100% - 28px);
   min-width: 320px;
-  max-width: 560px;
+  max-width: 720px;
   margin: 14px;
+}
+
+.meeting-invites ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-invites legend small {
+  margin-left: 8px;
+  color: var(--soft);
 }
 
 .meeting-form .meeting-guest {
@@ -4883,11 +4319,28 @@ button.note-link {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-left: 5px solid var(--who, var(--line));
+  background: var(--well);
+  cursor: pointer;
+}
+
+.meeting-form .meeting-guest[data-locked="true"] {
+  background: var(--bar);
+  cursor: default;
 }
 
 .meeting-form .meeting-guest input {
   width: auto;
+}
+
+.meeting-guest-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .comments {

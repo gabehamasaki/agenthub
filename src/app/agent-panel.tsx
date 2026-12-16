@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
+import { Tabs } from "hamasakis-ui/tabs";
 import { useEffect, useState } from "react";
 import { PixelIcon } from "../components/pixel-icon";
 import { ProviderIcon } from "../components/provider-icon";
@@ -18,6 +21,7 @@ import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-
 import { usePrompts } from "../features/prompts/api/prompts";
 import { useDailySpends } from "../features/usage/api/daily-spends";
 import { formatCost, formatTokens, localDay, total } from "../features/usage/utils/summarize";
+import { History } from "../features/conversation/components/history";
 import { Conversation } from "../features/conversation/components/conversation";
 import { DictationButton } from "../features/voice/components/dictation-button";
 import { ListenButton } from "../features/voice/components/listen-button";
@@ -49,7 +53,7 @@ export function AgentPanel({
   onOpenDocument,
   onClose,
 }: AgentPanelProps) {
-  const [tab, setTab] = useState<"conversation" | "profile">("conversation");
+  const [tab, setTab] = useState<"conversation" | "history" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
   const [isFull, setIsFull] = useState(() => localStorage.getItem(FULL_KEY) === "true");
   const [confirmsClear, setConfirmsClear] = useState(false);
@@ -132,16 +136,16 @@ export function AgentPanel({
         </div>
         <div className="panel-actions">
           {confirmsClear ? (
-            <button
+            <Button
               type="button"
-              className="button"
-              data-clear
+              variant="danger"
+              size="sm"
               onClick={() => clearChat.mutate(undefined, { onSettled: () => setConfirmsClear(false) })}
               onBlur={() => setConfirmsClear(false)}
               autoFocus
             >
               Apagar a conversa?
-            </button>
+            </Button>
           ) : (
             <button
               type="button"
@@ -193,18 +197,28 @@ export function AgentPanel({
           </button>
         </div>
       </header>
-      <div className="tabs">
-        <button type="button" aria-pressed={tab === "conversation"} onClick={() => setTab("conversation")}>
-          Conversa
-        </button>
-        <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
-          Perfil
-        </button>
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as typeof tab)}
+        options={[
+          { value: "conversation", label: "Conversa" },
+          { value: "history", label: "Histórico" },
+          { value: "profile", label: "Perfil" },
+        ]}
+      />
       {tab === "profile" ? (
         <div className="panel-form">
           <AgentForm teamId={agent.teamId} team={team} agent={agent} providers={providers} />
         </div>
+      ) : tab === "history" ? (
+        <History
+          projectId={projectId}
+          agentId={agent.id}
+          installHelp={INSTALL_HELP[agent.provider]}
+          avatar={<Face outfit={agent.outfit} />}
+          onOpenDocument={onOpenDocument}
+          nameOf={nameOf}
+        />
       ) : (
         <Conversation
           projectId={projectId}
@@ -227,20 +241,15 @@ export function AgentPanel({
               permission={permission}
               othersWaiting={live.permissions.length - 1}
             >
-              <button
+              <Button
                 type="button"
-                className="button"
                 title="Comandos e mudanças em arquivos, dentro ou fora da pasta, passam a ser feitos sem perguntar. Mude clicando no nome do projeto."
                 disabled={setPermissions.isPending}
                 onClick={() => setPermissions.mutate("everything")}
               >
                 Permitir tudo neste projeto
-              </button>
-              {setPermissions.error && (
-                <p className="error" role="alert">
-                  {setPermissions.error.message}
-                </p>
-              )}
+              </Button>
+              {setPermissions.error && <Notice variant="error">{setPermissions.error.message}</Notice>}
             </PermissionRequest>
           )}
         </Conversation>

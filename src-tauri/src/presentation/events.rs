@@ -58,6 +58,10 @@ impl OfficeEvents for TauriEvents {
         self.emit("context-changed", ContextUsageDto::new(seat, context));
     }
 
+    fn chat_archived(&self, seat: Seat) {
+        self.emit("chat-archived", ContextUsageDto::new(seat, None));
+    }
+
     fn session_cost_changed(&self, seat: Seat, cost_micros: u64) {
         self.emit(
             "session-cost-changed",

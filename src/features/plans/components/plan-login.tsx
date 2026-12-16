@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { useFinishLogin, useStartLogin } from "../api/plans";
 import type { PlanProvider } from "../types/plan";
@@ -16,44 +19,36 @@ export function PlanLogin({ provider }: { provider: PlanProvider }) {
   }
 
   return (
-    <form
-      className="form"
+    <Form
       onSubmit={(event) => {
         event.preventDefault();
         finishLogin.mutate(code);
       }}
     >
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
-      )}
+      {error && <Notice variant="error">{error.message}</Notice>}
       {/* A refused code ends the login, so only a new link can continue. */}
       {link && !finishLogin.error ? (
         <>
-          <label>
-            Link de login
-            <input readOnly value={link} onFocus={(event) => event.target.select()} />
-            <small>Ele já deve ter aberto no navegador. Se não abriu, copie daqui.</small>
-          </label>
-          <label>
-            Código
-            <input value={code} onChange={(event) => setCode(event.target.value)} />
-            <small>Entre na sua conta e cole o código, ou o endereço da página final.</small>
-          </label>
-          <button
+          <Field label="Link de login" hint="Ele já deve ter aberto no navegador. Se não abriu, copie daqui.">
+            <Input readOnly value={link} onFocus={(event) => event.target.select()} />
+          </Field>
+          <Field label="Código" hint="Entre na sua conta e cole o código, ou o endereço da página final.">
+            <Input value={code} onChange={(event) => setCode(event.target.value)} />
+          </Field>
+          <Button
             type="submit"
-            className="button primary"
+            variant="primary"
+            className="self-start"
             disabled={code.trim() === "" || finishLogin.isPending}
           >
             {finishLogin.isPending ? "Confirmando…" : "Confirmar código"}
-          </button>
+          </Button>
         </>
       ) : (
-        <button type="button" className="button" disabled={startLogin.isPending} onClick={start}>
+        <Button type="button" className="self-start" disabled={startLogin.isPending} onClick={start}>
           {startLogin.isPending ? "Abrindo…" : "Entrar"}
-        </button>
+        </Button>
       )}
-    </form>
+    </Form>
   );
 }

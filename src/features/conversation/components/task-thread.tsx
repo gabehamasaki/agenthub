@@ -1,3 +1,7 @@
+import { Message } from "hamasakis-ui/chat/message";
+import { Badge } from "hamasakis-ui/badge";
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
 import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
 import { imagePathsIn } from "../utils/image-paths";
@@ -38,17 +42,10 @@ function RequestCard({
 }) {
   const card = CARD_LINE.exec(description);
   return (
-    <section className="request" aria-label={`Pedido de ${from}`}>
-      <header>
-        <strong>Pedido de {from}</strong>
-        {card && (
-          <span className="request-card">
-            card #{card[1]} · {card[2]}
-          </span>
-        )}
-      </header>
+    <Message role="assistant" author={`Pedido de ${from}`}>
+      {card && <Badge className="self-start">card #{card[1]} · {card[2]}</Badge>}
       <p>{card ? description.slice(0, card.index) : description}</p>
-    </section>
+    </Message>
   );
 }
 
@@ -77,7 +74,8 @@ export function TaskThread({
     task.status === "running" ||
     task.status === "waiting";
   const blocks = groupSteps(entries);
-  const hasReply = blocks.length > 0 || task.status !== "done";
+  const failed = task.status === "failed";
+  const hasReply = blocks.length > 0 || (task.status !== "done" && !failed);
   const error = cancelTask.error ?? assignTask.error;
   const answer = entries
     .flatMap((entry) =>
@@ -100,12 +98,11 @@ export function TaskThread({
       {delegator ? (
         <RequestCard from={delegator} description={task.description} />
       ) : (
-        <p className="bubble">{task.description}</p>
+        <Message role="user">{task.description}</Message>
       )}
       <ImageStrip paths={imagePathsIn(task.description)} />
       {hasReply && (
-        <div className="reply">
-          {avatar}
+        <Message role="assistant" avatar={avatar} className="reply">
           <div className="reply-body">
             {blocks.map((block) =>
               block.kind === "steps" ? (
@@ -124,18 +121,7 @@ export function TaskThread({
               ),
             )}
             {answer && !isOpen && listen?.(answer)}
-            {task.status === "failed" && (
-              <FailureMessage
-                failure={task.failure}
-                installHelp={installHelp}
-              />
-            )}
-            {error && (
-              <p className="error" role="alert">
-                {error.message}
-              </p>
-            )}
-            {task.status !== "done" && (
+            {task.status !== "done" && !failed && (
               <footer className="actions">
                 {STATUS_LABELS[task.status] && (
                   <span>{STATUS_LABELS[task.status]}</span>
@@ -167,8 +153,19 @@ export function TaskThread({
               </footer>
             )}
           </div>
-        </div>
+        </Message>
       )}
+      {task.status === "failed" && (
+        <Message
+          role="error"
+          avatar={avatar}
+          className="reply"
+          onRetry={assignTask.isPending ? undefined : () => assignTask.mutate(task.description)}
+        >
+          <FailureMessage failure={task.failure} installHelp={installHelp} />
+        </Message>
+      )}
+      {error && <Notice variant="error">{error.message}</Notice>}
     </article>
   );
 }
@@ -195,16 +192,17 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
               aria-label="Respostas sugeridas"
             >
               {choices.map(({ label, isRecommended }) => (
-                <button
+                <Button
                   key={label}
-                  type="button"
-                  className={isRecommended ? "button primary" : "button"}
+                  size="sm"
+                  variant={isRecommended ? "primary" : "default"}
                   disabled={!onChoose}
                   onClick={() => onChoose?.(label)}
+                  className="inline-flex max-w-full items-center gap-2 text-left"
                 >
                   {label}
-                  {isRecommended && <small>recomendado</small>}
-                </button>
+                  {isRecommended && <span className="border-2 border-current px-1.5 text-xs font-bold uppercase">recomendado</span>}
+                </Button>
               ))}
               {onChoose && (
                 <small>Ou responda com as suas palavras, abaixo.</small>
@@ -216,19 +214,21 @@ function MessageView({ entry, onOpenDocument, onChoose }: MessageViewProps) {
     }
     case "chatLost":
       return (
-        <p className="notice">
+        <Notice>
           O chat anterior não pôde ser retomado. O guaxinim começou um novo e só
           lembra da última nota de passagem, se houver.
-        </p>
+        </Notice>
       );
     case "plan":
       return <PlanSteps steps={entry.steps} />;
     case "handoff":
       return (
-        <details className="notice">
-          <summary>Começou um chat novo. Ver a nota que ficou</summary>
-          <Markdown text={entry.note} onOpenDocument={onOpenDocument} />
-        </details>
+        <Notice>
+          <details>
+            <summary className="cursor-pointer font-semibold">Começou um chat novo. Ver a nota que ficou</summary>
+            <Markdown text={entry.note} onOpenDocument={onOpenDocument} />
+          </details>
+        </Notice>
       );
   }
 }
@@ -243,17 +243,17 @@ function FailureMessage({
   switch (failure.code) {
     case "interrupted":
       return (
-        <p className="error">
+        <p>
           O AgentHub foi fechado antes de a tarefa terminar.
         </p>
       );
     case "refused":
       return (
-        <p className="error">O modelo se recusou a continuar esta tarefa.</p>
+        <p>O modelo se recusou a continuar esta tarefa.</p>
       );
     case "limitReached":
       return (
-        <p className="error">
+        <p>
           A tarefa parou ao atingir um limite de uso, do turno ou do plano. Se
           foi o do plano, peça de novo quando ele renovar (horários no painel
           Planos) ou ligue “Voltar sozinho” nos ajustes do projeto.
@@ -261,26 +261,26 @@ function FailureMessage({
       );
     case "programNotFound":
       return (
-        <p className="error">
+        <p>
           A CLI deste guaxinim não está instalada. {installHelp}
         </p>
       );
     case "loginRequired":
       return (
-        <p className="error">
+        <p>
           A CLI pede login. Entre pelo painel Planos e envie de novo.
         </p>
       );
     case "modelUnavailable":
       return (
-        <p className="error">
+        <p>
           A CLI não oferece mais o modelo ou esforço “{failure.detail}”. Escolha
           outro no Perfil e envie de novo.
         </p>
       );
     case "unexpected":
       return (
-        <div className="error">
+        <div>
           <p>O agente parou com um erro:</p>
           <pre>{failure.detail}</pre>
         </div>

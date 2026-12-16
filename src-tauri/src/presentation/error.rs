@@ -327,6 +327,7 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::Busy => "agentBusy",
             TaskRunnerError::NotWorking
             | TaskRunnerError::NotSubordinate
+            | TaskRunnerError::CardRequired
             | TaskRunnerError::TooManyDelegations => "delegationRefused",
             TaskRunnerError::NoCommitMessage => "noCommitMessage",
             TaskRunnerError::Runtime(error) => return error.into(),
@@ -479,6 +480,8 @@ impl From<MeetingsError> for CommandError {
             MeetingsError::MeetingNotFound => "meetingNotFound",
             MeetingsError::ProjectNotFound => "projectNotFound",
             MeetingsError::NoCeo => "noCeo",
+            MeetingsError::MinutesInProgress => "minutesInProgress",
+            MeetingsError::AgentNotFound => "agentNotFound",
             MeetingsError::BlankMessage => "blankMessage",
             MeetingsError::Invalid(MeetingError::BlankTopic) => "blankMeetingTopic",
             MeetingsError::Invalid(MeetingError::NoParticipants) => "noMeetingParticipants",

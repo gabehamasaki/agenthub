@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useWhiteboard } from "../hooks/use-whiteboard";
-import { ZoomControls } from "./zoom-controls";
+import { ZoomControls } from "hamasakis-ui/pan-zoom";
 
 /** Anything laid out on a board without edges: drag to move, Ctrl and the wheel to zoom. */
 export function Whiteboard({
@@ -20,6 +20,7 @@ export function Whiteboard({
   return (
     <div className="whiteboard-view">
       <ZoomControls
+        className="zoom-controls"
         label={label}
         zoom={board.zoom}
         isFitted={board.isFitted}

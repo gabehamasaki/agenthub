@@ -1,3 +1,8 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { ToggleGroup } from "hamasakis-ui/toggle";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import type { Agent } from "../../agents/types/agent";
 import { useAssignTask } from "../../conversation/api/conversation";
@@ -47,23 +52,17 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
 
   return (
     <main className="reader">
-      <aside className="window document-list">
-        <h2 className="window-title">Memória e skills</h2>
-        {error && <p className="error">{error.message}</p>}
+      <Window title="Memória e skills" className="document-list">
+        {error && <Notice variant="error">{error.message}</Notice>}
         {ceo && <StudyRequest projectId={projectId} ceo={ceo} onAsked={onAsked} />}
-        <div className="view-toggle" role="group" aria-label="Como ver a memória">
-          {(["list", "brain"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className="button"
-              aria-pressed={view === option}
-              onClick={() => setView(option)}
-            >
-              {option === "list" ? "Lista" : "Cérebro"}
-            </button>
-          ))}
-        </div>
+        <ToggleGroup
+          options={[
+            { value: "list", label: "Lista" },
+            { value: "brain", label: "Cérebro" },
+          ]}
+          value={view}
+          onValueChange={(value) => setView(value as View)}
+        />
         <ContextHealth
           projectId={projectId}
           memories={memories.data ?? []}
@@ -79,9 +78,7 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
           {memories.isSuccess && projectNotes.length === 0 && (
             <p className="hint">Os guaxinins ainda não guardaram nada. Eles anotam o que descobrem, ou você escreve.</p>
           )}
-          <button type="button" className="button" onClick={() => setSelection({ kind: "memory", key: null })}>
-            Nova nota
-          </button>
+          <Button onClick={() => setSelection({ kind: "memory", key: null })}>Nova nota</Button>
         </section>
         {personalGroups.map(([owner, notes]) => (
           <section key={owner} className="prompt-group">
@@ -112,11 +109,9 @@ export function ProjectKnowledgePage({ projectId, ceo, onAsked }: ProjectKnowled
           {skills.isSuccess && skills.data.length === 0 && (
             <p className="hint">Peça ao CEO para criar uma skill, ou crie uma aqui.</p>
           )}
-          <button type="button" className="button" onClick={() => setSelection({ kind: "skill", key: null })}>
-            Nova skill
-          </button>
+          <Button onClick={() => setSelection({ kind: "skill", key: null })}>Nova skill</Button>
         </section>
-      </aside>
+      </Window>
       <div className="knowledge-detail" data-view={view}>
         {view === "brain" && (
           <MemoryBrain
@@ -196,14 +191,7 @@ function MemoryForm({ projectId, memoryKey: savedKey, onOpen, onClose }: MemoryF
   const error = save.error ?? remove.error;
 
   return (
-    <form
-      className="window form prompt-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate({ title, text, ownerId: saved?.ownerId ?? null });
-      }}
-    >
-      <h2 className="window-title">{savedTitle ?? "Nova nota"}</h2>
+    <Window title={savedTitle ?? "Nova nota"} className="prompt-form">
       <p>
         {saved?.owner
           ? `Nota individual de ${saved.owner}: só ele a lê, e vale nos chats dele.`
@@ -217,34 +205,35 @@ function MemoryForm({ projectId, memoryKey: savedKey, onOpen, onClose }: MemoryF
             : `Consultada ${saved.recallCount} ${saved.recallCount === 1 ? "vez" : "vezes"}.`}
         </p>
       )}
-      <label>
-        Título
-        <input value={title} onChange={(event) => setTitle(event.target.value)} />
-      </label>
-      <textarea aria-label="Texto da nota" value={text} onChange={(event) => setText(event.target.value)} />
-      <small>Escreva [[Título]] para ligar esta nota a outra.</small>
-      {saved && <NoteLinks note={saved} all={all} onOpen={onOpen} />}
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
-      )}
-      <div className="actions">
-        <button type="submit" className="button primary" disabled={save.isPending}>
-          Salvar
-        </button>
-        {savedTitle && (
-          <button
-            type="button"
-            className="button"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate({ title: savedTitle, ownerId: saved?.ownerId ?? null }, { onSuccess: onClose })}
-          >
-            Apagar
-          </button>
-        )}
-      </div>
-    </form>
+      <Form
+        className="min-h-0 flex-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate({ title, text, ownerId: saved?.ownerId ?? null });
+        }}
+      >
+        <Field label="Título">
+          <Input value={title} onChange={(event) => setTitle(event.target.value)} />
+        </Field>
+        <Textarea aria-label="Texto da nota" value={text} onChange={(event) => setText(event.target.value)} />
+        <small>Escreva [[Título]] para ligar esta nota a outra.</small>
+        {saved && <NoteLinks note={saved} all={all} onOpen={onOpen} />}
+        {error && <Notice variant="error">{error.message}</Notice>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" disabled={save.isPending}>
+            Salvar
+          </Button>
+          {savedTitle && (
+            <Button
+              disabled={remove.isPending}
+              onClick={() => remove.mutate({ title: savedTitle, ownerId: saved?.ownerId ?? null }, { onSuccess: onClose })}
+            >
+              Apagar
+            </Button>
+          )}
+        </div>
+      </Form>
+    </Window>
   );
 }
 
@@ -264,50 +253,35 @@ function SkillForm({ projectId, name: savedName, onClose }: SkillFormProps) {
   const error = save.error ?? remove.error;
 
   return (
-    <form
-      className="window form prompt-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate({ name, description, steps });
-      }}
-    >
-      <h2 className="window-title">{savedName ? `/${savedName}` : "Nova skill"}</h2>
+    <Window title={savedName ? `/${savedName}` : "Nova skill"} className="prompt-form">
       <p>Os guaxinins leem os passos quando a tarefa combina com a descrição, ou quando você digita /nome.</p>
-      <label>
-        Nome
-        <input
-          value={name}
-          placeholder="publicar-versao"
-          onChange={(event) => setName(event.target.value)}
-        />
-        <small>Letras minúsculas, números e hífen.</small>
-      </label>
-      <label>
-        Quando usar
-        <input value={description} onChange={(event) => setDescription(event.target.value)} />
-      </label>
-      <textarea aria-label="Passos da skill" value={steps} onChange={(event) => setSteps(event.target.value)} />
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
-      )}
-      <div className="actions">
-        <button type="submit" className="button primary" disabled={save.isPending}>
-          Salvar
-        </button>
-        {savedName && (
-          <button
-            type="button"
-            className="button"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(savedName, { onSuccess: onClose })}
-          >
-            Apagar
-          </button>
-        )}
-      </div>
-    </form>
+      <Form
+        className="min-h-0 flex-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate({ name, description, steps });
+        }}
+      >
+        <Field label="Nome" hint="Letras minúsculas, números e hífen.">
+          <Input value={name} placeholder="publicar-versao" onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field label="Quando usar">
+          <Input value={description} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+        <Textarea aria-label="Passos da skill" value={steps} onChange={(event) => setSteps(event.target.value)} />
+        {error && <Notice variant="error">{error.message}</Notice>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" disabled={save.isPending}>
+            Salvar
+          </Button>
+          {savedName && (
+            <Button disabled={remove.isPending} onClick={() => remove.mutate(savedName, { onSuccess: onClose })}>
+              Apagar
+            </Button>
+          )}
+        </div>
+      </Form>
+    </Window>
   );
 }
 
@@ -316,20 +290,15 @@ function StudyRequest({ projectId, ceo, onAsked }: { projectId: string; ceo: Age
 
   return (
     <div className="study-request">
-      <button
-        type="button"
-        className="button primary"
+      <Button
+        variant="primary"
         disabled={assignTask.isPending}
         onClick={() => assignTask.mutate(STUDY_REQUEST, { onSuccess: onAsked })}
       >
         Pedir a {ceo.name} que estude o projeto
-      </button>
+      </Button>
       <small>Ele lê o código a fundo e grava o mapa do projeto na memória, mais as skills, sem contratar ninguém.</small>
-      {assignTask.error && (
-        <p className="error" role="alert">
-          {assignTask.error.message}
-        </p>
-      )}
+      {assignTask.error && <Notice variant="error">{assignTask.error.message}</Notice>}
     </div>
   );
 }

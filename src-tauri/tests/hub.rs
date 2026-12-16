@@ -113,8 +113,12 @@ impl Delegation for RecordedEvents {
         _: Seat,
         _: AgentId,
         _: &str,
-        _: Option<WorkItemId>,
+        card: Option<WorkItemId>,
     ) -> Result<(), TaskRunnerError> {
+        // The real runner refuses a card-less task outside a meeting round.
+        if card.is_none() {
+            return Err(TaskRunnerError::CardRequired);
+        }
         self.0.lock().unwrap().push("delegation");
         Ok(())
     }

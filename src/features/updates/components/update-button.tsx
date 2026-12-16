@@ -1,3 +1,5 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
 import { useAvailableUpdate, useInstallUpdate } from "../api/updates";
 
 /** Offers the new version from the top bar. The app installs it and opens again by itself. */
@@ -8,19 +10,16 @@ export function UpdateButton() {
 
   return (
     <div className="update">
-      <button
-        type="button"
-        className="button primary"
+      <Button
+        variant="primary"
         disabled={install.isPending}
         title="Os guaxinins param o que estão fazendo, e o AgentHub abre de novo na versão nova."
         onClick={() => install.mutate()}
       >
         {install.isPending ? `Instalando a ${update.data}…` : `Atualizar para a ${update.data}`}
-      </button>
+      </Button>
       {install.error && (
-        <p className="error" role="alert">
-          {install.error.message}
-        </p>
+        <Notice variant="error">{install.error.message}</Notice>
       )}
     </div>
   );

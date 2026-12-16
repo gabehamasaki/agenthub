@@ -1,4 +1,8 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { RadioGroup } from "hamasakis-ui/radio-group";
 import { useState } from "react";
 import { type Project, useCloneProject, useCreateProject } from "../api/projects";
 import type { TeamChoice } from "../api/teams";
@@ -36,8 +40,7 @@ export function ProjectForm({ onCreated, onCancel }: ProjectFormProps) {
   }
 
   return (
-    <form
-      className="form"
+    <Form
       onSubmit={(event) => {
         event.preventDefault();
         // A team without a name of its own is called after the project.
@@ -49,76 +52,70 @@ export function ProjectForm({ onCreated, onCancel }: ProjectFormProps) {
         createProject.mutate({ name, path, team: chosen }, { onSuccess: onCreated });
       }}
     >
-      <fieldset className="source">
-        <legend>De onde vem o projeto</legend>
-        <label>
-          <input type="radio" checked={!isCloning} onChange={() => setIsCloning(false)} />
-          Pasta que já existe
-        </label>
-        <label>
-          <input type="radio" checked={isCloning} onChange={() => setIsCloning(true)} />
-          Clonar de um repositório Git
-        </label>
-      </fieldset>
+      <div role="group" aria-labelledby="project-source" className="flex flex-col gap-1">
+        <span id="project-source" className="font-semibold">
+          De onde vem o projeto
+        </span>
+        <RadioGroup
+          value={isCloning ? "clone" : "folder"}
+          onValueChange={(value) => setIsCloning(value === "clone")}
+          options={[
+            { value: "folder", label: "Pasta que já existe" },
+            { value: "clone", label: "Clonar de um repositório Git" },
+          ]}
+        />
+      </div>
       {isCloning && (
-        <label>
-          Endereço do repositório
-          <input
+        <Field label="Endereço do repositório">
+          <Input
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://github.com/voce/projeto.git"
             spellCheck={false}
           />
-        </label>
+        </Field>
       )}
-      <label>
-        {isCloning ? "Clonar dentro de" : "Pasta"}
-        <span className="field-row">
-          <input
+      <Field label={isCloning ? "Clonar dentro de" : "Pasta"}>
+        <span className="flex gap-2">
+          <Input
             value={path}
             onChange={(event) => setPath(event.target.value)}
             placeholder={isCloning ? "/home/voce/projetos" : "/home/voce/projeto"}
             spellCheck={false}
           />
-          <button type="button" className="button" onClick={chooseDirectory}>
+          <Button type="button" className="shrink-0" onClick={chooseDirectory}>
             Procurar
-          </button>
+          </Button>
         </span>
-      </label>
-      <label>
-        Nome
-        <input
+      </Field>
+      <Field label="Nome">
+        <Input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder={isCloning ? "Igual ao do repositório" : undefined}
         />
-      </label>
+      </Field>
       <TeamSelect label="Time" value={team} onChange={setTeam} />
       {team.type === "new" && (
-        <label>
-          Nome do time
-          <input
+        <Field label="Nome do time">
+          <Input
             value={team.name}
             onChange={(event) => setTeam({ type: "new", name: event.target.value })}
             placeholder={name || "Igual ao do projeto"}
           />
-        </label>
+        </Field>
       )}
-      {request.error && (
-        <p className="error" role="alert">
-          {request.error.message}
-        </p>
-      )}
-      <div className="actions">
-        <button type="submit" className="button primary" disabled={request.isPending}>
+      {request.error && <Notice variant="error">{request.error.message}</Notice>}
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={request.isPending}>
           {cloneProject.isPending ? "Clonando…" : "Criar projeto"}
-        </button>
+        </Button>
         {onCancel && (
-          <button type="button" className="button" onClick={onCancel}>
+          <Button type="button" onClick={onCancel}>
             Cancelar
-          </button>
+          </Button>
         )}
       </div>
-    </form>
+    </Form>
   );
 }

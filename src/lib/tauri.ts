@@ -93,6 +93,7 @@ const MESSAGES: Record<string, string> = {
   blankMessage: "Escreva a mensagem.",
   blankMeetingTopic: "Diga a pauta da reunião.",
   noMeetingParticipants: "Chame pelo menos uma pessoa para a reunião.",
+  minutesInProgress: "A ata já está sendo escrita. Aguarde o CEO terminar.",
   noMinutesToApprove: "Ainda não há ata para aprovar. Peça a ata primeiro.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };

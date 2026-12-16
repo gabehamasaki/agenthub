@@ -1,3 +1,5 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Input } from "hamasakis-ui/form";
 import { useAnotherName } from "../api/agents";
 
 interface NameFieldProps {
@@ -11,19 +13,18 @@ interface NameFieldProps {
 export function NameField({ teamId, value, onChange }: NameFieldProps) {
   const anotherName = useAnotherName(teamId);
   return (
-    <label>
-      Nome
-      <span className="field-row">
-        <input value={value} onChange={(event) => onChange(event.target.value)} />
-        <button
+    <Field label="Nome">
+      <span className="flex gap-2">
+        <Input value={value} onChange={(event) => onChange(event.target.value)} />
+        <Button
           type="button"
-          className="button"
+          className="shrink-0"
           disabled={anotherName.isPending}
           onClick={() => anotherName.mutate(value, { onSuccess: onChange })}
         >
           Outro nome
-        </button>
+        </Button>
       </span>
-    </label>
+    </Field>
   );
 }
