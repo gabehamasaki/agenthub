@@ -1,3 +1,5 @@
+import { Badge } from "hamasakis-ui/badge";
+import { Window } from "hamasakis-ui/window";
 import changelog from "../../../../CHANGELOG.md?raw";
 import { Markdown } from "../../../components/markdown";
 import { parseChangelog } from "../utils/parse-changelog";
@@ -14,13 +16,10 @@ export function WhatsNew({ currentVersion }: { currentVersion: string | undefine
   return (
     <div className="whats-new">
       {RELEASES.map(({ version, date, body }) => (
-        <section key={version} className="window">
-          <h2 className="window-title">
-            Versão {version} <small>{formatDate(date)}</small>
-            {version === currentVersion && <span className="current-version">Você está aqui</span>}
-          </h2>
+        <Window key={version} title={`Versão ${version} · ${formatDate(date)}`} className="shrink-0">
+          {version === currentVersion && <Badge variant="lamp" className="self-start">Você está aqui</Badge>}
           <Markdown text={body} onOpenDocument={() => undefined} />
-        </section>
+        </Window>
       ))}
     </div>
   );

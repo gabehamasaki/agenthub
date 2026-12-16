@@ -2893,11 +2893,6 @@ dialog.window:not([open]) {
   gap: 8px;
 }
 
-.update .error {
-  margin: 0;
-  font-size: 13px;
-}
-
 .download-status progress {
   width: 120px;
 }
@@ -4089,23 +4084,6 @@ dialog.window:not([open]) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-}
-
-.whats-new .window-title small {
-  margin-left: 8px;
-  font: 400 14px/1 var(--body, inherit);
-  opacity: 0.7;
-}
-
-.current-version {
-  float: right;
-  font: 600 13px/1.6 var(--body, inherit);
-  color: var(--lamp-shade);
-}
-
-.settings-general > .window,
-.whats-new > .window {
-  flex: none;
 }
 
 .attachments {
