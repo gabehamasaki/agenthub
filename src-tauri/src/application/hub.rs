@@ -598,12 +598,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             None => input.task.clone(),
         };
         self.delegation
-            .delegate_task(
-                Seat::of(agent, project),
-                assignee.id(),
-                &description,
-                card,
-            )
+            .delegate_task(Seat::of(agent, project), assignee.id(), &description, card)
             .map_err(|error| match error {
                 TaskRunnerError::Repository(error) => HubError::Repository(error),
                 error => HubError::Refused(error.to_string()),
