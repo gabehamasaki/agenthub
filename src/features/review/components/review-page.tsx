@@ -178,31 +178,43 @@ function FileDiffView({ projectId, file, comments }: { projectId: string; file: 
   const error = isPreview ? markdown.error : diff.error;
 
   return (
-    <article className="window review-file" aria-label={file.path} tabIndex={0}>
-      <h2 className="window-title" title={file.path}>
-        {file.path}
-        {canPreview && (
-          <button
-            type="button"
-            className="preview-toggle"
-            aria-pressed={isPreview}
-            title={isPreview ? "Voltar para o texto com as mudanças" : "Ver o markdown renderizado"}
-            onClick={() => setIsPreview((current) => !current)}
-          >
-            <PixelIcon name="eye" />
-            Prévia
-          </button>
+    <Window
+      aria-label={file.path}
+      tabIndex={0}
+      className="review-file"
+      title={
+        <span className="flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate" title={file.path}>
+            {file.path}
+          </span>
+          {canPreview && (
+            <Button
+              type="button"
+              size="sm"
+              variant={isPreview ? "primary" : "default"}
+              className="flex shrink-0 items-center gap-1.5"
+              aria-pressed={isPreview}
+              title={isPreview ? "Voltar para o texto com as mudanças" : "Ver o markdown renderizado"}
+              onClick={() => setIsPreview((current) => !current)}
+            >
+              <PixelIcon name="eye" />
+              Prévia
+            </Button>
+          )}
+        </span>
+      }
+    >
+      <div className="-mx-3.5 -mb-3.5 min-w-0">
+        {error && <Notice variant="error">{error.message}</Notice>}
+        {isPreview && markdown.data !== undefined && (
+          <div className="review-preview">
+            <Markdown text={markdown.data} onOpenDocument={() => {}} stripsHtml />
+          </div>
         )}
-      </h2>
-      {error && <p className="error">{error.message}</p>}
-      {isPreview && markdown.data !== undefined && (
-        <div className="review-preview">
-          <Markdown text={markdown.data} onOpenDocument={() => {}} stripsHtml />
-        </div>
-      )}
-      {!isPreview && diff.data && (
-        <HunkDiff projectId={projectId} path={file.path} text={diff.data.text} truncated={diff.data.truncated} comments={comments} />
-      )}
-    </article>
+        {!isPreview && diff.data && (
+          <HunkDiff projectId={projectId} path={file.path} text={diff.data.text} truncated={diff.data.truncated} comments={comments} />
+        )}
+      </div>
+    </Window>
   );
 }
