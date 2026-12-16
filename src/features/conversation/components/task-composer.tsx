@@ -1,4 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { Attachment } from "hamasakis-ui/chat/attachment";
+import { Composer } from "hamasakis-ui/chat/composer";
+import { Notice } from "hamasakis-ui/notice";
 import {
   type ClipboardEvent,
   type ComponentType,
@@ -9,7 +12,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { PixelIcon } from "../../../components/pixel-icon";
 import { useAssignTask, useProjectFiles, useSavePastedImage } from "../api/conversation";
 import { useImage } from "../api/images";
 import { isImagePath } from "../utils/image-paths";
@@ -51,7 +53,7 @@ export function TaskComposer({
   const assignTask = useAssignTask(projectId, agentId);
   const savePastedImage = useSavePastedImage();
   const [attachments, setAttachments] = useState<string[]>([]);
-  const form = useRef<HTMLFormElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const [description, setDescription] = useState("");
   const [caret, setCaret] = useState(0);
   const [highlighted, setHighlighted] = useState(0);
@@ -111,7 +113,7 @@ export function TaskComposer({
   }
 
   const attach = (paths: string[]) => setAttachments((current) => addAttachments(current, paths));
-  useDroppedFiles(form, attach);
+  useDroppedFiles(area, attach);
 
   async function chooseFiles() {
     const chosen = await open({ multiple: true, title: "Anexar arquivos" });
@@ -136,14 +138,6 @@ export function TaskComposer({
     });
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (mention && handleMenuKey(event, mention)) return;
-    if (event.key !== "Enter" || event.shiftKey) return;
-    event.preventDefault();
-    submit();
-  }
-
   /** Returns whether the key was for the list. */
   function handleMenuKey(event: KeyboardEvent, open: Mention): boolean {
     if (event.key === "Escape") {
@@ -166,106 +160,81 @@ export function TaskComposer({
     return false;
   }
 
+  const error = assignTask.error ?? savePastedImage.error ?? (isOpen ? files.error : null);
+
   return (
-    <form
-      className="composer"
-      ref={form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      {mention && (
-        <ul id={menuId} className="mention-menu" role="listbox" aria-label={LIST_LABELS[mention.trigger]}>
-          {suggestions.map((suggestion, index) => (
-            <li
-              key={suggestion.value}
-              id={`${menuId}-${index}`}
-              role="option"
-              aria-selected={index === active}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                choose(mention, suggestion);
-              }}
-            >
-              <strong>
-                {mention.trigger}
-                {suggestion.value}
-              </strong>
-              {suggestion.detail && <small>{suggestion.detail}</small>}
-            </li>
-          ))}
-          {suggestions.length === 0 && (
-            <li className="empty" aria-disabled="true">
-              {describeEmpty(mention, skills.length, files.isFetching)}
-            </li>
-          )}
-        </ul>
-      )}
-      {(assignTask.error ?? savePastedImage.error) && (
-        <p className="error" role="alert">
-          {(assignTask.error ?? savePastedImage.error)?.message}
-        </p>
-      )}
-      {attachments.length > 0 && (
-        <ul className="attachments" aria-label="Anexos">
-          {attachments.map((path) => (
-            <li key={path} title={path}>
-              <ComposerThumbnail path={path} />
-              <span>{baseName(path)}</span>
-              <button
-                type="button"
-                aria-label={`Remover ${baseName(path)}`}
-                onClick={() => setAttachments((current) => current.filter((other) => other !== path))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {files.error && isOpen && <p className="error">{files.error.message}</p>}
-      <textarea
-        ref={textarea}
-        rows={2}
-        aria-label={`Tarefa para ${agentName}`}
-        placeholder={`O que ${agentName} deve fazer? Use / para skills e @ para arquivos.`}
-        aria-autocomplete="list"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? menuId : undefined}
-        aria-activedescendant={isOpen && suggestions.length > 0 ? `${menuId}-${active}` : undefined}
-        className={isDictating ? "is-dictating" : undefined}
-        readOnly={isDictating}
+    <div ref={area} className="composer relative flex-none border-t-[3px] border-line bg-bar p-2">
+      {error && <Notice variant="error">{error.message}</Notice>}
+      <Composer
         value={isDictating ? insertSpoken(description, caret, spokenDraft).text : description}
-        onChange={(event) => write(event.target.value, event.target.selectionStart)}
-        onSelect={(event) => {
-          if (!isDictating) setCaret(event.currentTarget.selectionStart);
+        onValueChange={(text) => write(text, textarea.current?.selectionStart ?? text.length)}
+        onSubmit={submit}
+        onAttach={() => void chooseFiles()}
+        allowEmpty={attachments.length > 0}
+        submitDisabled={assignTask.isPending || isDictating}
+        placeholder={`O que ${agentName} deve fazer? Use / para skills e @ para arquivos.`}
+        textareaRef={textarea}
+        textareaProps={{
+          "aria-label": `Tarefa para ${agentName}`,
+          "aria-autocomplete": "list",
+          "aria-expanded": isOpen,
+          "aria-controls": isOpen ? menuId : undefined,
+          "aria-activedescendant": isOpen && suggestions.length > 0 ? `${menuId}-${active}` : undefined,
+          readOnly: isDictating,
+          onSelect: (event) => {
+            if (!isDictating) setCaret(event.currentTarget.selectionStart);
+          },
+          onFocus: () => setHasFocus(true),
+          onBlur: () => setHasFocus(false),
+          onKeyDown: (event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (mention) handleMenuKey(event, mention);
+          },
+          onPaste: pasteImages,
         }}
-        onFocus={() => setHasFocus(true)}
-        onBlur={() => setHasFocus(false)}
-        onKeyDown={onKeyDown}
-        onPaste={pasteImages}
+        attachments={
+          attachments.length > 0
+            ? attachments.map((path) => (
+                <ComposerAttachment
+                  key={path}
+                  path={path}
+                  onRemove={() => setAttachments((current) => current.filter((other) => other !== path))}
+                />
+              ))
+            : undefined
+        }
+        actions={Dictation && <Dictation onText={insert} onDraft={setSpokenDraft} />}
+        menu={
+          mention && (
+            <ul id={menuId} className="mention-menu" role="listbox" aria-label={LIST_LABELS[mention.trigger]}>
+              {suggestions.map((suggestion, index) => (
+                <li
+                  key={suggestion.value}
+                  id={`${menuId}-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    choose(mention, suggestion);
+                  }}
+                >
+                  <strong>
+                    {mention.trigger}
+                    {suggestion.value}
+                  </strong>
+                  {suggestion.detail && <small>{suggestion.detail}</small>}
+                </li>
+              ))}
+              {suggestions.length === 0 && (
+                <li className="empty" aria-disabled="true">
+                  {describeEmpty(mention, skills.length, files.isFetching)}
+                </li>
+              )}
+            </ul>
+          )
+        }
       />
-      <button
-        type="button"
-        className="button"
-        aria-label="Anexar arquivos"
-        title="Anexar arquivos, ou arraste para cá"
-        onClick={() => void chooseFiles()}
-      >
-        <PixelIcon name="attach" />
-      </button>
-      {Dictation && <Dictation onText={insert} onDraft={setSpokenDraft} />}
-      <button
-        type="submit"
-        className="button primary"
-        aria-label="Enviar"
-        title={isDictating ? "Espere o ditado terminar para enviar" : "Enviar (Enter)"}
-        disabled={assignTask.isPending || isDictating}
-      >
-        <PixelIcon name="send" />
-      </button>
-    </form>
+    </div>
   );
 }
 
@@ -302,8 +271,7 @@ function describeEmpty(mention: Mention, skillCount: number, isSearching: boolea
   return `Nenhuma skill com “${mention.query}”. Edite as skills na tela Prompts.`;
 }
 
-function ComposerThumbnail({ path }: { path: string }) {
+function ComposerAttachment({ path, onRemove }: { path: string; onRemove: () => void }) {
   const image = useImage(path, isImagePath(path));
-  if (!image.data) return null;
-  return <img className="attachment-thumbnail" src={image.data} alt="" />;
+  return <Attachment name={baseName(path)} previewUrl={image.data ?? undefined} onRemove={onRemove} />;
 }
