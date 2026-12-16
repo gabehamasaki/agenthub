@@ -1,6 +1,11 @@
-import { type ReactNode, useId, useRef, useState } from "react";
-import { type Model, useModels } from "../api/models";
+import { useQueries } from "@tanstack/react-query";
+import { Button } from "hamasakis-ui/button";
+import { CascadeSelect, type CascadeOption } from "hamasakis-ui/cascade-select";
+import { Field } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { ProviderIcon } from "../../../components/provider-icon";
+import { callCommand } from "../../../lib/tauri";
+import { type Model, useModels } from "../api/models";
 import { type AgentInput, PROVIDER_LABELS, type Provider } from "../types/agent";
 
 export const EFFORT_LABELS: Record<string, string> = {
@@ -10,6 +15,11 @@ export const EFFORT_LABELS: Record<string, string> = {
   xhigh: "Muito alto",
   max: "Máximo",
 };
+
+const EFFORT_ORDER = Object.keys(EFFORT_LABELS);
+
+/** Radix cannot hold an empty value, so "the CLI default" has its own. */
+const DEFAULT = "default";
 
 type Runner = Pick<AgentInput, "provider" | "model">;
 
@@ -27,135 +37,86 @@ function describe({ model }: Runner, chosen: Model | undefined): string {
   return `${name}, esforço ${(EFFORT_LABELS[model.effort] ?? model.effort).toLowerCase()}`;
 }
 
+function modelOption(model: Model): CascadeOption {
+  if (model.efforts.length === 0) return { value: model.id, label: model.name };
+  return {
+    value: model.id,
+    label: model.name,
+    children: [
+      { value: DEFAULT, label: "Esforço padrão" },
+      ...model.efforts.map(({ id, name }) => ({
+        value: id,
+        label: EFFORT_LABELS[id] ?? name,
+        level: EFFORT_ORDER.indexOf(id) + 1 || undefined,
+      })),
+    ],
+  };
+}
+
+function pathOf({ provider, model }: Runner, chosen: Model | undefined): string[] {
+  if (!model) return [provider, DEFAULT];
+  if (!chosen || chosen.efforts.length === 0) return [provider, model.id];
+  return [provider, model.id, model.effort ?? DEFAULT];
+}
+
+function runnerOf(path: string[], models: Model[] | undefined): Runner {
+  const [provider, modelId, effort] = path as [Provider, string, string | undefined];
+  if (modelId === DEFAULT) return { provider, model: null };
+  const chosen = models?.find(({ id }) => id === modelId);
+  return { provider, model: { id: modelId, effort: effort && effort !== DEFAULT && chosen ? effort : null } };
+}
+
 /** The CLI, its model and the model's effort, each column opening beside the previous one. */
 export function RunnerPicker({ value, providers, onChange }: RunnerPickerProps) {
   const { provider, model } = value;
-  const labelId = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const offered = (Object.keys(PROVIDER_LABELS) as Provider[]).filter((id) => id === provider || providers.includes(id));
+  const lists = useQueries({
+    queries: offered.map((id) => ({
+      queryKey: ["models", id],
+      queryFn: () => callCommand<Model[]>("list_models", { provider: id }),
+      staleTime: Infinity,
+      gcTime: Infinity,
+    })),
+  });
+  const modelsOf = (id: Provider) => lists[offered.indexOf(id)]?.data;
   const models = useModels(provider);
   const chosen = models.data?.find(({ id }) => id === model?.id);
-  const efforts = chosen?.efforts ?? [];
-  const hasEffort = !model?.effort || efforts.some(({ id }) => id === model.effort);
+  const hasEffort = !model?.effort || chosen?.efforts.some(({ id }) => id === model.effort);
   const isGone = models.data !== undefined && model !== null && (!chosen || !hasEffort);
 
-  function close() {
-    setIsOpen(false);
-    toggle.current?.focus();
-  }
-
-  function chooseModel(next: Model) {
-    const keepsEffort = next.efforts.some(({ id }) => id === model?.effort);
-    onChange({ provider, model: { id: next.id, effort: keepsEffort ? (model?.effort ?? null) : null } });
-  }
-
-  function chooseEffort(effort: string | null) {
-    if (chosen) onChange({ provider, model: { id: chosen.id, effort } });
-    close();
-  }
+  const options: CascadeOption[] = offered.map((id) => ({
+    value: id,
+    label: PROVIDER_LABELS[id],
+    icon: <ProviderIcon provider={id} label={PROVIDER_LABELS[id]} />,
+    children: [{ value: DEFAULT, label: "Padrão da CLI" }, ...(modelsOf(id) ?? []).map(modelOption)],
+  }));
 
   return (
-    <div
-      className="field"
-      role="group"
-      aria-labelledby={labelId}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && isOpen) close();
-      }}
-    >
-      <span id={labelId}>Executado por</span>
-      <button
-        ref={toggle}
-        type="button"
-        className="runner-toggle"
-        aria-expanded={isOpen}
-        aria-label={`${PROVIDER_LABELS[provider]}, ${describe(value, chosen)}`}
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        <ProviderIcon provider={provider} label={PROVIDER_LABELS[provider]} />
-        {describe(value, chosen)}
-      </button>
-      {isOpen && (
-        <div className="runner-columns">
-          <div role="group" aria-label="CLI">
-            {(Object.keys(PROVIDER_LABELS) as Provider[])
-              .filter((id) => id === provider || providers.includes(id))
-              .map((id) => (
-              <Option
-                key={id}
-                label={<ProviderIcon provider={id} label={PROVIDER_LABELS[id]} />}
-                title={PROVIDER_LABELS[id]}
-                isChosen={id === provider}
-                onChoose={() => id !== provider && onChange({ provider: id, model: null })}
-              />
-            ))}
-          </div>
-          <div role="group" aria-label="Modelo">
-            <Option
-              label="Padrão da CLI"
-              isChosen={model === null}
-              onChoose={() => onChange({ provider, model: null })}
-            />
-            {models.data?.map((option) => (
-              <Option
-                key={option.id}
-                label={option.name}
-                isChosen={option.id === model?.id}
-                onChoose={() => chooseModel(option)}
-              />
-            ))}
-            {models.isFetching && <small role="status">Lendo os modelos da CLI…</small>}
-          </div>
-          {efforts.length > 0 && (
-            <div role="group" aria-label="Esforço">
-              <Option
-                label="Esforço padrão"
-                isChosen={!model?.effort}
-                onChoose={() => chooseEffort(null)}
-              />
-              {efforts.map(({ id, name }) => (
-                <Option
-                  key={id}
-                  label={EFFORT_LABELS[id] ?? name}
-                  isChosen={id === model?.effort}
-                  onChoose={() => chooseEffort(id)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {isOpen && efforts.length > 0 && (
-        <small>Mais esforço pensa melhor, demora mais e gasta mais do plano.</small>
-      )}
+    <div className="flex flex-col gap-1.5">
+      <Field label="Executado por">
+        <CascadeSelect
+          aria-label="Executado por"
+          columns={[{ label: "CLI", iconOnly: true }, { label: "Modelo" }, { label: "Esforço" }]}
+          options={options}
+          value={pathOf(value, chosen)}
+          formatValue={() => describe(value, chosen)}
+          onValueChange={(path) => onChange(runnerOf(path, modelsOf(path[0] as Provider)))}
+        />
+      </Field>
+      {models.isFetching && <small role="status" className="text-soft">Lendo os modelos da CLI…</small>}
       {models.error && !models.isFetching && (
-        <div className="error" role="alert">
+        <Notice variant="error">
           <p>Não consegui ler os modelos. {models.error.message}</p>
-          <button type="button" className="button" onClick={() => void models.refetch()}>
+          <Button type="button" size="sm" className="mt-2" onClick={() => void models.refetch()}>
             Tentar de novo
-          </button>
-        </div>
+          </Button>
+        </Notice>
       )}
       {isGone && (
-        <p className="error" role="alert">
+        <Notice variant="error">
           A CLI não oferece mais essa combinação. Escolha outra para o guaxinim voltar a trabalhar.
-        </p>
+        </Notice>
       )}
     </div>
-  );
-}
-
-interface OptionProps {
-  label: ReactNode;
-  title?: string;
-  isChosen: boolean;
-  onChoose: () => void;
-}
-
-function Option({ label, title, isChosen, onChoose }: OptionProps) {
-  return (
-    <button type="button" title={title} aria-pressed={isChosen} onClick={onChoose}>
-      {label}
-    </button>
   );
 }
