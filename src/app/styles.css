@@ -2388,18 +2388,9 @@ dialog.window:not([open]) {
   color: var(--danger-text);
 }
 
-.new-project,
 .welcome {
   width: min(440px, 100%);
   color: inherit;
-}
-
-.new-project {
-  margin: auto;
-}
-
-.new-project::backdrop {
-  background: rgb(12 16 30 / 60%);
 }
 
 .workspace {

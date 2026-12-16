@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { type Project, useSetCycleCostCap } from "../api/projects";
 
@@ -14,8 +17,7 @@ export function CostCap({ project }: { project: Project }) {
     text.trim() === "" || (Number.isFinite(dollars) && dollars > 0);
 
   return (
-    <form
-      className="form"
+    <Form
       onSubmit={(event) => {
         event.preventDefault();
         setCap.mutate(
@@ -23,31 +25,25 @@ export function CostCap({ project }: { project: Project }) {
         );
       }}
     >
-      <label>
-        Limite de custo por ciclo (US$, estimado)
-        <input
+      <Field
+        label="Limite de custo por ciclo (US$, estimado)"
+        hint="O ciclo para ao chegar nesse valor e avisa na conversa. Vazio: sem limite."
+      >
+        <Input
           inputMode="decimal"
           value={text}
           placeholder="Sem limite"
           onChange={(event) => setText(event.target.value)}
         />
-        <small>
-          O ciclo para ao chegar nesse valor e avisa na conversa. Vazio: sem
-          limite.
-        </small>
-      </label>
-      {setCap.error && (
-        <p className="error" role="alert">
-          {setCap.error.message}
-        </p>
-      )}
-      <button
+      </Field>
+      {setCap.error && <Notice variant="error">{setCap.error.message}</Notice>}
+      <Button
         type="submit"
-        className="button"
+        className="self-start"
         disabled={!isValid || text === saved || setCap.isPending}
       >
         Salvar limite
-      </button>
-    </form>
+      </Button>
+    </Form>
   );
 }

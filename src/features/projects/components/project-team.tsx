@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { type Project, useProjects } from "../api/projects";
 import { type TeamChoice, useChangeTeam } from "../api/teams";
@@ -24,8 +27,8 @@ export function ProjectTeam({ project }: { project: Project }) {
   }
 
   return (
-    <form
-      className="form project-team"
+    <Form
+      className="project-team"
       onSubmit={(event) => {
         event.preventDefault();
         if (newName === null) return;
@@ -40,31 +43,26 @@ export function ProjectTeam({ project }: { project: Project }) {
       />
       {newName !== null && (
         <>
-          <label>
-            Nome do time
-            <input value={newName} onChange={(event) => setNewName(event.target.value)} />
-          </label>
-          <div className="actions">
-            <button type="submit" className="button primary" disabled={changeTeam.isPending}>
+          <Field label="Nome do time">
+            <Input value={newName} onChange={(event) => setNewName(event.target.value)} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" disabled={changeTeam.isPending}>
               Criar time
-            </button>
-            <button type="button" className="button" onClick={() => choose(current)}>
+            </Button>
+            <Button type="button" onClick={() => choose(current)}>
               Cancelar
-            </button>
+            </Button>
           </div>
         </>
       )}
       {others && others.length > 0 && (
-        <small>
+        <small className="text-soft">
           Também trabalha em {others.map(({ name }) => name).join(", ")}. Mudanças nos guaxinins
           valem em todas as salas.
         </small>
       )}
-      {changeTeam.error && (
-        <p className="error" role="alert">
-          {changeTeam.error.message}
-        </p>
-      )}
-    </form>
+      {changeTeam.error && <Notice variant="error">{changeTeam.error.message}</Notice>}
+    </Form>
   );
 }
