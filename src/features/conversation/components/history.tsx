@@ -1,3 +1,4 @@
+import { Notice } from "hamasakis-ui/notice";
 import type { ReactNode } from "react";
 import { useArchivedEntries, useArchivedTasks } from "../api/conversation";
 import { TaskThread } from "./task-thread";
@@ -20,7 +21,7 @@ export function History({ projectId, agentId, installHelp, avatar, onOpenDocumen
   return (
     <div className="conversation">
       <div className="thread-list">
-        {error && <p className="error">{error.message}</p>}
+        {error && <Notice variant="error">{error.message}</Notice>}
         {tasks.data?.length === 0 && (
           <div className="blank">
             <h3>Nenhuma conversa antiga</h3>

@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- As mensagens da conversa (suas, do agente, de erro com "Tentar de novo" e avisos) usam o chat kit do hamasakis-ui.
+
 ## [1.33.4] - 2026-12-16
 
 ### Alterado
