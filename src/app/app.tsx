@@ -36,6 +36,7 @@ import { ReviewScreen } from "./review-screen";
 import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
+import { AppearanceSettings } from "./appearance-settings";
 import { ThemeToggle } from "./theme-toggle";
 import { PluginDetectionNotice } from "../features/plugins/components/plugin-detection-notice";
 import { RecoveryNotice } from "./recovery-notice";
@@ -214,7 +215,7 @@ export function App() {
           <SettingsPage
             tab={settingsTab}
             onTabChange={setSettingsTab}
-            themeControl={<ThemeToggle />}
+            appearance={<AppearanceSettings />}
             promptDrafts={promptDrafts}
             onPromptDraftsChange={setPromptDrafts}
           />

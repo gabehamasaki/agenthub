@@ -14,7 +14,7 @@ import {
 const WINDOW = "shrink-0";
 const ROW = "flex items-center justify-between gap-4";
 
-export function GeneralSettings({ themeControl }: { themeControl: ReactNode }) {
+export function GeneralSettings({ appearance }: { appearance: ReactNode }) {
   const version = useAppVersion();
   const update = useAvailableUpdate();
   const install = useInstallUpdate();
@@ -22,12 +22,7 @@ export function GeneralSettings({ themeControl }: { themeControl: ReactNode }) {
 
   return (
     <div className="settings-general">
-      <Window title="Aparência" className={WINDOW}>
-        <div className={ROW}>
-          <span>Tema claro ou escuro</span>
-          {themeControl}
-        </div>
-      </Window>
+      {appearance}
       <Window title="Som" className={WINDOW}>
         <label className={ROW}>
           <span>Efeitos sonoros</span>

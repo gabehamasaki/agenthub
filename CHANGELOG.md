@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Adicionado
+
+- Configurações > Geral: escolha da paleta de cores (Escritório, Galáxia, Game Boy, Sakura, Brasa) e janela de Acessibilidade com alto contraste, fonte legível nos títulos, links sublinhados, menos animações e tamanho do texto (100%, 115%, 130%).
+
 ## [1.33.5] - 2026-12-16
 
 ### Alterado

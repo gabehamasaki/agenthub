@@ -5,60 +5,26 @@
 
 :root {
   --title-bar: 32px;
-  --lamp: #ffc94a;
-  --lamp-shade: #d99a1f;
-  /* Text over the lamp color, and over the selected name in the room. */
-  --on-lamp: #1b2136;
-  --display: "Pixelify Sans Variable", sans-serif;
-
-  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1.45;
   color: var(--text);
 }
 
-/* Daytime outside the office. */
+/* Colors only the app uses; the base palette, light/dark and contrast come from the kit. */
 :root[data-theme="light"] {
-  --line: #1b2136;
-  --text: #1b2136;
-  --soft: #4c5878;
-  --window: #e6ebf2;
-  --bar: #c3cddd;
-  --well: #f9fafc;
-  --key: #ffffff;
-  --key-shade: #b4bfd0;
-  --sky: #a5c3de;
-  --sky-tile: #97b7d5;
   --claude: #c75f2e;
   --antigravity: #2f6fd0;
-  --danger: #a3202c;
-  --danger-text: #a3202c;
   --code-key: #8a3ea0;
   --code-name: #1f62b5;
   --code-value: #1d6532;
-  color-scheme: light;
 }
 
-/* Night outside the office. */
 :root[data-theme="dark"] {
-  --line: #0c101e;
-  --text: #e8ecf5;
-  --soft: #a5b1cd;
-  --window: #27314d;
-  --bar: #344061;
-  --well: #1a2138;
-  --key: #43517a;
-  --key-shade: #2b3657;
-  --sky: #1f2947;
-  --sky-tile: #19223d;
   --claude: #ec8a58;
   --antigravity: #6ea3f2;
-  --danger: #c63b45;
-  --danger-text: #ffabab;
   --code-key: #d6a3ea;
   --code-name: #8fbfff;
   --code-value: #8fe0a8;
-  color-scheme: dark;
 }
 
 /* Pixel-art scrollbar: square thumb with a dark outline, in the window palette. Not using
