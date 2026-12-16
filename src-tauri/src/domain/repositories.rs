@@ -226,6 +226,14 @@ pub trait MeetingRepository {
         &self,
         task_id: TaskId,
     ) -> Result<Option<(MeetingId, MeetingTaskKind)>, RepositoryError>;
+    /// Who speaks in the round, in order, as the CEO chose.
+    fn save_speaking_order(
+        &self,
+        id: MeetingId,
+        round: u32,
+        order: &[AgentId],
+    ) -> Result<(), RepositoryError>;
+    fn speaking_order(&self, id: MeetingId, round: u32) -> Result<Vec<AgentId>, RepositoryError>;
 }
 
 pub trait UsageRepository {

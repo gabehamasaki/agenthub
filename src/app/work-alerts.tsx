@@ -73,6 +73,7 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation, onOpe
   const startTask = useStartTask();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [reportOf, setReportOf] = useState<string | null>(null);
+  const finishedAlerted = useRef(new Set<string>());
   const projectsRef = useRef(projects);
   useEffect(() => {
     projectsRef.current = projects;
@@ -92,6 +93,11 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation, onOpe
     const listening = listen<Task>("task-changed", ({ payload: task }) => {
       const kind = alertKind(task);
       if (!kind) return;
+      // The task is saved again after it ends, and each save would sound the alert once more.
+      if (kind === "finished") {
+        if (finishedAlerted.current.has(task.id)) return;
+        finishedAlerted.current.add(task.id);
+      }
       void (async () => {
         // Read now, so the report does not show what was cached before the task ended.
         const report = await queryClient.fetchQuery({
@@ -102,9 +108,15 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation, onOpe
         const reported = report.find(({ id }) => id === task.id);
         const agentName = reported?.agentName ?? "Um guaxinim";
         const room = projects?.find(({ id }) => id === task.projectId)?.name ?? "um projeto";
-        const meetingId = kind === "finished" ? await callCommand<string | null>("meeting_of_task", { taskId: task.id }) : null;
-        if (meetingId) {
-          show(describeMeetingAlert(task, agentName, room, finishMessage(reported?.entries ?? []).text));
+        const meeting =
+          kind === "finished"
+            ? await callCommand<{ meetingId: string; awaitsOwner: boolean } | null>("meeting_of_task", { taskId: task.id })
+            : null;
+        if (meeting) {
+          // The speeches that come before the summary show up in the meeting, with no alert.
+          if (meeting.awaitsOwner) {
+            show(describeMeetingAlert(task, agentName, room, finishMessage(reported?.entries ?? []).text));
+          }
           return;
         }
         const alert = describeAlert(kind, task, agentName, room, finishMessage(reported?.entries ?? []), report.length > 1);

@@ -12,6 +12,7 @@ use agenthub_lib::{
         create_project::create_project,
         describe_project::describe_project,
         hub::Delegation,
+        meetings::Meetings,
         ports::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -32,11 +33,12 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
+        meeting::{MeetingId, Speaker},
         memory::{Memory, MemoryPush},
         project::{Permissions, Project, ProjectId},
         repositories::{
-            ChatRepository, ConversationRepository, MemoryRepository, TaskRepository,
-            WorkItemRepository,
+            ChatRepository, ConversationRepository, MeetingRepository, MemoryRepository,
+            TaskRepository, WorkItemRepository,
         },
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
@@ -1674,4 +1676,46 @@ async fn renewing_one_agent_says_when_it_is_not_idle() {
             .await
             .unwrap()
     );
+}
+
+#[tokio::test]
+async fn directors_speak_one_at_a_time_and_see_what_came_before() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Cacau".into(), Provider::Claude, None).unwrap();
+    let meetings = Meetings {
+        store: &*office.db,
+        tasks: &office.runner,
+    };
+    let participants = vec![ceo.id(), office.zeca.id(), office.duda.id()];
+    let meeting = meetings
+        .open(office.project.id(), "Combate", participants)
+        .unwrap();
+    meetings
+        .owner_says(meeting.id(), "Como é o combate?")
+        .unwrap();
+
+    let id: MeetingId = meeting.id();
+    office
+        .until("the round is closed", || {
+            office.db.find_meeting(id).unwrap().unwrap().round() == 2
+        })
+        .await;
+
+    let said = office.db.meeting_messages_of(id).unwrap();
+    let speakers: Vec<Speaker> = said.iter().map(|message| message.speaker).collect();
+    assert_eq!(
+        speakers,
+        [
+            Speaker::Owner,
+            Speaker::Agent(office.zeca.id()),
+            Speaker::Agent(office.duda.id()),
+            Speaker::Agent(ceo.id())
+        ]
+    );
+    let prompts = office.prompts();
+    let duda_turn = prompts
+        .iter()
+        .find(|prompt| prompt.contains("sua vez de falar") && prompt.contains("Duda"))
+        .unwrap();
+    assert!(duda_turn.contains("Zeca (Dev): Vou testar."));
 }

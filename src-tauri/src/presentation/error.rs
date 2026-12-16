@@ -413,6 +413,7 @@ impl From<MeetingsError> for CommandError {
             MeetingsError::MeetingNotFound => "meetingNotFound",
             MeetingsError::ProjectNotFound => "projectNotFound",
             MeetingsError::NoCeo => "noCeo",
+            MeetingsError::AgentNotFound => "agentNotFound",
             MeetingsError::BlankMessage => "blankMessage",
             MeetingsError::Invalid(MeetingError::BlankTopic) => "blankMeetingTopic",
             MeetingsError::Invalid(MeetingError::NoParticipants) => "noMeetingParticipants",

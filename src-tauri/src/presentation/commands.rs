@@ -37,7 +37,7 @@ use crate::{
         agent::AgentId,
         agent_name,
         hiring::Proposal,
-        meeting::MeetingId,
+        meeting::{MeetingId, MeetingTaskKind},
         memory::Memory,
         plugin::Plugin,
         project::ProjectId,
@@ -1372,14 +1372,25 @@ pub fn list_meetings(
     Ok(meetings.iter().map(Into::into).collect())
 }
 
-/// The meeting that a task belongs to, so its alert can send the owner to the meeting and not to a chat.
+/// The meeting that a task belongs to and whether the owner is waiting for it: only the CEO's
+/// summary and minutes call for an alert, not the speeches that come before.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingTaskDto {
+    meeting_id: Uuid,
+    awaits_owner: bool,
+}
+
 #[tauri::command(async)]
 pub fn meeting_of_task(
     database: State<'_, Arc<SqliteDatabase>>,
     task_id: Uuid,
-) -> Result<Option<Uuid>, CommandError> {
+) -> Result<Option<MeetingTaskDto>, CommandError> {
     let meeting = database.meeting_of_task(TaskId(task_id))?;
-    Ok(meeting.map(|(id, _)| id.0))
+    Ok(meeting.map(|(id, kind)| MeetingTaskDto {
+        meeting_id: id.0,
+        awaits_owner: matches!(kind, MeetingTaskKind::Round | MeetingTaskKind::Minutes),
+    }))
 }
 
 #[tauri::command(async)]

@@ -120,6 +120,8 @@ impl MeetingRepository for SqliteDatabase {
                     let kind: String = row.get(1)?;
                     let kind = match kind.as_str() {
                         "round" => MeetingTaskKind::Round,
+                        "order" => MeetingTaskKind::Order,
+                        "speech" => MeetingTaskKind::Speech,
                         "minutes" => MeetingTaskKind::Minutes,
                         _ => return Err(invalid_column(1, format!("unknown kind: {kind}"))),
                     };
@@ -127,6 +129,49 @@ impl MeetingRepository for SqliteDatabase {
                 },
             )
             .optional()?)
+    }
+
+    fn save_speaking_order(
+        &self,
+        id: MeetingId,
+        round: u32,
+        order: &[AgentId],
+    ) -> Result<(), RepositoryError> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "DELETE FROM meeting_speaking_order WHERE meeting_id = ?1 AND round = ?2",
+            params![id.0.to_string(), round],
+        )?;
+        for (position, agent_id) in order.iter().enumerate() {
+            transaction.execute(
+                "INSERT INTO meeting_speaking_order (meeting_id, round, position, agent_id)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    id.0.to_string(),
+                    round,
+                    position as i64,
+                    agent_id.0.to_string()
+                ],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    fn speaking_order(&self, id: MeetingId, round: u32) -> Result<Vec<AgentId>, RepositoryError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(
+            "SELECT agent_id FROM meeting_speaking_order
+             WHERE meeting_id = ?1 AND round = ?2 ORDER BY position",
+        )?;
+        let order = statement
+            .query_map(params![id.0.to_string(), round], |row| {
+                let agent_id: String = row.get(0)?;
+                Ok(AgentId(parse_uuid(0, &agent_id)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(order)
     }
 
     fn meeting_messages_of(&self, id: MeetingId) -> Result<Vec<MeetingMessage>, RepositoryError> {
@@ -194,6 +239,8 @@ fn with_participants(
 fn kind_key(kind: MeetingTaskKind) -> &'static str {
     match kind {
         MeetingTaskKind::Round => "round",
+        MeetingTaskKind::Order => "order",
+        MeetingTaskKind::Speech => "speech",
         MeetingTaskKind::Minutes => "minutes",
     }
 }

@@ -2,7 +2,9 @@
 
 use crate::{
     application::{
-        prompts::{self, MEETING_HANDOFF, MEETING_MINUTES, MEETING_ROUND},
+        prompts::{
+            self, MEETING_HANDOFF, MEETING_MINUTES, MEETING_ORDER, MEETING_ROUND, MEETING_SPEECH,
+        },
         task_runner::TaskRunnerError,
     },
     domain::{
@@ -29,6 +31,8 @@ pub enum MeetingsError {
     MeetingNotFound,
     #[error("project not found")]
     ProjectNotFound,
+    #[error("a participant is not in the company anymore")]
+    AgentNotFound,
     #[error("the CEO is not in the company yet")]
     NoCeo,
     #[error("the message cannot be blank")]
@@ -66,33 +70,30 @@ where
         Ok(meeting)
     }
 
-    /// Saves what the owner said and hands the round to the CEO, who chooses who answers.
+    /// Saves what the owner said and gives the turn to the first director.
     pub fn owner_says(&self, id: MeetingId, text: &str) -> Result<(), MeetingsError> {
         let text = text.trim();
         if text.is_empty() {
             return Err(MeetingsError::BlankMessage);
         }
         let mut meeting = self.find_open(id)?;
-        let seat = self.ceo_seat(&meeting)?;
         // Talking again puts the draft of the minutes back in question.
         meeting.discard_minutes();
         self.store.save_meeting(&meeting)?;
-
-        let said = MeetingMessage {
+        self.store.append_meeting_message(&MeetingMessage {
             meeting_id: id,
             speaker: Speaker::Owner,
             round: meeting.round(),
             body: text.to_owned(),
-        };
-        self.store.append_meeting_message(&said)?;
-
+        })?;
+        let seat = self.ceo_seat(&meeting)?;
         let messages = self.store.meeting_messages_of(id)?;
+        let round = meeting.round().to_string();
         let summary = previous_summary(&messages, seat.agent_id, meeting.round());
         let directors = self.describe_directors(&meeting, seat.agent_id)?;
-        let round = meeting.round().to_string();
         let request = prompts::render(
             self.store,
-            MEETING_ROUND,
+            MEETING_ORDER,
             &[
                 ("topic", meeting.topic()),
                 ("round", &round),
@@ -103,7 +104,104 @@ where
         )?;
         let task_id = self.tasks.assign_task(seat, &request)?;
         self.store
-            .link_meeting_task(id, task_id, MeetingTaskKind::Round)?;
+            .link_meeting_task(id, task_id, MeetingTaskKind::Order)?;
+        Ok(())
+    }
+
+    /// The CEO chose who speaks: the directors named in its answer, in the order it named them.
+    /// An answer that names no one means that everyone speaks, in the order of the table.
+    pub fn start_round(&self, id: MeetingId, answer: &str) -> Result<(), MeetingsError> {
+        let meeting = self.find_open(id)?;
+        let ceo_id = self.ceo_seat(&meeting)?.agent_id;
+        let mut named = Vec::new();
+        for director in meeting.participants().iter().filter(|d| **d != ceo_id) {
+            let Some(agent) = AgentRepository::find(self.store, *director)? else {
+                continue;
+            };
+            let name = agent.profile().name.to_lowercase();
+            if let Some(position) = answer.to_lowercase().find(&name) {
+                named.push((position, *director));
+            }
+        }
+        named.sort_by_key(|(position, _)| *position);
+        let mut order: Vec<AgentId> = named.into_iter().map(|(_, director)| director).collect();
+        if order.is_empty() {
+            order = meeting
+                .participants()
+                .iter()
+                .copied()
+                .filter(|director| *director != ceo_id)
+                .collect();
+        }
+        self.store
+            .save_speaking_order(id, meeting.round(), &order)?;
+        self.give_turn(id, None)
+    }
+
+    /// Gives the turn to the director after `after` (the first one when it is `None`). When
+    /// everyone has spoken, the CEO closes the round. Each one sees what the others said before.
+    pub fn give_turn(&self, id: MeetingId, after: Option<AgentId>) -> Result<(), MeetingsError> {
+        let meeting = self.find_open(id)?;
+        let ceo_seat = self.ceo_seat(&meeting)?;
+        let directors = self.store.speaking_order(id, meeting.round())?;
+        let next = match after {
+            None => directors.first(),
+            Some(spoke) => directors
+                .iter()
+                .position(|director| *director == spoke)
+                .and_then(|position| directors.get(position + 1)),
+        };
+        let messages = self.store.meeting_messages_of(id)?;
+        let round = meeting.round();
+        let round_text = round.to_string();
+        let summary = previous_summary(&messages, ceo_seat.agent_id, round);
+        let owner_message = last_owner_message(&messages, round);
+        let spoken = self.describe_speeches(&messages, round, ceo_seat.agent_id)?;
+        let Some(next) = next else {
+            let request = prompts::render(
+                self.store,
+                MEETING_ROUND,
+                &[
+                    ("topic", meeting.topic()),
+                    ("round", &round_text),
+                    ("summary", &summary),
+                    ("owner_message", &owner_message),
+                    ("speeches", &spoken),
+                ],
+            )?;
+            let task_id = self.tasks.assign_task(ceo_seat, &request)?;
+            self.store
+                .link_meeting_task(id, task_id, MeetingTaskKind::Round)?;
+            return Ok(());
+        };
+        let agent =
+            AgentRepository::find(self.store, *next)?.ok_or(MeetingsError::AgentNotFound)?;
+        let project = ProjectRepository::find(self.store, meeting.project_id())?
+            .ok_or(MeetingsError::ProjectNotFound)?;
+        let profile = agent.profile();
+        let speaker = format!("{} ({})", profile.name, profile.role_title);
+        let earlier = if spoken.is_empty() {
+            "Ninguém falou ainda: você abre a rodada.".to_owned()
+        } else {
+            spoken
+        };
+        let request = prompts::render(
+            self.store,
+            MEETING_SPEECH,
+            &[
+                ("topic", meeting.topic()),
+                ("round", &round_text),
+                ("speaker", &speaker),
+                ("summary", &summary),
+                ("owner_message", &owner_message),
+                ("earlier", &earlier),
+            ],
+        )?;
+        let task_id = self
+            .tasks
+            .assign_task(Seat::of(&agent, &project), &request)?;
+        self.store
+            .link_meeting_task(id, task_id, MeetingTaskKind::Speech)?;
         Ok(())
     }
 
@@ -111,7 +209,12 @@ where
     pub fn request_minutes(&self, id: MeetingId) -> Result<(), MeetingsError> {
         let meeting = self.find_open(id)?;
         let seat = self.ceo_seat(&meeting)?;
-        let request = prompts::render(self.store, MEETING_MINUTES, &[("topic", meeting.topic())])?;
+        let transcript = self.describe_transcript(&meeting, seat.agent_id)?;
+        let request = prompts::render(
+            self.store,
+            MEETING_MINUTES,
+            &[("topic", meeting.topic()), ("transcript", &transcript)],
+        )?;
         let task_id = self.tasks.assign_task(seat, &request)?;
         self.store
             .link_meeting_task(id, task_id, MeetingTaskKind::Minutes)?;
@@ -168,14 +271,75 @@ where
     ) -> Result<String, RepositoryError> {
         let mut lines = Vec::new();
         for id in meeting.participants().iter().filter(|id| **id != ceo_id) {
-            let Some(agent) = AgentRepository::find(self.store, *id)? else {
-                continue;
-            };
-            let profile = agent.profile();
-            lines.push(format!("- {} ({})", profile.name, profile.role_title));
+            lines.push(format!("- {}", self.name_of(*id)?));
         }
         Ok(lines.join("\n"))
     }
+
+    fn name_of(&self, id: AgentId) -> Result<String, RepositoryError> {
+        let Some(agent) = AgentRepository::find(self.store, id)? else {
+            return Ok("Alguém".to_owned());
+        };
+        let profile = agent.profile();
+        Ok(format!("{} ({})", profile.name, profile.role_title))
+    }
+
+    /// What the directors said in the round, in the order they spoke.
+    fn describe_speeches(
+        &self,
+        messages: &[MeetingMessage],
+        round: u32,
+        ceo_id: AgentId,
+    ) -> Result<String, RepositoryError> {
+        let mut lines = Vec::new();
+        for message in messages.iter().filter(|message| message.round == round) {
+            let Speaker::Agent(agent_id) = message.speaker else {
+                continue;
+            };
+            if agent_id == ceo_id {
+                continue;
+            }
+            lines.push(format!("{}: {}", self.name_of(agent_id)?, message.body));
+        }
+        Ok(lines.join("\n\n"))
+    }
+
+    /// What the owner said and the summary of each round. The directors' speeches of a round that
+    /// the CEO already summarized stay out, to spare tokens.
+    fn describe_transcript(
+        &self,
+        meeting: &Meeting,
+        ceo_id: AgentId,
+    ) -> Result<String, RepositoryError> {
+        let messages = self.store.meeting_messages_of(meeting.id())?;
+        let mut lines = Vec::new();
+        for message in &messages {
+            let summarized = messages
+                .iter()
+                .any(|m| m.round == message.round && m.speaker == Speaker::Agent(ceo_id));
+            let line = match message.speaker {
+                Speaker::Owner => format!("Dono: {}", message.body),
+                Speaker::Agent(_) if summarized && message.speaker != Speaker::Agent(ceo_id) => {
+                    continue;
+                }
+                Speaker::Agent(agent_id) => {
+                    format!("{}: {}", self.name_of(agent_id)?, message.body)
+                }
+            };
+            lines.push(line);
+        }
+        Ok(lines.join("\n\n"))
+    }
+}
+
+/// What the owner said last in the round.
+fn last_owner_message(messages: &[MeetingMessage], round: u32) -> String {
+    messages
+        .iter()
+        .rev()
+        .find(|message| message.speaker == Speaker::Owner && message.round == round)
+        .map(|message| message.body.clone())
+        .unwrap_or_default()
 }
 
 /// What the CEO wrote to close the round before this one. Empty in the first round.
