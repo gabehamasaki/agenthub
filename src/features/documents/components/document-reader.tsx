@@ -1,3 +1,5 @@
+import { Notice } from "hamasakis-ui/notice";
+import { Window } from "hamasakis-ui/window";
 import type { ReactNode } from "react";
 import { Markdown } from "../../../components/markdown";
 import { useDocument, useDocumentEvents, useDocuments } from "../api/documents";
@@ -34,9 +36,8 @@ export function DocumentReader({
 
   return (
     <main className="reader">
-      <aside className="window document-list">
-        <h2 className="window-title">Documentos</h2>
-        {documents.error && <p className="error">{documents.error.message}</p>}
+      <Window title="Documentos" className="document-list">
+        {documents.error && <Notice variant="error">{documents.error.message}</Notice>}
         {documents.data && !readme && missingReadme}
         <ul>
           {paths.map((item) => {
@@ -56,7 +57,7 @@ export function DocumentReader({
             );
           })}
         </ul>
-      </aside>
+      </Window>
       {openPath && <Paper key={openPath} projectId={projectId} path={openPath} onFollow={onFollow} />}
     </main>
   );
@@ -72,11 +73,11 @@ function Paper({ projectId, path, onFollow }: PaperProps) {
   const document = useDocument(projectId, path);
 
   return (
-    <article className="window paper" aria-label={path} tabIndex={0}>
+    <Window className="paper" aria-label={path} tabIndex={0}>
       {document.error && (
-        <p className="error">
+        <Notice variant="error">
           {path}: {document.error.message}
-        </p>
+        </Notice>
       )}
       {document.data?.trim() === "" && <p className="hint">Este documento está vazio.</p>}
       {document.data && (
@@ -86,6 +87,6 @@ function Paper({ projectId, path, onFollow }: PaperProps) {
           onOpenDocument={(link) => onFollow(link, splitPath(path).folder)}
         />
       )}
-    </article>
+    </Window>
   );
 }

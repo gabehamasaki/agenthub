@@ -10,10 +10,105 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
-- AgentHub v2, Push Memory: as notas do projeto chegam ao agente sem ele pedir. Uma nota pode ter `paths` (globs dos arquivos de que fala) ou `always`, e quem começa uma tarefa sobre esses arquivos já recebe a nota no prompt, dentro de um limite de bytes por projeto (padrão 2 KB, configurável). Cada entrega conta como consulta, então o Cérebro mostra o uso real (#178).
-- Uma nota amarrada a arquivos vira obsoleta quando esses arquivos mudam desde o commit em que foi escrita (ou quando vence) e deixa de ser entregue até ser reescrita. A tela "Memória e skills" ganhou o painel "Saúde do contexto": entregues pelo app contra consultas dos agentes, notas obsoletas e o limite de bytes (#178).
+- Proposta de grafo de cards: o CEO propõe vários cards que dependem uns dos outros (ferramenta `propose_dag`, skill `dag_proposal`) e o quadro avisa com um botão "Revisar", que abre um diálogo para ajustar títulos, responsável e autonomia de cada card, tirar cards e criar tudo de uma vez, com as dependências. Nada vira card antes da sua aprovação (#180).
+- `report_back` validado: aceita `summary`, `filesTouched`, `decisionsMade`, `openQuestions`, `verificationStatus` e `nextStepAcceptanceCriteria` além dos campos de antes, e um relatório inválido volta ao agente com a lista do que corrigir (#180).
+- Playbooks (`bugfix`, `feature-tdd`, `refactor`, `testes-headless`, `exe-de-teste`): aperte Ctrl+K (ou Cmd+K), escolha um, diga sobre o quê e ele cria a cadeia de cards já ligada por dependências (#180).
+- Paleta de comandos (Ctrl+K em qualquer tela, ou o campo "Buscar comandos" na barra de cima): ir para uma tela do projeto, conversar com um agente (inclusive o CEO) ou rodar um playbook. A logo do app agora aparece ao lado do nome na barra de título (#180).
 - Motor de fluxo da v2: dependências entre cards (com recusa de ciclos e "Bloqueado por #N" no card), modo de autonomia por card (`Ask` responde sem worktree nem gates), reabertura de execuções que falharam (na mesma worktree ou numa nova), detecção de agente travado e agendador com limite de execuções simultâneas.
 - Merge Queue local: a execução aprovada é rebaseada na branch do projeto, roda os gates de novo e entra por fast-forward. Conflito pausa a execução; gate que falha devolve o card a "Em andamento". O merge automático é opt-in por projeto (`auto_merge_enabled`, desligado por padrão).
+
+## [1.34.1] - 2026-12-16
+
+### Alterado
+
+- Interface: seletor de runner em cascata, aprovação de ferramentas e visualização de diff, medidores de uso (blocos e anel) e controles de zoom agora usam os componentes do kit hamasakis-ui (v0.7.1), sem mudança de comportamento.
+
+## [1.34.0] - 2026-12-16
+
+### Adicionado
+
+- Configurações > Geral: escolha da paleta de cores (Escritório, Galáxia, Game Boy, Sakura, Brasa) e janela de Acessibilidade com alto contraste, fonte legível nos títulos, links sublinhados, menos animações e tamanho do texto (100%, 115%, 130%).
+
+## [1.33.5] - 2026-12-16
+
+### Alterado
+
+- Os botões de zoom do escritório e do organograma usam o `ZoomControls` do hamasakis-ui (v0.7.1).
+- Os medidores de plano e o anel de contexto usam `BlockMeter` e `RingMeter` do hamasakis-ui (cor do kit em vez da cor de cada CLI).
+- O pedido de permissão e os diffs de arquivo usam os componentes `ToolApproval` e `DiffView` do hamasakis-ui.
+- O kit hamasakis-ui sobe para a v0.7.0. O seletor "Executado por" (CLI, modelo e esforço) usa o `CascadeSelect` do kit, com barrinhas de nível para o esforço.
+- Os avisos de trabalho, o pedido de aprovação e o relatório do ciclo abrem com o `Dialog` do hamasakis-ui (Esc fecha o aviso e não fecha o pedido de aprovação; o aviso de reunião mantém a moldura dourada).
+- O kit hamasakis-ui sobe para a v0.5.0 (título de `Window` aceita nós). O painel do arquivo na Revisão usa `Window` com o botão "Prévia" dentro do título.
+- As abas do painel do agente (Conversa, Histórico, Perfil) e os botões "Apagar a conversa?" e "Permitir tudo neste projeto" usam `Tabs` e `Button` do hamasakis-ui.
+- A aba Skills e plugins, o uso do plano e a oferta de download das vozes usam `Window`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
+- O pedido de aprovação e o relatório do ciclo usam `Button`, `Textarea` e `Notice` do hamasakis-ui.
+- Os ajustes do projeto (permissões, renovação de contexto, retomada após o limite e repasse do CEO) usam `RadioGroup`, `Checkbox`, `Select`, `Field`, `Button` e `Notice` do hamasakis-ui.
+- Os avisos de trabalho (diálogo "Boss respondeu…") usam `Button` e `Textarea` do hamasakis-ui nas opções, na resposta e na navegação.
+- A tela de montar o time, a conexão do plano e a escolha das vozes usam `Window`, `Form`, `Field`, `Textarea`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
+- A preparação do escritório, o login do plano, o pedido de README e o caminho do Godot usam `Window`, `Form`, `Field`, `Input`, `Button` e `Notice` do hamasakis-ui.
+- A reunião usa `Form`, `Field`, `Input`, `Checkbox`, `Textarea`, `Button` e `Notice` do hamasakis-ui (nova reunião, ata e campo de fala).
+- Os formulários de projeto (novo projeto, primeira sala, descrição, time e limite de custo) usam `Dialog`, `Window`, `Form`, `Field`, `Input`, `Select`, `RadioGroup`, `Button` e `Notice` do hamasakis-ui.
+- O perfil do agente, a contratação e a criação do CEO usam `Window`, `Form`, `Field`, `Input`, `Textarea`, `Select`, `Button` e `Notice` do hamasakis-ui. A lista de roupas agora é plana ("Personagem · Série").
+- Comentários e anexos do card (Quadro) usam `Form`, `Field`, `Input`, `Textarea`, `Button` e `Notice` do hamasakis-ui.
+- O diálogo de criar e editar card (Quadro) usa o kit hamasakis-ui: Dialog, formulário, seletores e botões.
+- A aba Uso usa `Window`, `ToggleGroup` e `Notice` do hamasakis-ui; o gráfico "Por dia" não encolhe mais para uma linha quando a tela é baixa (a página rola).
+- O editor de prompts (aba Prompts das configurações) usa `Window`, `Form`, `Textarea`, `Button` e `Notice` do hamasakis-ui.
+- A aba Novidades e o botão de atualizar da barra superior usam `Window`, `Badge`, `Button` e `Notice` do hamasakis-ui.
+- O campo de mensagem do chat, os anexos e a fila de mensagens usam `Composer`, `Attachment` e `Queue` do hamasakis-ui (o menu de `/` e `@` e o ditado continuam iguais).
+- A aba Geral das configurações usa `Window`, `Switch`, `Slider`, `Button` e `Notice` do hamasakis-ui.
+- A barra do Quadro (filtros, visualização, novo card) e as colunas usam `Select`, `ToggleGroup`, `Button`, `Window` e `Notice` do hamasakis-ui.
+- A tela Memória e skills (lista, formulários de nota e skill, pedido de estudo) usa `Window`, `Form`, `Field`, `Input`, `Textarea`, `ToggleGroup`, `Button` e `Notice` do hamasakis-ui.
+- A barra lateral da Revisão (arquivos alterados, enviar comentários e commit) usa `Window`, `Select`, `Checkbox`, `Textarea`, `Button` e `Notice` do hamasakis-ui. Os botões do kit agora mostram a cor e a fonte certas (o reset antigo `button { color: inherit; font: inherit }` as anulava).
+- A tela Documentos e a lista de Prompts usam `Window` do hamasakis-ui. As barras de título dos painéis do kit (Configurações, Documentos) agora ocupam a largura toda: o reset antigo de margens do app (`h2`, `p`, `ul`, `figure`) anulava as margens negativas do `Window`.
+- O selo "recomendado" das respostas sugeridas não cobre mais o texto do botão.
+- Os passos do plano do agente na conversa usam o `Plan` do hamasakis-ui (recolhível, com contagem).
+- Os pedidos de outros agentes e as respostas sugeridas da conversa usam `Message`, `Badge` e `Button` do hamasakis-ui.
+- As mensagens da conversa (suas, do agente, de erro com "Tentar de novo" e avisos) usam o chat kit do hamasakis-ui.
+
+## [1.33.4] - 2026-12-16
+
+### Alterado
+
+- O app passa a usar Tailwind v4 e o kit hamasakis-ui (tokens e tema), a base para trocar o CSS próprio por componentes do kit, tela por tela.
+
+## [1.33.3] - 2026-12-16
+
+### Corrigido
+
+- O botão "Encerrar e pedir a ata" fica desabilitado e mostra "Gerando a ata…" enquanto o CEO escreve, e o app recusa um segundo pedido de ata enquanto o primeiro não termina, em vez de gerar várias atas.
+
+## [1.33.2] - 2026-12-16
+
+### Alterado
+
+- Os campos de texto do app (reunião, chat, formulários) passam a ter o mesmo visual pixel-art: fundo escuro, borda dura, sombra interna e foco âmbar, sem a alça de redimensionar.
+- Na reunião, o CEO escolhe quem fala e em que ordem. Cada diretor fala na sua vez, vendo o que os anteriores disseram, e cada fala aparece no chat assim que termina, em vez de tudo de uma vez no fim da rodada. Falas vazias ("entreguei minha fala") e duplicadas deixam de ir para o chat, e quem não tem o que acrescentar passa a vez.
+- A ata agora recebe as falas do dono e o resumo de cada rodada.
+
+### Corrigido
+
+- O aviso de que a reunião espera pelo dono (resumo ou ata) toca uma vez só, e as falas dos diretores não disparam aviso.
+- Os campos de texto do app (reunião, chat, formulários) passam a ter o mesmo visual pixel-art: fundo escuro, borda dura, sombra interna e foco âmbar, sem a alça de redimensionar.
+
+## [1.33.1] - 2026-12-16
+
+### Alterado
+
+- As barras de rolagem do app agora seguem o visual pixel-art, com polegar quadrado e contorno escuro, em vez da barra padrão do Windows.
+
+## [1.33.0] - 2026-12-16
+
+### Alterado
+
+- Ao abrir uma reunião, a tela mostra o avatar e o cargo de cada participante, e o CEO passa a ser obrigatório na reunião.
+
+## [1.32.0] - 2026-12-16
+
+### Adicionado
+
+- Ao renovar o contexto de um agente ocioso, o chat dele começa vazio, como uma conversa nova, e a conversa antiga vai para a nova aba "Histórico" do painel do agente, só para leitura. A nota de passagem continua guiando o próximo chat.
+- AgentHub v2, Push Memory: as notas do projeto chegam ao agente sem ele pedir. Uma nota pode ter `paths` (globs dos arquivos de que fala) ou `always`, e quem começa uma tarefa sobre esses arquivos já recebe a nota no prompt, dentro de um limite de bytes por projeto (padrão 2 KB, configurável). Cada entrega conta como consulta, então o Cérebro mostra o uso real (#178).
+- Uma nota amarrada a arquivos vira obsoleta quando esses arquivos mudam desde o commit em que foi escrita (ou quando vence) e deixa de ser entregue até ser reescrita. A tela "Memória e skills" ganhou o painel "Saúde do contexto": entregues pelo app contra consultas dos agentes, notas obsoletas e o limite de bytes (#178).
 
 ## [1.31.0] - 2026-12-15
 

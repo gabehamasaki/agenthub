@@ -1,3 +1,6 @@
+import { Dialog } from "hamasakis-ui/dialog";
+import { Button } from "hamasakis-ui/button";
+import { Textarea } from "hamasakis-ui/form";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
@@ -15,6 +18,7 @@ import type { Choice } from "../utils/choices";
 import { describeFailure } from "../features/conversation/utils/describe-failure";
 import { finishMessage } from "../features/conversation/utils/finish-message";
 import type { Project } from "../features/projects/api/projects";
+import { callCommand } from "../lib/tauri";
 import { playSound, type Sound } from "../lib/sounds";
 
 const SOUND_OF: Record<Alert["kind"], Sound> = {
@@ -23,6 +27,7 @@ const SOUND_OF: Record<Alert["kind"], Sound> = {
   paused: "paused",
   resumed: "resumed",
   update: "resumed",
+  meeting: "meeting",
 };
 
 /** Time to see whether an agent that went back to work after a pause really got the limit back. */
@@ -36,7 +41,7 @@ interface Alert {
   projectId: string;
   /** Who the user answers to: whoever had the task. */
   agentId: string;
-  kind: "stopped" | "finished" | "paused" | "resumed" | "update";
+  kind: "stopped" | "finished" | "paused" | "resumed" | "update" | "meeting";
   title: string;
   body: string;
   /** What the agent reported when the cycle finished, in Markdown. */
@@ -57,6 +62,8 @@ interface WorkAlertsProps {
   onOpenDocument: (path: string) => void;
   /** Takes the user to the chat with the agent, to answer in their own words. */
   onOpenConversation: (projectId: string, agentId: string) => void;
+  /** Takes the user to the meeting room of the project. */
+  onOpenMeeting: (projectId: string) => void;
 }
 
 /**
@@ -64,11 +71,12 @@ interface WorkAlertsProps {
  * request they made is done, with everything that was delegated for it. The agent who answers
  * to the user, usually the CEO, comes back with the result and the ways to go on, as buttons.
  */
-export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: WorkAlertsProps) {
+export function WorkAlerts({ projects, onOpenDocument, onOpenConversation, onOpenMeeting }: WorkAlertsProps) {
   const queryClient = useQueryClient();
   const startTask = useStartTask();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [reportOf, setReportOf] = useState<string | null>(null);
+  const finishedAlerted = useRef(new Set<string>());
   const projectsRef = useRef(projects);
   useEffect(() => {
     projectsRef.current = projects;
@@ -76,7 +84,11 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
 
   const show = useCallback((alert: Alert) => {
     playSound(SOUND_OF[alert.kind]);
-    setAlerts((current) => [...current.filter(({ id }) => id !== alert.id), alert]);
+    // The meeting is waiting for the owner: its alert goes on top of the others.
+    setAlerts((current) => {
+      const others = current.filter(({ id }) => id !== alert.id);
+      return alert.kind === "meeting" ? [alert, ...others] : [...others, alert];
+    });
     notifySystem(alert).catch((error: unknown) => console.error("could not notify the user", error));
   }, []);
 
@@ -84,6 +96,11 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
     const listening = listen<Task>("task-changed", ({ payload: task }) => {
       const kind = alertKind(task);
       if (!kind) return;
+      // The task is saved again after it ends, and each save would sound the alert once more.
+      if (kind === "finished") {
+        if (finishedAlerted.current.has(task.id)) return;
+        finishedAlerted.current.add(task.id);
+      }
       void (async () => {
         // Read now, so the report does not show what was cached before the task ended.
         const report = await queryClient.fetchQuery({
@@ -94,6 +111,17 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
         const reported = report.find(({ id }) => id === task.id);
         const agentName = reported?.agentName ?? "Um guaxinim";
         const room = projects?.find(({ id }) => id === task.projectId)?.name ?? "um projeto";
+        const meeting =
+          kind === "finished"
+            ? await callCommand<{ meetingId: string; awaitsOwner: boolean } | null>("meeting_of_task", { taskId: task.id })
+            : null;
+        if (meeting) {
+          // The speeches that come before the summary show up in the meeting, with no alert.
+          if (meeting.awaitsOwner) {
+            show(describeMeetingAlert(task, agentName, room, finishMessage(reported?.entries ?? []).text));
+          }
+          return;
+        }
         const alert = describeAlert(kind, task, agentName, room, finishMessage(reported?.entries ?? []), report.length > 1);
         show(alert);
       })().catch((error: unknown) => console.error("could not alert the user", error));
@@ -192,7 +220,8 @@ export function WorkAlerts({ projects, onOpenDocument, onOpenConversation }: Wor
           onAnswer={answer}
           onOpenConversation={(alert) => {
             dismiss(alert.id);
-            onOpenConversation(alert.projectId, alert.agentId);
+            if (alert.kind === "meeting") onOpenMeeting(alert.projectId);
+            else onOpenConversation(alert.projectId, alert.agentId);
           }}
         />
       )}
@@ -215,28 +244,20 @@ interface AlertDialogProps {
 
 /** In the middle of the screen, over a dimmed backdrop: the user switches between alerts by hand. */
 function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenReport, onAnswer, onOpenConversation }: AlertDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [position, setPosition] = useState(0);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   const index = Math.min(position, alerts.length - 1);
   const alert = alerts[index];
   const hasMany = alerts.length > 1;
 
   return (
-    <dialog
-      ref={dialog}
-      className={alert.kind === "stopped" ? "window work-alert-dialog is-error" : "window work-alert-dialog"}
-      aria-label="Avisos"
-      onCancel={(event) => {
-        event.preventDefault();
-        onDismiss(alert.id);
-      }}
+    <Dialog
+      open
+      title={alert.title}
+      className={alert.kind === "meeting" ? "w-[min(35rem,calc(100vw-2.5rem))] shadow-[0_0_0_3px_#f2b84b,0_0_24px_rgb(242_184_75/45%)]!" : "w-[min(35rem,calc(100vw-2.5rem))]"}
+      onClose={() => onDismiss(alert.id)}
     >
       <section role={alert.kind === "stopped" ? "alert" : "status"} className="work-alert">
-        <h2 className="window-title">{alert.title}</h2>
         {alert.message ? (
           <div className="work-alert-message">
             <Markdown text={alert.message} onOpenDocument={onOpenDocument} />
@@ -247,16 +268,17 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
         {alert.choices.length > 0 && (
           <div className="choices" role="group" aria-label="Como seguir">
             {alert.choices.map(({ label, isRecommended }) => (
-              <button
+              <Button
                 key={label}
                 type="button"
-                className={isRecommended ? "button primary" : "button"}
+                variant={isRecommended ? "primary" : "default"}
+                className="inline-flex items-center gap-2 text-left"
                 disabled={isAnswering}
                 onClick={() => onAnswer(alert, label)}
               >
                 {label}
-                {isRecommended && <small>recomendado</small>}
-              </button>
+                {isRecommended && <span className="border-2 border-current px-1.5 text-xs font-bold uppercase">recomendado</span>}
+              </Button>
             ))}
           </div>
         )}
@@ -264,39 +286,39 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
           <ReplyBox key={alert.id} disabled={isAnswering} onSend={(text) => onAnswer(alert, text)} />
         )}
         <footer className="actions">
-          <button type="button" className="button" onClick={() => onOpenConversation(alert)}>
-            Abrir conversa
-          </button>
-          {alert.taskId && (
-            <button type="button" className="button" onClick={() => onOpenReport(alert)}>
+          <Button type="button" onClick={() => onOpenConversation(alert)}>
+            {alert.kind === "meeting" ? "Voltar à reunião" : "Abrir conversa"}
+          </Button>
+          {alert.taskId && alert.kind !== "meeting" && (
+            <Button type="button" onClick={() => onOpenReport(alert)}>
               Ver relatório
-            </button>
+            </Button>
           )}
-          <button type="button" className="button" onClick={() => onDismiss(alert.id)}>
+          <Button type="button" onClick={() => onDismiss(alert.id)}>
             {hasMany ? "Próximo" : "Fechar"}
-          </button>
+          </Button>
         </footer>
         {hasMany && (
           <nav className="work-alert-nav" aria-label="Avisos pendentes">
-            <button type="button" className="button" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
+            <Button type="button" size="sm" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
               ‹
-            </button>
+            </Button>
             <span aria-live="polite">
               {index + 1} de {alerts.length}
             </span>
-            <button
+            <Button
               type="button"
-              className="button"
+              size="sm"
               aria-label="Próximo aviso"
               disabled={index === alerts.length - 1}
               onClick={() => setPosition(index + 1)}
             >
               ›
-            </button>
+            </Button>
           </nav>
         )}
       </section>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -312,7 +334,7 @@ function ReplyBox({ disabled, onSend }: { disabled: boolean; onSend: (text: stri
         if (reply) onSend(reply);
       }}
     >
-      <textarea
+      <Textarea
         aria-label="Sua resposta"
         placeholder="Ou responda com suas palavras…"
         value={text}
@@ -322,9 +344,9 @@ function ReplyBox({ disabled, onSend }: { disabled: boolean; onSend: (text: stri
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit();
         }}
       />
-      <button type="submit" className="button primary" disabled={disabled || !reply}>
+      <Button type="submit" variant="primary" disabled={disabled || !reply}>
         Enviar
-      </button>
+      </Button>
     </form>
   );
 }
@@ -363,6 +385,21 @@ function describeAlert(
     body: `${agentName}: ${shorten(message || task.description)}${decision}`,
     message,
     choices: report.choices,
+  };
+}
+
+function describeMeetingAlert(task: Task, agentName: string, room: string, text: string): Alert {
+  const message = text.trim();
+  return {
+    id: `meeting-${task.id}`,
+    taskId: task.id,
+    projectId: task.projectId,
+    agentId: task.assigneeId,
+    kind: "meeting",
+    title: `Reunião em ${room}: sua vez`,
+    body: `${agentName}: ${shorten(message)} A reunião espera por você.`,
+    message,
+    choices: [],
   };
 }
 
@@ -410,7 +447,7 @@ export async function notifySystem(alert: Pick<Alert, "title" | "body" | "kind">
   if (await window.isFocused()) return;
   const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";
   if (granted) sendNotification({ title: alert.title, body: alert.body });
-  const isUrgent = alert.kind === "stopped" || alert.kind === "paused";
+  const isUrgent = alert.kind === "stopped" || alert.kind === "paused" || alert.kind === "meeting";
   const attention = isUrgent ? UserAttentionType.Critical : UserAttentionType.Informational;
   await window.requestUserAttention(attention);
 }

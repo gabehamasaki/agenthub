@@ -13,9 +13,10 @@ use super::{
         CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DependencyDto,
         DownloadProgressDto, EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto,
         MeetingDto, MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto,
-        NewMemberInput, PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto,
-        ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
-        TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        NewMemberInput, PermissionsDto, PlanLimitDto, PlaybookDto, PluginDto, ProjectBriefDto,
+        ProjectDto, ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto,
+        ReviewCommentDto, TaskDto, TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto,
+        WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -26,8 +27,12 @@ use crate::{
         approvals::{ApprovalAnswer, Approvals},
         commit_changes::{CommitError, CommitScope, commit_changes},
         meetings::Meetings,
-        ports::{ModelCatalog, PlanAccounts},
+        ports::{ModelCatalog, OfficeEvents, PlanAccounts},
         task_runner::TaskRunner,
+    },
+    application::{
+        dag_proposal::{DagProposal, DagProposalRepository, approve_dag, materialize_dag},
+        playbooks::{self, PLAYBOOKS},
     },
     context::memory_hygiene::{
         DEFAULT_BUDGET_BYTES, MAX_BUDGET_BYTES, MIN_BUDGET_BYTES, MemoryPushRepository,
@@ -37,7 +42,7 @@ use crate::{
         agent::AgentId,
         agent_name,
         hiring::Proposal,
-        meeting::MeetingId,
+        meeting::{MeetingId, MeetingTaskKind},
         memory::Memory,
         plugin::Plugin,
         project::ProjectId,
@@ -816,8 +821,9 @@ pub fn list_tasks(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent_id: Uuid,
+    archived: Option<bool>,
 ) -> Result<Vec<TaskDto>, CommandError> {
-    let tasks = database.tasks_of(seat(project_id, agent_id))?;
+    let tasks = database.tasks_shown(seat(project_id, agent_id), archived.unwrap_or(false))?;
     Ok(tasks.iter().map(Into::into).collect())
 }
 
@@ -826,9 +832,10 @@ pub fn list_entries(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent_id: Uuid,
+    archived: Option<bool>,
 ) -> Result<Vec<EntryDto>, CommandError> {
     let seat = seat(project_id, agent_id);
-    let entries = database.entries_of(seat)?;
+    let entries = database.entries_shown(seat, archived.unwrap_or(false))?;
     Ok(entries
         .iter()
         .map(|entry| EntryDto::new(seat, entry))
@@ -1373,7 +1380,34 @@ pub fn list_meetings(
     project_id: Uuid,
 ) -> Result<Vec<MeetingDto>, CommandError> {
     let meetings = database.meetings_of(ProjectId(project_id))?;
-    Ok(meetings.iter().map(Into::into).collect())
+    meetings
+        .iter()
+        .map(|meeting| {
+            let writing = database.is_writing_minutes(meeting.id())?;
+            Ok(MeetingDto::from(meeting).writing_minutes(writing))
+        })
+        .collect()
+}
+
+/// The meeting that a task belongs to and whether the owner is waiting for it: only the CEO's
+/// summary and minutes call for an alert, not the speeches that come before.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingTaskDto {
+    meeting_id: Uuid,
+    awaits_owner: bool,
+}
+
+#[tauri::command(async)]
+pub fn meeting_of_task(
+    database: State<'_, Arc<SqliteDatabase>>,
+    task_id: Uuid,
+) -> Result<Option<MeetingTaskDto>, CommandError> {
+    let meeting = database.meeting_of_task(TaskId(task_id))?;
+    Ok(meeting.map(|(id, kind)| MeetingTaskDto {
+        meeting_id: id.0,
+        awaits_owner: matches!(kind, MeetingTaskKind::Round | MeetingTaskKind::Minutes),
+    }))
 }
 
 #[tauri::command(async)]
@@ -1588,4 +1622,76 @@ fn unix_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs() as i64)
+}
+
+/// The graph of cards that the CEO proposed, waiting for the user.
+#[tauri::command(async)]
+pub fn read_dag_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    project_id: Uuid,
+) -> Result<Option<DagProposal>, CommandError> {
+    Ok(database.dag_proposal_of(ProjectId(project_id))?)
+}
+
+/// Creates the cards of the graph as the user left it (edited or not).
+#[tauri::command(async)]
+pub fn approve_dag_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    app: AppHandle,
+    project_id: Uuid,
+    proposal: DagProposal,
+) -> Result<(), CommandError> {
+    let items = approve_dag(&**database, ProjectId(project_id), None, &proposal)?;
+    let events = TauriEvents(app);
+    for item in &items {
+        events.work_item_changed(item);
+    }
+    events.dag_proposal_changed(ProjectId(project_id));
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn discard_dag_proposal(
+    database: State<'_, Arc<SqliteDatabase>>,
+    app: AppHandle,
+    project_id: Uuid,
+) -> Result<(), CommandError> {
+    database.save_dag_proposal(ProjectId(project_id), None)?;
+    TauriEvents(app).dag_proposal_changed(ProjectId(project_id));
+    Ok(())
+}
+
+/// The built-in playbooks, typed as `/id`.
+#[tauri::command]
+pub fn list_playbooks() -> Vec<PlaybookDto> {
+    PLAYBOOKS.iter().map(Into::into).collect()
+}
+
+/// Creates the cards of a playbook for `subject`, with the waits between them.
+#[tauri::command(async)]
+pub fn run_playbook(
+    database: State<'_, Arc<SqliteDatabase>>,
+    app: AppHandle,
+    project_id: Uuid,
+    playbook_id: String,
+    subject: String,
+) -> Result<(), CommandError> {
+    let playbook = playbooks::find(&playbook_id)
+        .ok_or_else(|| CommandError::unknown_playbook(&playbook_id))?;
+    if subject.trim().is_empty() {
+        return Err(CommandError::blank_playbook_subject());
+    }
+    let proposal = playbook.instantiate(&subject);
+    let items = materialize_dag(
+        &**database,
+        ProjectId(project_id),
+        None,
+        &proposal,
+        Some(playbook.id),
+    )?;
+    let events = TauriEvents(app);
+    for item in &items {
+        events.work_item_changed(item);
+    }
+    Ok(())
 }

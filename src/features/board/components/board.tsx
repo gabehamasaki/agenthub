@@ -1,3 +1,8 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
+import { Select } from "hamasakis-ui/select";
+import { ToggleGroup } from "hamasakis-ui/toggle";
+import { Window } from "hamasakis-ui/window";
 import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { useDependencies, useWorkItems } from "../api/work-items";
@@ -5,6 +10,7 @@ import type { Dependency, Person, WorkItem, WorkItemKind, WorkItemStatus } from 
 import { blockersOf } from "../utils/dependencies";
 import { epicOf, epicProgress, subtaskProgress } from "../utils/hierarchy";
 import { Assignee } from "./assignee";
+import { DagProposalPanel } from "./dag-proposal-panel";
 import { HierarchyView } from "./hierarchy-view";
 import { KIND_LABELS, WorkItemDialog } from "./work-item-dialog";
 
@@ -31,6 +37,8 @@ export function epicStyle(epic: WorkItem): CSSProperties {
 }
 
 const NOBODY = "nobody";
+/** Radix Select cannot hold an empty value, so "everyone" has its own. */
+const ALL = "all";
 
 interface BoardProps {
   projectId: string;
@@ -64,41 +72,43 @@ export function Board({ projectId, people }: BoardProps) {
           <>
           <label className="field">
             Tipo
-            <select value={kind} onChange={(event) => setKind(event.target.value as WorkItemKind | "")}>
-              <option value="">Todos</option>
-              {Object.entries(KIND_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select
+              className="w-44!"
+              value={kind || ALL}
+              onValueChange={(value) => setKind(value === ALL ? "" : (value as WorkItemKind))}
+              options={[
+                { value: ALL, label: "Todos" },
+                ...Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label })),
+              ]}
+            />
           </label>
           <label className="field">
             Responsável
-            <select value={assignee} onChange={(event) => setAssignee(event.target.value)}>
-              <option value="">Todos</option>
-              <option value={NOBODY}>Ninguém</option>
-              {people.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
+            <Select
+              className="w-44!"
+              value={assignee || ALL}
+              onValueChange={(value) => setAssignee(value === ALL ? "" : value)}
+              options={[
+                { value: ALL, label: "Todos" },
+                { value: NOBODY, label: "Ninguém" },
+                ...people.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+            />
           </label>
           </>
         )}
-        <div className="view-switch" role="group" aria-label="Visualização">
-          {VIEWS.map(({ view: value, label }) => (
-            <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="button primary" onClick={() => setOpened("new")}>
+        <ToggleGroup
+          className="ml-auto"
+          options={VIEWS.map(({ view: value, label }) => ({ value, label }))}
+          value={view}
+          onValueChange={(value) => setView(value as View)}
+        />
+        <Button variant="primary" onClick={() => setOpened("new")}>
           Novo card
-        </button>
+        </Button>
       </div>
-      {items.error && <p className="error">{items.error.message}</p>}
+      <DagProposalPanel projectId={projectId} people={people} />
+      {items.error && <Notice variant="error">{items.error.message}</Notice>}
       {items.data?.length === 0 && (
         <p className="board-empty">
           Nenhum card ainda. Crie o primeiro ou peça ao CEO para planejar o trabalho no quadro.
@@ -120,10 +130,7 @@ export function Board({ projectId, people }: BoardProps) {
           {COLUMNS.map(({ status, label }) => {
             const cards = shown.filter((item) => item.status === status);
             return (
-              <section key={status} className="window board-column" aria-label={label}>
-                <h2 className="window-title">
-                  {label} <small>{cards.length}</small>
-                </h2>
+              <Window key={status} title={`${label} · ${cards.length}`} className="board-column" aria-label={label}>
                 <ul>
                   {cards.map((item) => (
                     <li key={item.id}>
@@ -131,7 +138,7 @@ export function Board({ projectId, people }: BoardProps) {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Window>
             );
           })}
         </div>

@@ -1,8 +1,20 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
+import { Slider } from "hamasakis-ui/slider";
+import { Switch } from "hamasakis-ui/switch";
+import { Window } from "hamasakis-ui/window";
 import type { ReactNode } from "react";
 import { playSound, useSoundSettings } from "../../../lib/sounds";
-import { useAppVersion, useAvailableUpdate, useInstallUpdate } from "../../updates/api/updates";
+import {
+  useAppVersion,
+  useAvailableUpdate,
+  useInstallUpdate,
+} from "../../updates/api/updates";
 
-export function GeneralSettings({ themeControl }: { themeControl: ReactNode }) {
+const WINDOW = "shrink-0";
+const ROW = "flex items-center justify-between gap-4";
+
+export function GeneralSettings({ appearance }: { appearance: ReactNode }) {
   const version = useAppVersion();
   const update = useAvailableUpdate();
   const install = useInstallUpdate();
@@ -10,73 +22,76 @@ export function GeneralSettings({ themeControl }: { themeControl: ReactNode }) {
 
   return (
     <div className="settings-general">
-      <section className="window">
-        <h2 className="window-title">Aparência</h2>
-        <div className="setting-row">
-          <span>Tema claro ou escuro</span>
-          {themeControl}
-        </div>
-      </section>
-      <section className="window">
-        <h2 className="window-title">Som</h2>
-        <label className="setting-row">
+      {appearance}
+      <Window title="Som" className={WINDOW}>
+        <label className={ROW}>
           <span>Efeitos sonoros</span>
-          <input
-            type="checkbox"
+          <Switch
             checked={sound.enabled}
-            onChange={({ target }) => setSound({ ...sound, enabled: target.checked })}
+            aria-label="Efeitos sonoros"
+            onCheckedChange={(enabled) => setSound({ ...sound, enabled })}
           />
         </label>
-        <label className="setting-row">
+        <label className={ROW}>
           <span>Volume</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(sound.volume * 100)}
-            disabled={!sound.enabled}
-            aria-label="Volume dos efeitos sonoros"
-            onChange={({ target }) => setSound({ ...sound, volume: Number(target.value) / 100 })}
+          <div
+            className="w-48"
             onPointerUp={() => playSound("sent")}
             onKeyUp={() => playSound("sent")}
-          />
+          >
+            <Slider
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(sound.volume * 100)}
+              disabled={!sound.enabled}
+              aria-label="Volume dos efeitos sonoros"
+              onValueChange={(volume) =>
+                setSound({ ...sound, volume: volume / 100 })
+              }
+            />
+          </div>
         </label>
-      </section>
-      <section className="window">
-        <h2 className="window-title">Atualização</h2>
-        <div className="setting-row">
+      </Window>
+      <Window title="Atualização" className={WINDOW}>
+        <div className={ROW}>
           <span>Versão instalada</span>
           <strong>{version.data ?? "…"}</strong>
         </div>
-        <div className="setting-row">
+        <div className={ROW}>
           {update.data ? (
             <>
               <span>A versão {update.data} está disponível.</span>
-              <button
-                type="button"
-                className="button primary"
+              <Button
+                variant="primary"
                 disabled={install.isPending}
                 onClick={() => install.mutate()}
               >
-                {install.isPending ? `Instalando a ${update.data}…` : "Atualizar agora"}
-              </button>
+                {install.isPending
+                  ? `Instalando a ${update.data}…`
+                  : "Atualizar agora"}
+              </Button>
             </>
           ) : (
             <>
-              <span>{update.isFetching ? "Procurando uma versão nova…" : "Você está na versão mais recente."}</span>
-              <button type="button" className="button" disabled={update.isFetching} onClick={() => update.refetch()}>
+              <span>
+                {update.isFetching
+                  ? "Procurando uma versão nova…"
+                  : "Você está na versão mais recente."}
+              </span>
+              <Button
+                disabled={update.isFetching}
+                onClick={() => update.refetch()}
+              >
                 Procurar agora
-              </button>
+              </Button>
             </>
           )}
         </div>
         {install.error && (
-          <p className="error" role="alert">
-            {install.error.message}
-          </p>
+          <Notice variant="error">{install.error.message}</Notice>
         )}
-      </section>
+      </Window>
     </div>
   );
 }

@@ -1,9 +1,11 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
 import { ProviderIcon } from "../../../components/provider-icon";
 import { hasErrorCode } from "../../../lib/tauri";
 import { usePlanLimits, useReadLimitsFresh } from "../api/plans";
 import type { PlanLimit, PlanProvider } from "../types/plan";
 import { remainingPercent } from "../utils/remaining";
-import { Meter } from "./meter";
+import { BlockMeter } from "hamasakis-ui/meter";
 import { PlanLogin } from "./plan-login";
 
 const WINDOW_LABELS = { fiveHours: "5 horas", weekly: "Semanal" };
@@ -31,17 +33,18 @@ export function PlanUsage({ provider, name }: { provider: PlanProvider; name: st
         {limits.dataUpdatedAt > 0 && !limits.error && (
           <small>Lido às {new Date(limits.dataUpdatedAt).toLocaleTimeString("pt-BR")}</small>
         )}
-        <button
+        <Button
           type="button"
-          className="refresh"
+          size="sm"
+          variant="ghost"
           disabled={limits.isFetching || readFresh.isPending}
           onClick={() => readFresh.mutate()}
         >
           {limits.isFetching || readFresh.isPending ? "Lendo…" : "Ler de novo"}
-        </button>
+        </Button>
       </header>
-      {limits.error && <p className="error">{limits.error.message}</p>}
-      {readFresh.error && <p className="error">{readFresh.error.message}</p>}
+      {limits.error && <Notice variant="error">{limits.error.message}</Notice>}
+      {readFresh.error && <Notice variant="error">{readFresh.error.message}</Notice>}
       {isLoggedOut && <PlanLogin provider={provider} />}
       {limits.data?.length === 0 && <p>A CLI não informou nenhum limite para esta conta.</p>}
       {!limits.error &&
@@ -63,7 +66,7 @@ function LimitBar({ limit }: { limit: PlanLimit }) {
     <div className="limit" data-spent={percent === 0}>
       <span>{WINDOW_LABELS[limit.window]}</span>
       <span className="share">{percent}% livre</span>
-      <Meter percent={percent} label={`${percent}% livre`} />
+      <BlockMeter className="col-span-full [&>i]:flex-1" percent={percent} label={`${percent}% livre`} />
       {limit.resetsAt && <small>{describeReset(limit.resetsAt)}</small>}
     </div>
   );

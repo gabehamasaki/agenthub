@@ -12,6 +12,7 @@ use agenthub_lib::{
         create_project::create_project,
         describe_project::describe_project,
         hub::Delegation,
+        meetings::{Meetings, MeetingsError},
         ports::{
             AgentActivity, AgentRuntime, LiveAgent, OfficeEvents, PermissionKind, PermissionOption,
             PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
@@ -32,15 +33,16 @@ use agenthub_lib::{
         conversation::{
             Entry, EntryContent, FileChange, PlanStep, StepStatus, ToolKind, ToolStatus,
         },
+        meeting::{MeetingId, MeetingTaskKind, Speaker},
         memory::{Memory, MemoryPush},
         project::{Permissions, Project, ProjectId},
         repositories::{
-            ChatRepository, ConversationRepository, MemoryRepository, TaskRepository,
-            WorkItemRepository,
+            ChatRepository, ConversationRepository, MeetingRepository, MemoryRepository,
+            TaskRepository, WorkItemRepository,
         },
         seat::Seat,
         task::{Task, TaskFailure, TaskId, TaskStatus},
-        work_item::{WorkItem, WorkItemKind, WorkItemStatus},
+        work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
     infrastructure::sqlite::SqliteDatabase,
 };
@@ -379,6 +381,19 @@ impl Office {
     fn assign(&self, agent: &Agent, prompt: &str) -> TaskId {
         self.runner
             .assign_task(self.seat(agent), prompt)
+            .unwrap()
+            .id()
+    }
+
+    fn card(&self) -> WorkItemId {
+        let draft = WorkItemDraft {
+            kind: WorkItemKind::Task,
+            title: "Task".into(),
+            description: String::new(),
+            parent_id: None,
+            assignee_id: None,
+        };
+        create_work_item(&*self.db, self.project.id(), None, draft)
             .unwrap()
             .id()
     }
@@ -1115,18 +1130,20 @@ async fn the_ceo_passes_a_task_on_and_reads_the_result() {
     office
         .until("the CEO starts", || !office.prompts().is_empty())
         .await;
-    let stranger =
-        office
-            .runner
-            .delegate_task(office.seat(&office.zeca), office.duda.id(), "x", None);
+    let stranger = office.runner.delegate_task(
+        office.seat(&office.zeca),
+        office.duda.id(),
+        "x",
+        Some(office.card()),
+    );
     assert!(matches!(stranger, Err(TaskRunnerError::NotWorking)));
     office
         .runner
-        .delegate_task(seat, office.zeca.id(), "test it", None)
+        .delegate_task(seat, office.zeca.id(), "test it", Some(office.card()))
         .unwrap();
     office
         .runner
-        .delegate_task(seat, office.duda.id(), "crash", None)
+        .delegate_task(seat, office.duda.id(), "crash", Some(office.card()))
         .unwrap();
     office.runtime.gate.add_permits(1);
     office
@@ -1342,7 +1359,12 @@ async fn cancelling_a_task_cancels_what_was_passed_on() {
         .await;
     office
         .runner
-        .delegate_task(office.seat(&ceo), office.zeca.id(), "ask", None)
+        .delegate_task(
+            office.seat(&ceo),
+            office.zeca.id(),
+            "ask",
+            Some(office.card()),
+        )
         .unwrap();
     office.runtime.gate.add_permits(1);
     office
@@ -1539,6 +1561,25 @@ async fn an_idle_agent_with_a_heavy_chat_swaps_it_for_a_note() {
 }
 
 #[tokio::test]
+async fn renewing_an_idle_chat_empties_it_and_keeps_the_old_one_as_history() {
+    let office = Office::open();
+    let seat = office.seat(&office.zeca);
+    let task = office.assign(&office.zeca, "half full chat");
+    office.until_idle().await;
+    assert_eq!(office.runner.renew_idle_chats(None).await.unwrap(), 1);
+
+    assert!(office.db.tasks_shown(seat, false).unwrap().is_empty());
+    assert!(office.db.entries_shown(seat, false).unwrap().is_empty());
+    let history = office.db.tasks_shown(seat, true).unwrap();
+    assert_eq!(
+        history.iter().map(|task| task.id()).collect::<Vec<_>>(),
+        [task]
+    );
+    assert!(!office.db.entries_shown(seat, true).unwrap().is_empty());
+    assert!(office.db.latest_handoff(seat).unwrap().is_some());
+}
+
+#[tokio::test]
 async fn a_chat_that_is_not_heavy_is_kept_when_idle() {
     let office = Office::open();
     office.assign(&office.zeca, "plan");
@@ -1635,4 +1676,77 @@ async fn renewing_one_agent_says_when_it_is_not_idle() {
             .await
             .unwrap()
     );
+}
+
+#[tokio::test]
+async fn directors_speak_one_at_a_time_and_see_what_came_before() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Cacau".into(), Provider::Claude, None).unwrap();
+    let meetings = Meetings {
+        store: &*office.db,
+        tasks: &office.runner,
+    };
+    let participants = vec![ceo.id(), office.zeca.id(), office.duda.id()];
+    let meeting = meetings
+        .open(office.project.id(), "Combate", participants)
+        .unwrap();
+    meetings
+        .owner_says(meeting.id(), "Como é o combate?")
+        .unwrap();
+
+    let id: MeetingId = meeting.id();
+    office
+        .until("the round is closed", || {
+            office.db.find_meeting(id).unwrap().unwrap().round() == 2
+        })
+        .await;
+
+    let said = office.db.meeting_messages_of(id).unwrap();
+    let speakers: Vec<Speaker> = said.iter().map(|message| message.speaker).collect();
+    assert_eq!(
+        speakers,
+        [
+            Speaker::Owner,
+            Speaker::Agent(office.zeca.id()),
+            Speaker::Agent(office.duda.id()),
+            Speaker::Agent(ceo.id())
+        ]
+    );
+    let prompts = office.prompts();
+    let duda_turn = prompts
+        .iter()
+        .find(|prompt| prompt.contains("sua vez de falar") && prompt.contains("Duda"))
+        .unwrap();
+    assert!(duda_turn.contains("Zeca (Dev): Vou testar."));
+}
+
+#[tokio::test]
+async fn the_minutes_cannot_be_asked_again_while_they_are_being_written() {
+    let office = Office::open();
+    let ceo = create_ceo(&*office.db, "Cacau".into(), Provider::Claude, None).unwrap();
+    let meetings = Meetings {
+        store: &*office.db,
+        tasks: &office.runner,
+    };
+    let meeting = meetings
+        .open(office.project.id(), "Combate", vec![ceo.id()])
+        .unwrap();
+    let writing = office
+        .runner
+        .assign_task(Seat::of(&ceo, &office.project), "wait")
+        .unwrap();
+    office
+        .db
+        .link_meeting_task(meeting.id(), writing.id(), MeetingTaskKind::Minutes)
+        .unwrap();
+
+    assert!(office.db.is_writing_minutes(meeting.id()).unwrap());
+    assert!(matches!(
+        meetings.request_minutes(meeting.id()),
+        Err(MeetingsError::MinutesInProgress)
+    ));
+
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+    assert!(!office.db.is_writing_minutes(meeting.id()).unwrap());
 }

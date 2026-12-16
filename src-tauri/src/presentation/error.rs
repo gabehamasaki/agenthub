@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use crate::{
+    application::dag_proposal::DagError,
     application::{
         change_team::ChangeTeamError,
         cli_extensions::CliExtensionsError,
@@ -96,6 +97,14 @@ impl CommandError {
         )
     }
 
+    pub fn blank_playbook_subject() -> Self {
+        Self::new("blankPlaybookSubject", &"say what the playbook is about")
+    }
+
+    pub fn unknown_playbook(id: &str) -> Self {
+        Self::new("unknownPlaybook", &format!("no playbook named {id}"))
+    }
+
     pub fn agent_not_found() -> Self {
         Self::new("agentNotFound", &"agent not found")
     }
@@ -184,6 +193,17 @@ impl From<AddDependencyError> for CommandError {
                 Self::new("dependencyCycle", &error)
             }
             AddDependencyError::Storage(error) => error.into(),
+        }
+    }
+}
+
+impl From<DagError> for CommandError {
+    fn from(error: DagError) -> Self {
+        match error {
+            DagError::Storage(error) => error.into(),
+            DagError::Card(error) => error.into(),
+            DagError::BlankKeyOrTitle => Self::new("blankDagTitle", &error),
+            error => Self::new("invalidDagProposal", &error),
         }
     }
 }
@@ -307,6 +327,7 @@ impl From<TaskRunnerError> for CommandError {
             TaskRunnerError::Busy => "agentBusy",
             TaskRunnerError::NotWorking
             | TaskRunnerError::NotSubordinate
+            | TaskRunnerError::CardRequired
             | TaskRunnerError::TooManyDelegations => "delegationRefused",
             TaskRunnerError::NoCommitMessage => "noCommitMessage",
             TaskRunnerError::Runtime(error) => return error.into(),
@@ -459,6 +480,8 @@ impl From<MeetingsError> for CommandError {
             MeetingsError::MeetingNotFound => "meetingNotFound",
             MeetingsError::ProjectNotFound => "projectNotFound",
             MeetingsError::NoCeo => "noCeo",
+            MeetingsError::MinutesInProgress => "minutesInProgress",
+            MeetingsError::AgentNotFound => "agentNotFound",
             MeetingsError::BlankMessage => "blankMessage",
             MeetingsError::Invalid(MeetingError::BlankTopic) => "blankMeetingTopic",
             MeetingsError::Invalid(MeetingError::NoParticipants) => "noMeetingParticipants",

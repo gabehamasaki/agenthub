@@ -51,6 +51,10 @@ const MESSAGES: Record<string, string> = {
   protectedFiles: "Esse commit mexe em arquivos protegidos pelo projeto. Desmarque-os e tente de novo.",
   selfDependency: "Um card não pode esperar por ele mesmo.",
   dependencyCycle: "Essa dependência faria os cards esperarem uns pelos outros.",
+  invalidDagProposal: "O grafo de cards tem um problema (chave ou dependência repetida, dependência que não existe ou ciclo).",
+  blankDagTitle: "Dê um título a todos os cards.",
+  blankPlaybookSubject: "Diga sobre o quê é o playbook.",
+  unknownPlaybook: "Esse playbook não existe.",
   runNotFound: "Essa execução não existe mais.",
   runWrongStatus: "Essa execução não está num estado que permita isso.",
   invalidAutonomyMode: "Esse modo de autonomia não existe.",
@@ -89,6 +93,7 @@ const MESSAGES: Record<string, string> = {
   blankMessage: "Escreva a mensagem.",
   blankMeetingTopic: "Diga a pauta da reunião.",
   noMeetingParticipants: "Chame pelo menos uma pessoa para a reunião.",
+  minutesInProgress: "A ata já está sendo escrita. Aguarde o CEO terminar.",
   noMinutesToApprove: "Ainda não há ata para aprovar. Peça a ata primeiro.",
   loginRejected: "O código está incompleto ou não foi aceito. Clique em Entrar para gerar outro link.",
 };

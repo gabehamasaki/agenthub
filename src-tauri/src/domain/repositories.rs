@@ -54,6 +54,9 @@ pub trait TaskRepository {
     fn find_task(&self, id: TaskId) -> Result<Option<Task>, RepositoryError>;
     /// Oldest first.
     fn tasks_of(&self, seat: Seat) -> Result<Vec<Task>, RepositoryError>;
+    /// Oldest first. The tasks of the chat on screen, or, when `archived`, those of the chats
+    /// the agent already left behind.
+    fn tasks_shown(&self, seat: Seat, archived: bool) -> Result<Vec<Task>, RepositoryError>;
     /// The agent's queued tasks in every project, oldest first.
     fn queued_tasks_of(&self, agent_id: AgentId) -> Result<Vec<Task>, RepositoryError>;
     /// Oldest first.
@@ -66,6 +69,8 @@ pub trait ConversationRepository {
     fn save_entry(&self, entry: &Entry) -> Result<(), RepositoryError>;
     /// Entries of every task of the seat, oldest first.
     fn entries_of(&self, seat: Seat) -> Result<Vec<Entry>, RepositoryError>;
+    /// Like `entries_of`, for the chat on screen or, when `archived`, the chats left behind.
+    fn entries_shown(&self, seat: Seat, archived: bool) -> Result<Vec<Entry>, RepositoryError>;
     fn latest_handoff(&self, seat: Seat) -> Result<Option<String>, RepositoryError>;
 }
 
@@ -76,6 +81,8 @@ pub trait ChatRepository {
     /// Chats the agents will continue, which excludes those from a CLI they no longer use.
     fn current_chats(&self) -> Result<Vec<Chat>, RepositoryError>;
     fn delete_chat(&self, seat: Seat) -> Result<(), RepositoryError>;
+    /// Moves what was said until now to the history, so that the chat on screen starts empty.
+    fn archive_chat(&self, seat: Seat) -> Result<(), RepositoryError>;
     /// Drops the chat and hides everything said until now, so the agent starts from nothing.
     fn clear_history(&self, seat: Seat) -> Result<(), RepositoryError>;
 }
@@ -219,6 +226,16 @@ pub trait MeetingRepository {
         &self,
         task_id: TaskId,
     ) -> Result<Option<(MeetingId, MeetingTaskKind)>, RepositoryError>;
+    /// Whether the CEO is still writing the minutes: a task for them that has not ended.
+    fn is_writing_minutes(&self, id: MeetingId) -> Result<bool, RepositoryError>;
+    /// Who speaks in the round, in order, as the CEO chose.
+    fn save_speaking_order(
+        &self,
+        id: MeetingId,
+        round: u32,
+        order: &[AgentId],
+    ) -> Result<(), RepositoryError>;
+    fn speaking_order(&self, id: MeetingId, round: u32) -> Result<Vec<AgentId>, RepositoryError>;
 }
 
 pub trait UsageRepository {

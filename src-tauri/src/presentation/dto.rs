@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
+    application::playbooks::Playbook,
     application::{
         approvals::ApprovalRequest,
         cli_extensions::{CliExtension, CliExtensions, ExtensionKind, ExtensionOrigin},
@@ -1503,7 +1504,16 @@ pub struct MeetingDto {
     round: u32,
     /// A draft while the meeting is open, the approved ones once it is closed.
     minutes: Option<String>,
+    /// The CEO is still writing the minutes.
+    writing_minutes: bool,
     participant_ids: Vec<Uuid>,
+}
+
+impl MeetingDto {
+    pub fn writing_minutes(mut self, writing: bool) -> Self {
+        self.writing_minutes = writing;
+        self
+    }
 }
 
 impl From<&Meeting> for MeetingDto {
@@ -1515,6 +1525,7 @@ impl From<&Meeting> for MeetingDto {
             is_open: meeting.status() == MeetingStatus::Open,
             round: meeting.round(),
             minutes: meeting.minutes().map(str::to_owned),
+            writing_minutes: false,
             participant_ids: meeting.participants().iter().map(|id| id.0).collect(),
         }
     }
@@ -1592,6 +1603,24 @@ impl From<Dependency> for DependencyDto {
         Self {
             item_id: dependency.item.0,
             depends_on_id: dependency.depends_on.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybookDto {
+    id: &'static str,
+    title: &'static str,
+    steps: usize,
+}
+
+impl From<&Playbook> for PlaybookDto {
+    fn from(playbook: &Playbook) -> Self {
+        Self {
+            id: playbook.id,
+            title: playbook.title,
+            steps: playbook.steps.len(),
         }
     }
 }

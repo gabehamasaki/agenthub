@@ -184,6 +184,9 @@ pub trait WorkflowSettings {
     /// `Supervised` unless the card says otherwise.
     fn autonomy_of(&self, item: WorkItemId) -> Result<AutonomyMode, RepositoryError>;
     fn set_autonomy(&self, item: WorkItemId, mode: AutonomyMode) -> Result<(), RepositoryError>;
+    /// Marks a card as one of the cards a playbook created.
+    fn set_playbook_id(&self, item: WorkItemId, playbook_id: &str) -> Result<(), RepositoryError>;
+    fn playbook_of(&self, item: WorkItemId) -> Result<Option<String>, RepositoryError>;
     /// Off unless the user turned it on.
     fn auto_merge_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError>;
     fn set_auto_merge_enabled(

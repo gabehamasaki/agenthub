@@ -182,10 +182,14 @@ pub trait OfficeEvents: Send + Sync + 'static {
     fn agent_changed(&self, agent: &LiveAgent);
     /// `None` when the seat has no chat or the new one was not measured yet.
     fn context_changed(&self, seat: Seat, context: Option<ContextUsage>);
+    /// The chat on screen was moved to the history and started empty.
+    fn chat_archived(&self, _seat: Seat) {}
     /// Live, while a turn runs; nothing of it is stored.
     fn session_cost_changed(&self, seat: Seat, cost_micros: u64);
     fn project_changed(&self, project: &Project);
     fn proposal_changed(&self, project_id: ProjectId);
+    /// The CEO proposed a graph of cards, or it was approved or discarded.
+    fn dag_proposal_changed(&self, _project_id: ProjectId) {}
     fn work_item_changed(&self, item: &WorkItem);
     fn attachment_changed(&self, attachment: &Attachment);
     fn comment_added(&self, comment: &Comment);

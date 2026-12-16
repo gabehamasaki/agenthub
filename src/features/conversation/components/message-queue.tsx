@@ -1,4 +1,5 @@
-import { PixelIcon } from "../../../components/pixel-icon";
+import { Queue } from "hamasakis-ui/chat/queue";
+import { Notice } from "hamasakis-ui/notice";
 import { useCancelTask, useSendTaskNow } from "../api/conversation";
 import type { Task } from "../types/conversation";
 
@@ -19,51 +20,22 @@ export function MessageQueue({ messages, nameOf, onEdit }: MessageQueueProps) {
   if (messages.length === 0) return null;
 
   return (
-    <section className="message-queue" aria-label="Mensagens na fila">
-      <small>Na fila: o agente lê depois de terminar o que está fazendo</small>
-      <ul>
-        {messages.map((message) => (
-          <li key={message.id}>
-            <p title={message.description}>
-              {message.delegatorId !== null && <strong>Pedido de {nameOf(message.delegatorId)}: </strong>}
-              {message.description}
-            </p>
-            <button
-              type="button"
-              className="button quiet"
-              disabled={sendNow.isPending}
-              onClick={() => sendNow.mutate(message.id)}
-            >
-              Enviar agora
-            </button>
-            {message.delegatorId === null && (
-              <button
-                type="button"
-                className="button quiet"
-                disabled={cancelTask.isPending}
-                onClick={() => cancelTask.mutate(message.id, { onSuccess: () => onEdit(message.description) })}
-              >
-                Editar
-              </button>
-            )}
-            <button
-              type="button"
-              className="button quiet"
-              aria-label="Apagar mensagem"
-              title="Apagar mensagem"
-              disabled={cancelTask.isPending}
-              onClick={() => cancelTask.mutate(message.id)}
-            >
-              <PixelIcon name="stop" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
-      )}
-    </section>
+    <div className="flex-none border-t-[3px] border-line bg-window p-2">
+      <Queue
+        items={messages.map(({ id, description, delegatorId }) => ({
+          id,
+          text: description,
+          label: delegatorId === null ? undefined : `Pedido de ${nameOf(delegatorId)}:`,
+          editable: delegatorId === null,
+        }))}
+        onSendNow={(id) => sendNow.mutate(id)}
+        onEdit={(id) => {
+          const message = messages.find((queued) => queued.id === id);
+          if (message) cancelTask.mutate(id, { onSuccess: () => onEdit(message.description) });
+        }}
+        onRemove={(id) => cancelTask.mutate(id)}
+      />
+      {error && <Notice variant="error">{error.message}</Notice>}
+    </div>
   );
 }

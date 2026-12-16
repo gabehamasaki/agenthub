@@ -67,3 +67,26 @@ export interface Dependency {
   itemId: string;
   dependsOnId: string;
 }
+
+/** One card of the graph that the CEO proposes. `key` is how the others name it. */
+export interface DagNode {
+  key: string;
+  kind: "epic" | "story" | "task" | "bug";
+  title: string;
+  description: string;
+  assigneeId: string | null;
+  /** Keys of the cards that must be done first. */
+  dependsOn: string[];
+  autonomy: "ask" | "plan" | "supervised" | "autonomous" | null;
+}
+
+export interface DagProposal {
+  nodes: DagNode[];
+}
+
+/** A ready-made chain of cards, such as `bugfix`. */
+export interface Playbook {
+  id: string;
+  title: string;
+  steps: number;
+}

@@ -1,6 +1,10 @@
+import { Dialog } from "hamasakis-ui/dialog";
+import { Button } from "hamasakis-ui/button";
+import { Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Markdown } from "../components/markdown";
 import { ImageStrip } from "../features/conversation/components/image-strip";
 import { baseName } from "../features/conversation/utils/attachments";
@@ -72,13 +76,9 @@ interface ApprovalDialogProps {
 }
 
 function ApprovalDialog({ request, agentName, pending, onOpenDocument, onAnswered }: ApprovalDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [comment, setComment] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   const images = request.files.filter(isImagePath);
   const others = request.files.filter((path) => !isImagePath(path));
@@ -96,15 +96,9 @@ function ApprovalDialog({ request, agentName, pending, onOpenDocument, onAnswere
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="window work-alert-dialog approval-dialog"
-      aria-label="Pedido de aprovação"
-      // Closing without answering would leave the agent waiting with nothing on screen.
-      onCancel={(event) => event.preventDefault()}
-    >
+    // Closing without answering would leave the agent waiting with nothing on screen.
+    <Dialog open title={request.title} className="approval-dialog w-[min(35rem,calc(100vw-2.5rem))]" onClose={() => {}}>
       <section role="status" className="work-alert">
-        <h2 className="window-title">{request.title}</h2>
         <p className="approval-from">
           {agentName} pede sua aprovação{pending > 1 ? ` (mais ${pending - 1} na fila)` : ""}
         </p>
@@ -118,15 +112,15 @@ function ApprovalDialog({ request, agentName, pending, onOpenDocument, onAnswere
           <ul className="approval-files" aria-label="Arquivos">
             {others.map((path) => (
               <li key={path}>
-                <button type="button" className="button" title={path} onClick={() => onOpenDocument(path)}>
+                <Button type="button" size="sm" title={path} onClick={() => onOpenDocument(path)}>
                   {baseName(path)}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         )}
         <div className="approval-comment">
-          <textarea
+          <Textarea
             aria-label="Comentário"
             placeholder="Algum comentário, ideia ou melhoria? (opcional)"
             value={comment}
@@ -134,16 +128,16 @@ function ApprovalDialog({ request, agentName, pending, onOpenDocument, onAnswere
             onChange={(event) => setComment(event.target.value)}
           />
         </div>
-        {failure && <p role="alert">Não deu para enviar: {failure}</p>}
+        {failure && <Notice variant="error">Não deu para enviar: {failure}</Notice>}
         <footer className="actions">
-          <button type="button" className="button primary" disabled={isSending} onClick={() => void answer(true)}>
+          <Button type="button" variant="primary" disabled={isSending} onClick={() => void answer(true)}>
             Aprovar
-          </button>
-          <button type="button" className="button" disabled={isSending} onClick={() => void answer(false)}>
+          </Button>
+          <Button type="button" disabled={isSending} onClick={() => void answer(false)}>
             Não aprovar
-          </button>
+          </Button>
         </footer>
       </section>
-    </dialog>
+    </Dialog>
   );
 }

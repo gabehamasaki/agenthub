@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import { usePlanAccess } from "../features/plans/api/plans";
 import { PlanConnection } from "../features/plans/components/plan-connection";
@@ -25,8 +28,7 @@ export function OfficeSetup({ onDone }: { onDone: () => void }) {
         }}
       />
       {/* The login has its own form, and forms cannot be nested. */}
-      <div className="window form office-setup">
-        <h1 className="window-title">Preparar o escritório</h1>
+      <Window title="Preparar o escritório" className="office-setup">
         <p>
           Os guaxinins trabalham com o seu plano. Conecte o que você usa: um já basta, e dá para conectar o
           outro depois, em Planos.
@@ -41,21 +43,17 @@ export function OfficeSetup({ onDone }: { onDone: () => void }) {
           Eles também podem ouvir você e falar com você. Tudo roda nesta máquina, e o download continua
           enquanto você cria o CEO.
         </p>
-        {missing.error && (
-          <p className="error" role="alert">
-            {missing.error.message}
-          </p>
-        )}
+        {missing.error && <Notice variant="error">{missing.error.message}</Notice>}
         {missing.data && <VoiceChoice missing={missing.data} value={choice} onChange={setChoice} />}
-        <button type="submit" form="office-setup" className="button primary" disabled={!hasPlan || missing.isPending}>
+        <Button type="submit" form="office-setup" variant="primary" disabled={!hasPlan || missing.isPending}>
           {total > 0 ? `Baixar ${total} MB e continuar` : "Continuar"}
-        </button>
-        <small>
+        </Button>
+        <small className="text-soft">
           {hasPlan
             ? "Sem as vozes agora, dá para baixar depois, nos botões Ditar e Ouvir."
             : "Conecte pelo menos um plano para continuar."}
         </small>
-      </div>
+      </Window>
     </main>
   );
 }

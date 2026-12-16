@@ -95,7 +95,7 @@ pub fn edit_work_item(
     Ok(item)
 }
 
-fn check_assignee(
+pub(crate) fn check_assignee(
     agents: &impl AgentRepository,
     project: &Project,
     assignee_id: Option<AgentId>,

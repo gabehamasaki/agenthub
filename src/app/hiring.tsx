@@ -1,4 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import { useTeamProposal } from "../features/agents/api/team-proposal";
 import { TeamReview } from "../features/agents/components/team-review";
@@ -53,14 +57,14 @@ export function Hiring({ project, ceo, team, isCeoWorking, isOffered, onAsked }:
           }
           onHired={() => void refreshProjects()}
         />
-        {assignTask.error && <p className="error">{assignTask.error.message}</p>}
+        {assignTask.error && <Notice variant="error">{assignTask.error.message}</Notice>}
       </>
     );
   }
   if (!isOffered || isCeoWorking) return null;
   const hasFiles = (files.data?.length ?? 0) > 0;
   return (
-    <section className="form onboarding" aria-label="Montar o time">
+    <Window className="onboarding" aria-label="Montar o time">
       <p>
         {hasFiles
           ? `A pasta já tem arquivos. ${ceo.name} pode lê-los, descrever o projeto e propor um time.`
@@ -68,52 +72,45 @@ export function Hiring({ project, ceo, team, isCeoWorking, isOffered, onAsked }:
         Ninguém é contratado sem a sua aprovação, e o trabalho de {ceo.name} gasta tokens do seu
         plano.
       </p>
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
-      )}
-      <div className="actions">
+      {error && <Notice variant="error">{error.message}</Notice>}
+      <div className="flex flex-wrap gap-2">
         {hasFiles && (
-          <button
+          <Button
             type="button"
-            className="button primary"
+            variant="primary"
             disabled={assignTask.isPending}
             onClick={() => ask("Conheça este projeto e proponha o time dele. Use a skill onboarding.")}
           >
             Analisar o projeto
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
-          className={hasFiles ? "button" : "button primary"}
+          variant={hasFiles ? "default" : "primary"}
           disabled={assignTask.isPending || files.isPending}
           onClick={() => ask("Quero montar o time deste projeto. Use a skill interview e me entreviste.")}
         >
           Conversar com {ceo.name}
-        </button>
+        </Button>
       </div>
-      <form
-        className="form"
+      <Form
         onSubmit={(event) => {
           event.preventDefault();
           ask(`Conheça este projeto e proponha o time dele. Use a skill onboarding. O que eu quero: ${wish.trim()}`);
         }}
       >
-        <label>
-          Ou explique você mesmo
-          <textarea
+        <Field label="Ou explique você mesmo" hint={`${ceo.name} usa o seu texto e confere a pasta antes de propor o time.`}>
+          <Textarea
             rows={3}
             value={wish}
             onChange={(event) => setWish(event.target.value)}
             placeholder="Um jogo de plataforma em Godot, com fases curtas e pixel art."
           />
-          <small>{ceo.name} usa o seu texto e confere a pasta antes de propor o time.</small>
-        </label>
-        <button type="submit" className="button" disabled={assignTask.isPending || wish.trim() === ""}>
+        </Field>
+        <Button type="submit" className="self-start" disabled={assignTask.isPending || wish.trim() === ""}>
           Enviar a {ceo.name}
-        </button>
-      </form>
-    </section>
+        </Button>
+      </Form>
+    </Window>
   );
 }

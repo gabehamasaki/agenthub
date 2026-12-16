@@ -1,3 +1,4 @@
+import { Window } from "hamasakis-ui/window";
 import { useCallback, useState } from "react";
 import { useCeo } from "../features/agents/api/ceo";
 import { useLiveAgents } from "../features/agents/api/live-agents";
@@ -35,10 +36,12 @@ import { ReviewScreen } from "./review-screen";
 import { OfficeSetup } from "./office-setup";
 import { ReadmeRequest } from "./readme-request";
 import { type TeamPage, TeamView } from "./team-view";
+import { AppearanceSettings } from "./appearance-settings";
 import { ThemeToggle } from "./theme-toggle";
 import { PluginDetectionNotice } from "../features/plugins/components/plugin-detection-notice";
 import { RecoveryNotice } from "./recovery-notice";
 import { ApprovalRequests } from "./approval-requests";
+import { CommandPalette } from "./command-palette";
 import { WorkAlerts } from "./work-alerts";
 
 type ProjectPage = TeamPage | "board" | "meeting" | "review" | "documents" | "extensions" | "knowledge";
@@ -137,6 +140,11 @@ export function App() {
     setPanel(agentId);
   }
 
+  function openMeeting(projectId: string) {
+    setPage("meeting");
+    choose(projectId);
+  }
+
   function open(created: Project) {
     setIsAdding(false);
     choose(created.id);
@@ -208,7 +216,7 @@ export function App() {
           <SettingsPage
             tab={settingsTab}
             onTabChange={setSettingsTab}
-            themeControl={<ThemeToggle />}
+            appearance={<AppearanceSettings />}
             promptDrafts={promptDrafts}
             onPromptDraftsChange={setPromptDrafts}
           />
@@ -265,18 +273,25 @@ export function App() {
         )}
         {projects.data?.length === 0 && page !== "settings" && (
           <main className="stage-scroll">
-            <section className="window welcome">
-              <h1 className="window-title">Abra sua primeira sala</h1>
+            <Window title="Abra sua primeira sala" className="welcome">
               <p>Cada projeto é uma pasta sua e vira uma sala, onde {ceo.data?.name ?? "o CEO"} já espera.</p>
               <ProjectForm onCreated={open} />
-            </section>
+            </Window>
           </main>
         )}
       </div>
       <RecoveryNotice />
       {project && <PluginDetectionNotice key={project.id} projectId={project.id} />}
+      <CommandPalette
+          projectId={project?.id}
+          teamId={project?.teamId}
+          ceo={founder}
+          pages={PAGES}
+          onGo={(pageId) => setPage(pageId as ProjectPage)}
+          onTalkTo={talkTo}
+        />
       <ApprovalRequests onOpenDocument={openDocument} />
-      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} />
+      <WorkAlerts projects={projects.data} onOpenDocument={openDocument} onOpenConversation={openConversation} onOpenMeeting={openMeeting} />
       {isAdding && <NewProjectDialog onCreated={open} onClose={() => setIsAdding(false)} />}
     </div>
   );

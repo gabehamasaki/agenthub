@@ -1,5 +1,8 @@
 O dono quer encerrar a reunião de planejamento. Pauta: {topic}.
 
+O que foi dito até aqui (as falas do dono e o resumo de cada rodada):
+{transcript}
+
 Escreva a ata para ele aprovar, sem delegar nada nem criar cards agora. Use só o que foi dito nas rodadas, sem inventar decisões:
 - Decisões: o que ficou combinado, uma linha cada.
 - Pendências: o que ainda divide o time ou falta o dono decidir.
