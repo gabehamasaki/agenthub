@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { useAttachDocument, useAttachments } from "../api/work-items";
 
@@ -16,7 +19,7 @@ export function Attachments({ workItemId, people }: AttachmentsProps) {
   return (
     <section className="attachments" aria-label="Anexos">
       <h3>Anexos {documents.length > 0 && <small>{documents.length}</small>}</h3>
-      {attachments.error && <p className="error">{attachments.error.message}</p>}
+      {attachments.error && <Notice variant="error">{attachments.error.message}</Notice>}
       {documents.length === 0 && <p className="board-empty">Nenhum documento anexado, como um PRD ou um TDD.</p>}
       {documents.map((document) => (
         <details key={document.id} className="attachment">
@@ -27,8 +30,7 @@ export function Attachments({ workItemId, people }: AttachmentsProps) {
           <pre>{document.content}</pre>
         </details>
       ))}
-      <form
-        className="form"
+      <Form
         onSubmit={(event) => {
           event.preventDefault();
           attach.mutate(
@@ -42,19 +44,17 @@ export function Attachments({ workItemId, people }: AttachmentsProps) {
           );
         }}
       >
-        <label>
-          Nome do documento
-          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="PRD" />
-        </label>
-        <label>
-          Conteúdo (Markdown)
-          <textarea rows={4} value={content} onChange={(event) => setContent(event.target.value)} />
-        </label>
-        {attach.error && <p className="error">{attach.error.message}</p>}
-        <button type="submit" className="button" disabled={attach.isPending}>
+        <Field label="Nome do documento">
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="PRD" />
+        </Field>
+        <Field label="Conteúdo (Markdown)">
+          <Textarea rows={4} value={content} onChange={(event) => setContent(event.target.value)} />
+        </Field>
+        {attach.error && <Notice variant="error">{attach.error.message}</Notice>}
+        <Button type="submit" className="self-start" disabled={attach.isPending}>
           Anexar
-        </button>
-      </form>
+        </Button>
+      </Form>
     </section>
   );
 }

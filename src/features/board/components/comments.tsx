@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { useAddComment, useComments } from "../api/work-items";
 
@@ -15,7 +18,7 @@ export function Comments({ workItemId, people }: CommentsProps) {
   return (
     <section className="comments" aria-label="Comentários">
       <h3>Comentários {list.length > 0 && <small>{list.length}</small>}</h3>
-      {comments.error && <p className="error">{comments.error.message}</p>}
+      {comments.error && <Notice variant="error">{comments.error.message}</Notice>}
       {list.length === 0 && (
         <p className="board-empty">Nenhum comentário ainda. Quem resolver o card conta aqui o que fez.</p>
       )}
@@ -34,22 +37,20 @@ export function Comments({ workItemId, people }: CommentsProps) {
           <p>{comment.body}</p>
         </article>
       ))}
-      <form
-        className="form"
+      <Form
         onSubmit={(event) => {
           event.preventDefault();
           add.mutate(body, { onSuccess: () => setBody("") });
         }}
       >
-        <label>
-          Novo comentário
-          <textarea rows={3} value={body} onChange={(event) => setBody(event.target.value)} />
-        </label>
-        {add.error && <p className="error">{add.error.message}</p>}
-        <button type="submit" className="button" disabled={add.isPending}>
+        <Field label="Novo comentário">
+          <Textarea rows={3} value={body} onChange={(event) => setBody(event.target.value)} />
+        </Field>
+        {add.error && <Notice variant="error">{add.error.message}</Notice>}
+        <Button type="submit" className="self-start" disabled={add.isPending}>
           Comentar
-        </button>
-      </form>
+        </Button>
+      </Form>
     </section>
   );
 }
