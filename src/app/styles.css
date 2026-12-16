@@ -1346,6 +1346,7 @@ pre {
 .character .context-ring {
   flex: none;
   width: 16px;
+  height: auto;
 }
 
 .character .balloon {
@@ -1657,20 +1658,7 @@ pre {
 .context-ring {
   grid-area: 1 / 2 / 3 / 3;
   width: 34px;
-}
-
-.context-ring circle {
-  fill: none;
-  stroke: var(--key-shade);
-  stroke-width: 6;
-}
-
-.context-ring .used {
-  stroke: currentColor;
-}
-
-.context-ring .over {
-  stroke: var(--danger);
+  height: auto;
 }
 
 .nameplate .engine {
@@ -2133,23 +2121,6 @@ small {
   --provider: var(--antigravity);
 }
 
-.meter {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 2px solid var(--line);
-  background: var(--well);
-}
-
-.meter i {
-  width: 5px;
-  height: 7px;
-}
-
-.meter [data-lit="true"] {
-  background: var(--provider);
-}
-
 .theme-toggle {
   align-self: center;
   display: grid;
@@ -2195,14 +2166,8 @@ dialog.window:not([open]) {
   gap: 2px 8px;
 }
 
-.limit .meter,
 .limit small {
   grid-column: 1 / -1;
-}
-
-.limit .meter i {
-  flex: 1;
-  height: 8px;
 }
 
 .limit .share {
@@ -2555,6 +2520,7 @@ dialog.window:not([open]) {
 .agent-header .context-ring {
   flex: none;
   width: 38px;
+  height: auto;
 }
 
 .context-meter {

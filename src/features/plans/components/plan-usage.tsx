@@ -5,7 +5,7 @@ import { hasErrorCode } from "../../../lib/tauri";
 import { usePlanLimits, useReadLimitsFresh } from "../api/plans";
 import type { PlanLimit, PlanProvider } from "../types/plan";
 import { remainingPercent } from "../utils/remaining";
-import { Meter } from "./meter";
+import { BlockMeter } from "hamasakis-ui/meter";
 import { PlanLogin } from "./plan-login";
 
 const WINDOW_LABELS = { fiveHours: "5 horas", weekly: "Semanal" };
@@ -66,7 +66,7 @@ function LimitBar({ limit }: { limit: PlanLimit }) {
     <div className="limit" data-spent={percent === 0}>
       <span>{WINDOW_LABELS[limit.window]}</span>
       <span className="share">{percent}% livre</span>
-      <Meter percent={percent} label={`${percent}% livre`} />
+      <BlockMeter className="col-span-full [&>i]:flex-1" percent={percent} label={`${percent}% livre`} />
       {limit.resetsAt && <small>{describeReset(limit.resetsAt)}</small>}
     </div>
   );
