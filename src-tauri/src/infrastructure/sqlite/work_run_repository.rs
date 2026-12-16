@@ -58,6 +58,17 @@ impl WorkRunRepository for SqliteDatabase {
             .optional()?)
     }
 
+    fn runs_of_item(&self, item: WorkItemId) -> Result<Vec<WorkRun>, RepositoryError> {
+        let connection = self.connection();
+        let mut statement = connection.prepare(&format!(
+            "{SELECT_RUNS} WHERE work_item_id = ?1 ORDER BY started_at DESC, rowid DESC"
+        ))?;
+        let runs = statement
+            .query_map([item.0.to_string()], read_run)?
+            .collect::<Result<_, _>>()?;
+        Ok(runs)
+    }
+
     fn working_run_of_item(&self, item: WorkItemId) -> Result<Option<WorkRun>, RepositoryError> {
         Ok(self
             .connection()
