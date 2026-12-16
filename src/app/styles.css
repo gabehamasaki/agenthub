@@ -111,6 +111,36 @@ textarea {
   color: inherit;
 }
 
+/* One look for every text field. Low specificity (:where) so a field that sets its own size or
+   padding keeps it, and the ones that already matched stay as they were. */
+:where(
+  textarea,
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="email"],
+  input[type="number"],
+  input[type="password"]
+) {
+  padding: 7px 9px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: var(--well);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.18);
+  resize: none;
+}
+
+:where(textarea, input)::placeholder {
+  color: var(--soft);
+  opacity: 0.8;
+}
+
+:where(textarea, input[type="text"], input[type="search"]):focus-visible {
+  outline: 0;
+  border-color: var(--lamp);
+}
+
 :focus-visible {
   outline: 3px solid var(--lamp);
   outline-offset: 2px;
