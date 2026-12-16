@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.33.5] - 2026-12-16
+
 ### Alterado
 
 - Os avisos de trabalho, o pedido de aprovação e o relatório do ciclo abrem com o `Dialog` do hamasakis-ui (Esc fecha o aviso e não fecha o pedido de aprovação; o aviso de reunião mantém a moldura dourada).
