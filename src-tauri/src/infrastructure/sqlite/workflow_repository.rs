@@ -134,6 +134,18 @@ impl WorkflowSettings for SqliteDatabase {
         Ok(())
     }
 
+    fn playbook_of(&self, item: WorkItemId) -> Result<Option<String>, RepositoryError> {
+        Ok(self
+            .connection()
+            .query_row(
+                "SELECT playbook_id FROM work_items WHERE id = ?1",
+                [item.0.to_string()],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
     fn auto_merge_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError> {
         Ok(self
             .connection()

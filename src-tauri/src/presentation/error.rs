@@ -97,6 +97,10 @@ impl CommandError {
         )
     }
 
+    pub fn blank_playbook_subject() -> Self {
+        Self::new("blankPlaybookSubject", &"say what the playbook is about")
+    }
+
     pub fn unknown_playbook(id: &str) -> Self {
         Self::new("unknownPlaybook", &format!("no playbook named {id}"))
     }
@@ -198,6 +202,7 @@ impl From<DagError> for CommandError {
         match error {
             DagError::Storage(error) => error.into(),
             DagError::Card(error) => error.into(),
+            DagError::BlankKeyOrTitle => Self::new("blankDagTitle", &error),
             error => Self::new("invalidDagProposal", &error),
         }
     }

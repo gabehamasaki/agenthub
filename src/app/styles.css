@@ -5022,3 +5022,7 @@ button.note-link {
 .command-palette small {
   color: var(--soft);
 }
+
+.command-palette .palette-chosen {
+  margin: 0 0 8px;
+}

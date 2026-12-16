@@ -31,7 +31,7 @@ use crate::{
         task_runner::TaskRunner,
     },
     application::{
-        dag_proposal::{DagProposal, DagProposalRepository, approve_dag},
+        dag_proposal::{DagProposal, DagProposalRepository, approve_dag, materialize_dag},
         playbooks::{self, PLAYBOOKS},
     },
     context::memory_hygiene::{
@@ -1612,7 +1612,7 @@ pub fn approve_dag_proposal(
     project_id: Uuid,
     proposal: DagProposal,
 ) -> Result<(), CommandError> {
-    let items = approve_dag(&**database, ProjectId(project_id), None, &proposal, None)?;
+    let items = approve_dag(&**database, ProjectId(project_id), None, &proposal)?;
     let events = TauriEvents(app);
     for item in &items {
         events.work_item_changed(item);
@@ -1649,8 +1649,11 @@ pub fn run_playbook(
 ) -> Result<(), CommandError> {
     let playbook = playbooks::find(&playbook_id)
         .ok_or_else(|| CommandError::unknown_playbook(&playbook_id))?;
+    if subject.trim().is_empty() {
+        return Err(CommandError::blank_playbook_subject());
+    }
     let proposal = playbook.instantiate(&subject);
-    let items = approve_dag(
+    let items = materialize_dag(
         &**database,
         ProjectId(project_id),
         None,

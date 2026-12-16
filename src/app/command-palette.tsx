@@ -79,7 +79,7 @@ function Palette({ projectId, teamId, ceo, pages, onGo, onTalkTo, onClose }: Pal
   };
 
   const start = (subject: string) => {
-    if (!chosen) return;
+    if (!chosen || !subject.trim() || run.isPending) return;
     run.mutate(
       { playbookId: chosen.playbook.id, subject },
       {
@@ -92,9 +92,16 @@ function Palette({ projectId, teamId, ceo, pages, onGo, onTalkTo, onClose }: Pal
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Backspace" && chosen && query === "") return setChosen(null);
     if (chosen || matches.length === 0) return;
-    if (event.key === "ArrowDown") setSelected((selected + 1) % matches.length);
-    if (event.key === "ArrowUp") setSelected((selected - 1 + matches.length) % matches.length);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setSelected((selected + 1) % matches.length);
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setSelected((selected - 1 + matches.length) % matches.length);
+    }
   };
 
   return (
@@ -108,6 +115,11 @@ function Palette({ projectId, teamId, ceo, pages, onGo, onTalkTo, onClose }: Pal
           if (first) choose(first);
         }}
       >
+        {chosen && (
+          <p className="palette-chosen">
+            <strong>{chosen.id}</strong> <small>{chosen.title} · Backspace volta</small>
+          </p>
+        )}
         <input
           autoFocus
           aria-label={chosen ? `Sobre o quê é ${chosen.id}?` : "Buscar comando"}

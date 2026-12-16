@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    application::work_items::{WorkItemDraft, WorkItemsError, create_work_item},
+    application::work_items::{WorkItemDraft, WorkItemsError, check_assignee, create_work_item},
     domain::{
         agent::AgentId,
         project::ProjectId,
@@ -56,6 +56,8 @@ pub enum DagError {
     UnknownKind(String),
     #[error("\"{from}\" waits for \"{missing}\", which is not in the proposal")]
     UnknownDependency { from: String, missing: String },
+    #[error("\"{from}\" lists \"{dependency}\" twice")]
+    DuplicateDependency { from: String, dependency: String },
     #[error("\"{0}\" is not an autonomy mode (ask, plan, supervised or autonomous)")]
     UnknownAutonomy(String),
     #[error("the cards wait for each other in a cycle through \"{0}\"")]
@@ -104,7 +106,13 @@ impl DagProposal {
         }
         let mut edges = Vec::new();
         for node in &self.nodes {
-            for missing in &node.depends_on {
+            for (index, missing) in node.depends_on.iter().enumerate() {
+                if node.depends_on[..index].contains(missing) {
+                    return Err(DagError::DuplicateDependency {
+                        from: node.key.clone(),
+                        dependency: missing.clone(),
+                    });
+                }
                 let Some(&depends_on) = ids.get(missing.as_str()) else {
                     return Err(DagError::UnknownDependency {
                         from: node.key.clone(),
@@ -125,10 +133,10 @@ impl DagProposal {
     }
 }
 
-/// Creates the cards, the "waits for" edges and the autonomy of each, and closes the open
-/// proposal. Nothing is created when the graph is invalid. `playbook_id` marks the cards of a
-/// playbook run.
-pub fn approve_dag<S>(
+/// Creates the cards of the graph, the "waits for" edges and the autonomy of each. Nothing is
+/// created when the graph is invalid or an assignee does not work on the project. `playbook_id`
+/// marks the cards of a playbook run. The open proposal of the CEO is left alone.
+pub fn materialize_dag<S>(
     store: &S,
     project_id: ProjectId,
     reporter_id: Option<AgentId>,
@@ -140,10 +148,15 @@ where
         + AgentRepository
         + WorkItemRepository
         + DependencyRepository
-        + WorkflowSettings
-        + DagProposalRepository,
+        + WorkflowSettings,
 {
     proposal.validate()?;
+    // The cards are saved one by one, so whatever can fail on a later card is checked first.
+    let project =
+        ProjectRepository::find(store, project_id)?.ok_or(WorkItemsError::ProjectNotFound)?;
+    for node in &proposal.nodes {
+        check_assignee(store, &project, node.assignee_id.map(AgentId))?;
+    }
     let mut created: HashMap<&str, WorkItem> = HashMap::new();
     for node in &proposal.nodes {
         let item = create_work_item(
@@ -177,7 +190,6 @@ where
             })?;
         }
     }
-    store.save_dag_proposal(project_id, None)?;
     Ok(proposal
         .nodes
         .iter()
@@ -187,6 +199,27 @@ where
                 .expect("every node was created")
         })
         .collect())
+}
+
+/// Approves what the CEO proposed, as the user left it: creates its cards and closes the open
+/// proposal.
+pub fn approve_dag<S>(
+    store: &S,
+    project_id: ProjectId,
+    reporter_id: Option<AgentId>,
+    proposal: &DagProposal,
+) -> Result<Vec<WorkItem>, DagError>
+where
+    S: ProjectRepository
+        + AgentRepository
+        + WorkItemRepository
+        + DependencyRepository
+        + WorkflowSettings
+        + DagProposalRepository,
+{
+    let items = materialize_dag(store, project_id, reporter_id, proposal, None)?;
+    store.save_dag_proposal(project_id, None)?;
+    Ok(items)
 }
 
 fn kind_of(key: &str) -> WorkItemKind {

@@ -1,6 +1,6 @@
 use agenthub_lib::{
     application::{
-        dag_proposal::{DagError, DagNode, DagProposal, DagProposalRepository, approve_dag},
+        dag_proposal::{DagError, DagNode, DagProposal, DagProposalRepository, approve_dag, materialize_dag},
         playbooks,
     },
     domain::repositories::WorkItemRepository,
@@ -39,7 +39,7 @@ fn approving_creates_the_cards_the_waits_and_the_autonomy_and_closes_the_proposa
         .save_dag_proposal(project, Some(&proposal))
         .unwrap();
 
-    let items = approve_dag(&setup.db, project, None, &proposal, None).unwrap();
+    let items = approve_dag(&setup.db, project, None, &proposal).unwrap();
 
     assert_eq!(items.len(), 2);
     assert_eq!(setup.db.dag_proposal_of(project).unwrap(), None);
@@ -73,7 +73,7 @@ fn an_invalid_graph_creates_no_card() {
     let cyclic = DagProposal {
         nodes: vec![node("a", &["b"]), node("b", &["a"])],
     };
-    let error = approve_dag(&setup.db, project, None, &cyclic, None).unwrap_err();
+    let error = approve_dag(&setup.db, project, None, &cyclic).unwrap_err();
     assert!(matches!(error, DagError::Cycle(_)));
     assert_eq!(setup.db.work_items_of(project).unwrap().len(), before);
 }
@@ -85,9 +85,66 @@ fn a_playbook_creates_its_chain_of_cards_marked_with_its_name() {
     let playbook = playbooks::find("bugfix").unwrap();
     let proposal = playbook.instantiate("login quebra");
 
-    let items = approve_dag(&setup.db, project, None, &proposal, Some(playbook.id)).unwrap();
+    let items =
+        materialize_dag(&setup.db, project, None, &proposal, Some(playbook.id)).unwrap();
 
     assert_eq!(items.len(), 3);
+    assert_eq!(
+        setup.db.playbook_of(items[0].id()).unwrap().as_deref(),
+        Some("bugfix")
+    );
     assert!(items[0].title().contains("login quebra"));
     assert_eq!(setup.db.dependencies_of_project(project).unwrap().len(), 2);
+}
+
+#[test]
+fn running_a_playbook_keeps_the_open_proposal_of_the_ceo() {
+    let setup = setup();
+    let project = setup.project.id();
+    let open = DagProposal {
+        nodes: vec![node("a", &[])],
+    };
+    setup.db.save_dag_proposal(project, Some(&open)).unwrap();
+    let playbook = playbooks::find("bugfix").unwrap();
+
+    materialize_dag(
+        &setup.db,
+        project,
+        None,
+        &playbook.instantiate("x"),
+        Some(playbook.id),
+    )
+    .unwrap();
+
+    assert_eq!(setup.db.dag_proposal_of(project).unwrap(), Some(open));
+}
+
+#[test]
+fn a_repeated_dependency_is_rejected_and_creates_no_card() {
+    let setup = setup();
+    let project = setup.project.id();
+    let before = setup.db.work_items_of(project).unwrap().len();
+    let repeated = DagProposal {
+        nodes: vec![node("a", &[]), node("b", &["a", "a"])],
+    };
+
+    let error = approve_dag(&setup.db, project, None, &repeated).unwrap_err();
+
+    assert!(matches!(error, DagError::DuplicateDependency { .. }));
+    assert_eq!(setup.db.work_items_of(project).unwrap().len(), before);
+}
+
+#[test]
+fn an_unknown_assignee_creates_no_card() {
+    let setup = setup();
+    let project = setup.project.id();
+    let before = setup.db.work_items_of(project).unwrap().len();
+    let mut second = node("b", &[]);
+    second.assignee_id = Some(uuid::Uuid::new_v4());
+    let proposal = DagProposal {
+        nodes: vec![node("a", &[]), second],
+    };
+
+    assert!(approve_dag(&setup.db, project, None, &proposal).is_err());
+    assert_eq!(setup.db.work_items_of(project).unwrap().len(), before);
 }

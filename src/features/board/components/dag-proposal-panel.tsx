@@ -120,7 +120,7 @@ function ReviewDialog({ projectId, people, proposal, onClose }: ReviewDialogProp
         <button
           type="button"
           className="button primary"
-          disabled={draft.nodes.length === 0 || approve.isPending}
+          disabled={draft.nodes.length === 0 || draft.nodes.some((node) => !node.title.trim()) || approve.isPending}
           onClick={() => approve.mutate(draft, { onSuccess: onClose })}
         >
           Criar {draft.nodes.length} {draft.nodes.length === 1 ? "card" : "cards"}
