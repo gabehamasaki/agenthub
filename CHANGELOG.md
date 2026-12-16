@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- Comentários e anexos do card (Quadro) usam `Form`, `Field`, `Input`, `Textarea`, `Button` e `Notice` do hamasakis-ui.
 - O diálogo de criar e editar card (Quadro) usa o kit hamasakis-ui: Dialog, formulário, seletores e botões.
 - A aba Uso usa `Window`, `ToggleGroup` e `Notice` do hamasakis-ui; o gráfico "Por dia" não encolhe mais para uma linha quando a tela é baixa (a página rola).
 - O editor de prompts (aba Prompts das configurações) usa `Window`, `Form`, `Textarea`, `Button` e `Notice` do hamasakis-ui.
