@@ -1,3 +1,5 @@
+import { Field } from "hamasakis-ui/form";
+import { Select } from "hamasakis-ui/select";
 import { type TeamChoice, useTeams } from "../api/teams";
 
 const NEW_TEAM = "new";
@@ -13,27 +15,19 @@ export function TeamSelect({ label, value, disabled, onChange }: TeamSelectProps
   const teams = useTeams();
 
   return (
-    <label>
-      {label}
-      <select
+    <Field label={label}>
+      <Select
         value={value.type === "new" ? NEW_TEAM : value.id}
         disabled={disabled}
-        onChange={({ target }) =>
-          onChange(
-            target.value === NEW_TEAM
-              ? { type: "new", name: "" }
-              : { type: "existing", id: target.value },
-          )
+        onValueChange={(id) =>
+          onChange(id === NEW_TEAM ? { type: "new", name: "" } : { type: "existing", id })
         }
-      >
-        {teams.data?.map((team) => (
-          <option key={team.id} value={team.id}>
-            {team.name}
-          </option>
-        ))}
-        <option value={NEW_TEAM}>Novo time</option>
-      </select>
-      {teams.error && <small className="error">{teams.error.message}</small>}
-    </label>
+        options={[
+          ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name })),
+          { value: NEW_TEAM, label: "Novo time" },
+        ]}
+      />
+      {teams.error && <small className="text-danger-text">{teams.error.message}</small>}
+    </Field>
   );
 }

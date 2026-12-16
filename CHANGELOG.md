@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Alterado
 
+- Os formulários de projeto (novo projeto, primeira sala, descrição, time e limite de custo) usam `Dialog`, `Window`, `Form`, `Field`, `Input`, `Select`, `RadioGroup`, `Button` e `Notice` do hamasakis-ui.
 - Comentários e anexos do card (Quadro) usam `Form`, `Field`, `Input`, `Textarea`, `Button` e `Notice` do hamasakis-ui.
 - O diálogo de criar e editar card (Quadro) usa o kit hamasakis-ui: Dialog, formulário, seletores e botões.
 - A aba Uso usa `Window`, `ToggleGroup` e `Notice` do hamasakis-ui; o gráfico "Por dia" não encolhe mais para uma linha quando a tela é baixa (a página rola).

@@ -1,3 +1,6 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Form, Input, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import { type Project, useDescribeProject } from "../api/projects";
 
@@ -18,53 +21,45 @@ function BriefForm({ project }: { project: Project }) {
   const hasChanges = (["kind", "scope", "tags"] as const).some((key) => brief[key] !== saved[key]);
 
   return (
-    <form
-      className="form"
+    <Form
       onSubmit={(event) => {
         event.preventDefault();
         describeProject.mutate({ ...brief, tags: brief.tags.split(",") });
       }}
     >
-      <label>
-        Tipo do projeto
-        <input
+      <Field label="Tipo do projeto">
+        <Input
           value={brief.kind}
           onChange={(event) => setBrief({ ...brief, kind: event.target.value })}
           placeholder="Jogo de plataforma"
         />
-      </label>
-      <label>
-        Escopo
-        <textarea
+      </Field>
+      <Field label="Escopo">
+        <Textarea
           rows={3}
           value={brief.scope}
           onChange={(event) => setBrief({ ...brief, scope: event.target.value })}
           placeholder="Para quem é, o que faz e o que fica de fora."
         />
-      </label>
-      <label>
-        Tags
-        <input
+      </Field>
+      <Field label="Tags">
+        <Input
           value={brief.tags}
           onChange={(event) => setBrief({ ...brief, tags: event.target.value })}
           placeholder="pixel art, godot"
         />
-      </label>
-      {describeProject.error && (
-        <p className="error" role="alert">
-          {describeProject.error.message}
-        </p>
-      )}
+      </Field>
+      {describeProject.error && <Notice variant="error">{describeProject.error.message}</Notice>}
       {hasChanges && (
-        <div className="actions">
-          <button type="submit" className="button primary" disabled={describeProject.isPending}>
+        <div className="flex gap-2">
+          <Button type="submit" variant="primary" disabled={describeProject.isPending}>
             Salvar descrição
-          </button>
-          <button type="button" className="button" onClick={() => setBrief(saved)}>
+          </Button>
+          <Button type="button" onClick={() => setBrief(saved)}>
             Desfazer
-          </button>
+          </Button>
         </div>
       )}
-    </form>
+    </Form>
   );
 }
