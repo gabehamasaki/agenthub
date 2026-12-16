@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { FileDiff } from "../../../components/file-diff";
+import { CodeBlock } from "hamasakis-ui/chat/code-block";
+import { DiffView } from "hamasakis-ui/chat/diff-view";
+import { ToolApproval } from "hamasakis-ui/chat/tool-approval";
 import { useAnswerPermission } from "../api/live-agents";
 import type { ToolKind } from "../../../types/tool-kind";
 import type { Permission, PermissionKind } from "../types/live-agent";
@@ -50,48 +52,32 @@ export function PermissionRequest({
 }: PermissionRequestProps) {
   const answer = useAnswerPermission(projectId, agentId);
   const { toolKind, title, detail, changes, options } = permission;
+  const hasDetails = changes.length > 0 || detail !== null;
 
   return (
-    <section className="permission" aria-label={`Permissão para ${agentName}`}>
-      <header>
-        <strong className="alert-mark" aria-hidden="true">
-          !
-        </strong>
-        <div>
-          <strong>
-            {agentName} {REQUESTS[toolKind]}
-          </strong>
-          {!repeats(title, detail) && <p title={title}>{title}</p>}
-          {othersWaiting > 0 && (
-            <small>
-              {othersWaiting === 1 ? "Mais 1 pedido na espera" : `Mais ${othersWaiting} pedidos na espera`}
-            </small>
-          )}
+    <ToolApproval
+      className="permission-card"
+      name={repeats(title, detail) ? toolKind : title}
+      description={`${agentName} ${REQUESTS[toolKind]}`}
+      options={options.map(({ id, kind }) => ({
+        id,
+        label: OPTION_LABELS[kind],
+        variant: kind === "allowOnce" ? "primary" : "default",
+      }))}
+      onChoose={(optionId) => answer.mutate({ permissionId: permission.id, optionId })}
+      waiting={othersWaiting}
+      pending={answer.isPending}
+      error={answer.error?.message}
+    >
+      {hasDetails && (
+        <div className="flex min-h-12 flex-1 flex-col overflow-auto">
+          {changes.map((change, index) => (
+            <DiffView key={index} file={change.path} oldText={change.oldText} newText={change.newText} />
+          ))}
+          {changes.length === 0 && detail && <CodeBlock code={detail} language="comando" />}
         </div>
-      </header>
-      {changes.length > 0
-        ? changes.map((change, index) => <FileDiff key={index} change={change} />)
-        : detail && <pre>{detail}</pre>}
-      <div className="actions">
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            className={option.kind === "allowOnce" ? "button primary" : "button"}
-            title={option.label}
-            disabled={answer.isPending}
-            onClick={() => answer.mutate({ permissionId: permission.id, optionId: option.id })}
-          >
-            {OPTION_LABELS[option.kind]}
-          </button>
-        ))}
-        {children}
-      </div>
-      {answer.error && (
-        <p className="error" role="alert">
-          {answer.error.message}
-        </p>
       )}
-    </section>
+      {children && <div className="flex flex-wrap justify-end">{children}</div>}
+    </ToolApproval>
   );
 }
