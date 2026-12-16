@@ -18,6 +18,7 @@ import { cliSkills, useCliExtensions } from "../features/cli-extensions/api/cli-
 import { usePrompts } from "../features/prompts/api/prompts";
 import { useDailySpends } from "../features/usage/api/daily-spends";
 import { formatCost, formatTokens, localDay, total } from "../features/usage/utils/summarize";
+import { History } from "../features/conversation/components/history";
 import { Conversation } from "../features/conversation/components/conversation";
 import { DictationButton } from "../features/voice/components/dictation-button";
 import { ListenButton } from "../features/voice/components/listen-button";
@@ -49,7 +50,7 @@ export function AgentPanel({
   onOpenDocument,
   onClose,
 }: AgentPanelProps) {
-  const [tab, setTab] = useState<"conversation" | "profile">("conversation");
+  const [tab, setTab] = useState<"conversation" | "history" | "profile">("conversation");
   const [isWide, setIsWide] = useState(false);
   const [isFull, setIsFull] = useState(() => localStorage.getItem(FULL_KEY) === "true");
   const [confirmsClear, setConfirmsClear] = useState(false);
@@ -197,6 +198,9 @@ export function AgentPanel({
         <button type="button" aria-pressed={tab === "conversation"} onClick={() => setTab("conversation")}>
           Conversa
         </button>
+        <button type="button" aria-pressed={tab === "history"} onClick={() => setTab("history")}>
+          Histórico
+        </button>
         <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
           Perfil
         </button>
@@ -205,6 +209,15 @@ export function AgentPanel({
         <div className="panel-form">
           <AgentForm teamId={agent.teamId} team={team} agent={agent} providers={providers} />
         </div>
+      ) : tab === "history" ? (
+        <History
+          projectId={projectId}
+          agentId={agent.id}
+          installHelp={INSTALL_HELP[agent.provider]}
+          avatar={<Face outfit={agent.outfit} />}
+          onOpenDocument={onOpenDocument}
+          nameOf={nameOf}
+        />
       ) : (
         <Conversation
           projectId={projectId}

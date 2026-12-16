@@ -1314,6 +1314,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let renewed = self
             .renew_chat(&agent, &project, last_task.id(), cancel, chat)
             .await;
+        if matches!(renewed, Ok(true)) {
+            self.store.archive_chat(seat)?;
+            self.events.chat_archived(seat);
+        }
         self.leave_desk(&mut self.floor(), seat);
         self.wake(seat.agent_id)?;
         renewed

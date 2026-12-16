@@ -72,6 +72,16 @@ impl ChatRepository for SqliteDatabase {
         Ok(())
     }
 
+    fn archive_chat(&self, seat: Seat) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "INSERT INTO chat_renewals (project_id, agent_id, renewed_at)
+             VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+             ON CONFLICT (project_id, agent_id) DO UPDATE SET renewed_at = excluded.renewed_at",
+            seat_params(seat),
+        )?;
+        Ok(())
+    }
+
     fn clear_history(&self, seat: Seat) -> Result<(), RepositoryError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;

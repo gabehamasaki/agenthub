@@ -810,8 +810,9 @@ pub fn list_tasks(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent_id: Uuid,
+    archived: Option<bool>,
 ) -> Result<Vec<TaskDto>, CommandError> {
-    let tasks = database.tasks_of(seat(project_id, agent_id))?;
+    let tasks = database.tasks_shown(seat(project_id, agent_id), archived.unwrap_or(false))?;
     Ok(tasks.iter().map(Into::into).collect())
 }
 
@@ -820,9 +821,10 @@ pub fn list_entries(
     database: State<'_, Arc<SqliteDatabase>>,
     project_id: Uuid,
     agent_id: Uuid,
+    archived: Option<bool>,
 ) -> Result<Vec<EntryDto>, CommandError> {
     let seat = seat(project_id, agent_id);
-    let entries = database.entries_of(seat)?;
+    let entries = database.entries_shown(seat, archived.unwrap_or(false))?;
     Ok(entries
         .iter()
         .map(|entry| EntryDto::new(seat, entry))
