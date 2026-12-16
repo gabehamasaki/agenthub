@@ -1,3 +1,4 @@
+import { Checkbox } from "hamasakis-ui/checkbox";
 import type { MissingVoices } from "../api/voice";
 
 export interface VoiceSelection {
@@ -16,11 +17,10 @@ export function VoiceChoice({ missing, value, onChange }: VoiceChoiceProps) {
   return (
     <>
       <label className="choice">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={value.dictation}
           disabled={missing.dictation === null}
-          onChange={(event) => onChange({ ...value, dictation: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ ...value, dictation: checked === true })}
         />
         <span>
           <strong>Ditar mensagens</strong>
@@ -28,11 +28,10 @@ export function VoiceChoice({ missing, value, onChange }: VoiceChoiceProps) {
         </span>
       </label>
       <label className="choice">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={value.speech}
           disabled={missing.speech === null}
-          onChange={(event) => onChange({ ...value, speech: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ ...value, speech: checked === true })}
         />
         <span>
           <strong>Ouvir as respostas</strong>
