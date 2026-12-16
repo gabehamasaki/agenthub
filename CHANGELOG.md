@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.32.0] - 2026-12-16
+
 ### Adicionado
 
 - Ao renovar o contexto de um agente ocioso, o chat dele começa vazio, como uma conversa nova, e a conversa antiga vai para a nova aba "Histórico" do painel do agente, só para leitura. A nota de passagem continua guiando o próximo chat.
