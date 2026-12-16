@@ -146,6 +146,30 @@ impl WorkflowSettings for SqliteDatabase {
             .flatten())
     }
 
+    fn workflow_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError> {
+        Ok(self
+            .connection()
+            .query_row(
+                "SELECT workflow_enabled FROM projects WHERE id = ?1",
+                [project_id.0.to_string()],
+                |row| row.get::<_, bool>(0),
+            )
+            .optional()?
+            .unwrap_or(false))
+    }
+
+    fn set_workflow_enabled(
+        &self,
+        project_id: ProjectId,
+        enabled: bool,
+    ) -> Result<(), RepositoryError> {
+        self.connection().execute(
+            "UPDATE projects SET workflow_enabled = ?2 WHERE id = ?1",
+            params![project_id.0.to_string(), enabled],
+        )?;
+        Ok(())
+    }
+
     fn auto_merge_enabled(&self, project_id: ProjectId) -> Result<bool, RepositoryError> {
         Ok(self
             .connection()

@@ -45,7 +45,10 @@ use agenthub_lib::{
     },
     domain::{repositories::UsageRepository, usage::TokenSpend},
     infrastructure::sqlite::SqliteDatabase,
-    orchestration::peer_collab::{PeerError, PeerRepository},
+    orchestration::{
+        peer_collab::{PeerError, PeerRepository},
+        workflow_engine::{AutonomyMode, WorkRunRepository, WorkflowSettings},
+    },
 };
 use tempfile::TempDir;
 use tokio::sync::Semaphore;
@@ -61,6 +64,8 @@ struct ScriptedRuntime {
     /// "wait" prompts finish only when the test adds a permit.
     gate: Arc<Semaphore>,
     handoff: Arc<Mutex<Handoff>>,
+    /// Where each turn ran.
+    directories: Arc<Mutex<Vec<std::path::PathBuf>>>,
 }
 
 /// How the agent reacts when asked for a handoff note.
@@ -154,6 +159,10 @@ impl AgentRuntime for ScriptedRuntime {
             request.session_id.clone(),
             request.role_instructions,
         ));
+        self.directories
+            .lock()
+            .unwrap()
+            .push(request.directory.clone());
         if request.prompt.contains(") pergunta:") {
             observer.on_update(TurnUpdate::Text("O cupom fica em checkout.rs.".into()));
             observer.on_update(TurnUpdate::TokensSpent(vec![TokenSpend {
@@ -364,6 +373,7 @@ impl Office {
             requests: Arc::default(),
             gate: Arc::new(Semaphore::new(0)),
             handoff: Arc::default(),
+            directories: Arc::default(),
         };
         let events = RecordedEvents::default();
         let runner = TaskRunner::new(Arc::clone(&db), runtime.clone(), events.clone());
@@ -1848,4 +1858,156 @@ async fn only_whoever_is_working_asks_a_colleague() {
         .ask_peer(office.seat(&office.zeca), office.duda.id(), "oi?")
         .await;
     assert!(matches!(result, Err(TaskRunnerError::NotWorking)));
+}
+
+fn init_repository(path: &std::path::Path) {
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .current_dir(path)
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    std::fs::write(path.join("a.txt"), "one").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "first"]);
+}
+
+impl Office {
+    /// The CEO holds a desk and passes the card on to Duda, whose task is the one under test.
+    async fn delegate_card(&self, card: WorkItemId) -> (Agent, TaskId) {
+        let ceo = create_ceo(&*self.db, "Bento".into(), Provider::Claude, None).unwrap();
+        let request = self.assign(&ceo, "wait");
+        self.until("the CEO works", || !self.runner.working_agents().is_empty())
+            .await;
+        self.runner
+            .delegate_task(self.seat(&ceo), self.duda.id(), "faça", Some(card))
+            .unwrap();
+        self.until("duda is done", || {
+            let delegated = self.db.tasks_delegated_from(request).unwrap();
+            !delegated.is_empty() && delegated.iter().all(|task| !task.is_open())
+        })
+        .await;
+        let task = self.db.tasks_delegated_from(request).unwrap()[0].id();
+        (ceo, task)
+    }
+
+    fn directories(&self) -> Vec<std::path::PathBuf> {
+        self.runtime.directories.lock().unwrap().clone()
+    }
+}
+
+#[tokio::test]
+async fn a_project_that_did_not_opt_in_works_where_it_always_did() {
+    let office = Office::open();
+    init_repository(office.project.path());
+    let card = office.card();
+
+    office.delegate_card(card).await;
+
+    let duda_ran_in = office.directories().pop().unwrap();
+    assert_eq!(duda_ran_in, office.project.path());
+    assert_eq!(office.db.working_run_of_item(card).unwrap(), None);
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn a_task_about_a_card_works_in_a_worktree_of_its_own_when_the_project_opted_in() {
+    let office = Office::open();
+    init_repository(office.project.path());
+    office
+        .db
+        .set_workflow_enabled(office.project.id(), true)
+        .unwrap();
+    let card = office.card();
+
+    office.delegate_card(card).await;
+
+    let run = office.db.working_run_of_item(card).unwrap().unwrap();
+    let worktree = run.worktree_path.clone().unwrap();
+    assert_eq!(office.directories().pop().unwrap(), worktree);
+    assert!(worktree.join("a.txt").exists());
+    assert_eq!(run.agent_id, office.duda.id());
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn the_next_task_of_the_same_card_goes_on_in_the_same_run() {
+    let office = Office::open();
+    init_repository(office.project.path());
+    office
+        .db
+        .set_workflow_enabled(office.project.id(), true)
+        .unwrap();
+    let card = office.card();
+    let ceo = create_ceo(&*office.db, "Bento".into(), Provider::Claude, None).unwrap();
+    let request = office.assign(&ceo, "wait");
+    office
+        .until("the CEO works", || {
+            !office.runner.working_agents().is_empty()
+        })
+        .await;
+    for task in ["faça", "de novo"] {
+        office
+            .runner
+            .delegate_task(office.seat(&ceo), office.duda.id(), task, Some(card))
+            .unwrap();
+    }
+    office
+        .until("both tasks ran", || {
+            let delegated = office.db.tasks_delegated_from(request).unwrap();
+            delegated.len() == 2 && delegated.iter().all(|task| !task.is_open())
+        })
+        .await;
+
+    let ran_in = office.directories();
+    assert_eq!(ran_in[1], ran_in[2]);
+    assert_ne!(ran_in[1], office.project.path());
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn an_ask_card_gets_a_run_without_a_worktree_that_ends_with_the_answer() {
+    let office = Office::open();
+    init_repository(office.project.path());
+    office
+        .db
+        .set_workflow_enabled(office.project.id(), true)
+        .unwrap();
+    let card = office.card();
+    office.db.set_autonomy(card, AutonomyMode::Ask).unwrap();
+
+    office.delegate_card(card).await;
+
+    assert_eq!(office.directories().pop().unwrap(), office.project.path());
+    assert_eq!(office.db.working_run_of_item(card).unwrap(), None);
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
+}
+
+#[tokio::test]
+async fn a_task_that_cannot_open_its_workspace_fails_and_says_why() {
+    let office = Office::open();
+    // The project folder is not a git repository.
+    office
+        .db
+        .set_workflow_enabled(office.project.id(), true)
+        .unwrap();
+    let card = office.card();
+
+    let (_, task) = office.delegate_card(card).await;
+
+    let TaskStatus::Failed(TaskFailure::Unexpected(reason)) = office.status(task) else {
+        panic!("the task should have failed");
+    };
+    assert!(reason.contains("workspace"), "{reason}");
+    office.runtime.gate.add_permits(1);
+    office.until_idle().await;
 }

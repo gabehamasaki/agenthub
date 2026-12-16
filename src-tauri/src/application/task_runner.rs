@@ -19,7 +19,7 @@ use super::{
         PermissionQuestion, RuntimeError, TurnObserver, TurnOutcome, TurnRequest, TurnUpdate,
     },
     prompts::{self, name_requested_skills, render},
-    usage_limit,
+    task_workspace, usage_limit,
 };
 use crate::context::memory_hygiene::{MemoryPushRepository, memory_block};
 use crate::domain::{
@@ -43,6 +43,10 @@ use crate::orchestration::peer_collab::{
     CallChain, PeerError, PeerInteraction, PeerRepository, check_budget, team_directory,
 };
 use crate::orchestration::sandbox::{SandboxPolicy, SandboxRepository, cap_effort};
+use crate::orchestration::{
+    workflow_engine::{WorkRunRepository, WorkflowError, WorkflowSettings},
+    workspace_manager::WorkspaceManager,
+};
 
 /// The individual note where each agent keeps what they are doing, so a new chat can pick it up.
 /// What a director answers in a meeting when it has nothing to add.
@@ -69,6 +73,8 @@ pub trait WorkStore:
     + SandboxRepository
     + MemoryPushRepository
     + PeerRepository
+    + WorkRunRepository
+    + WorkflowSettings
     + Send
     + Sync
     + 'static
@@ -90,6 +96,8 @@ impl<T> WorkStore for T where
         + SandboxRepository
         + MemoryPushRepository
         + PeerRepository
+        + WorkRunRepository
+        + WorkflowSettings
         + Send
         + Sync
         + 'static
@@ -135,6 +143,19 @@ pub enum TaskRunnerError {
     Repository(#[from] RepositoryError),
 }
 
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs().cast_signed())
+}
+
+fn workflow_failure(error: WorkflowError) -> TaskRunnerError {
+    match error {
+        WorkflowError::Storage(error) => TaskRunnerError::Repository(error),
+        error => TaskRunnerError::Runtime(RuntimeError::Unexpected(error.to_string())),
+    }
+}
+
 /// From the task that the user assigned. Keeps a request from spreading, and spending, without end.
 const MAX_DELEGATIONS: usize = 2;
 
@@ -148,6 +169,7 @@ pub struct TaskRunner<S, R, E> {
     closing: AtomicBool,
     /// Tasks that the app put back in the queue when it opened, with the agent to be told.
     recovered: Mutex<HashSet<TaskId>>,
+    workspaces: WorkspaceManager,
 }
 
 #[derive(Default)]
@@ -219,6 +241,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             next_permission_id: AtomicU64::default(),
             closing: AtomicBool::default(),
             recovered: Mutex::default(),
+            workspaces: WorkspaceManager::default(),
         }
     }
 
@@ -893,6 +916,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
         let mut limit_hits = 0;
         let mut compacted = false;
         let mut may_compact = true;
+        let mut run = None;
         let outcome = loop {
             // Read again each time: the turn before may have opened the chat that this one resumes.
             let chat = self
@@ -916,8 +940,32 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
                      sem refazer o que está pronto.\n\n{prompt}"
                 );
             }
+            run = match task_workspace::run_for_task(
+                &*self.store,
+                &self.workspaces,
+                &project,
+                &task,
+                unix_now(),
+            ) {
+                Ok(run) => run,
+                Err(error) => {
+                    let reason = format!("could not open a workspace for the card: {error}");
+                    break Err(RuntimeError::Unexpected(reason));
+                }
+            };
+            if let Some(note) = run
+                .as_ref()
+                .map(|run| self.store.take_pending_note(run.id))
+                .transpose()?
+                .flatten()
+            {
+                prompt = format!("{note}\n\n{prompt}");
+            }
             let mut request = self.turn_request(&agent, &project, chat.as_ref(), &prompt)?;
             self.cap_effort_of_card(&task, &mut request)?;
+            if let Some(worktree) = run.as_ref().and_then(|run| run.worktree_path.clone()) {
+                request.directory = worktree;
+            }
             let turn_cancel = cancel.child_token();
             let recorder = Arc::new(TurnRecorder {
                 runner: Arc::clone(self),
@@ -978,6 +1026,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             Err(error) => task.fail(error.into())?,
         }
         self.save_task(&task)?;
+        if let Some(run) = &run {
+            task_workspace::close_run(&*self.store, &self.workspaces, run, &task)
+                .map_err(workflow_failure)?;
+        }
         self.move_card_with(&task)?;
         self.ask_qa_to_check(&task)?;
         self.record_meeting_round(&task)?;
