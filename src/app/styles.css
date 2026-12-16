@@ -1647,10 +1647,6 @@ pre {
   }
 }
 
-.onboarding > .button {
-  margin-top: 10px;
-}
-
 .review {
   width: min(100%, 560px);
 }
@@ -2480,9 +2476,6 @@ dialog.window:not([open]) {
 
 .onboarding {
   width: min(100%, 420px);
-  padding: 14px;
-  border: 3px solid var(--line);
-  background: var(--window);
 }
 
 .review {
@@ -2875,14 +2868,6 @@ dialog.window:not([open]) {
   align-items: flex-start;
   gap: 10px;
   cursor: pointer;
-}
-
-.office-setup .choice input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  padding: 0;
 }
 
 .office-setup .choice span {
