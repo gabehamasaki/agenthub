@@ -8,6 +8,12 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.34.2] - 2026-12-16
+
+### Corrigido
+
+- Escritório: removidas as emendas que ficavam no piso depois da passagem dos guaxinins em movimento.
+
 ## [1.34.1] - 2026-12-16
 
 ### Alterado
