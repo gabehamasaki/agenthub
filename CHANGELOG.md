@@ -15,6 +15,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 - A aba Novidades e o botão de atualizar da barra superior usam `Window`, `Badge`, `Button` e `Notice` do hamasakis-ui.
 - O campo de mensagem do chat, os anexos e a fila de mensagens usam `Composer`, `Attachment` e `Queue` do hamasakis-ui (o menu de `/` e `@` e o ditado continuam iguais).
 - A aba Geral das configurações usa `Window`, `Switch`, `Slider`, `Button` e `Notice` do hamasakis-ui.
+- A tela Documentos e a lista de Prompts usam `Window` do hamasakis-ui. As barras de título dos painéis do kit (Configurações, Documentos) agora ocupam a largura toda: o reset antigo de margens do app (`h2`, `p`, `ul`, `figure`) anulava as margens negativas do `Window`.
 - O selo "recomendado" das respostas sugeridas não cobre mais o texto do botão.
 - Os passos do plano do agente na conversa usam o `Plan` do hamasakis-ui (recolhível, com contagem).
 - Os pedidos de outros agentes e as respostas sugeridas da conversa usam `Message`, `Badge` e `Button` do hamasakis-ui.

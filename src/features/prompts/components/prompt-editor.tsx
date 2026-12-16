@@ -30,8 +30,7 @@ export function PromptEditor({ drafts, onDraftsChange }: PromptEditorProps) {
 
   return (
     <main className="reader">
-      <aside className="window document-list">
-        <h2 className="window-title">Prompts</h2>
+      <Window title="Prompts" className="document-list">
         {prompts.error && <Notice variant="error">{prompts.error.message}</Notice>}
         {groups.map((group) => (
           <section key={group.title} className="prompt-group">
@@ -52,7 +51,7 @@ export function PromptEditor({ drafts, onDraftsChange }: PromptEditorProps) {
             </ul>
           </section>
         ))}
-      </aside>
+      </Window>
       {open && (
         <PromptForm
           key={open.id}

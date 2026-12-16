@@ -94,12 +94,7 @@
   box-sizing: border-box;
 }
 
-body,
-h2,
-h3,
-p,
-ul,
-figure {
+body {
   margin: 0;
   padding: 0;
 }
@@ -1084,6 +1079,7 @@ pre {
 
 .document-list {
   align-self: start;
+  overflow-x: hidden;
   max-height: calc(100% - 6px);
   gap: 8px;
   padding-bottom: 8px;
