@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Button } from "hamasakis-ui/button";
+import { Dialog } from "hamasakis-ui/dialog";
+import { Field, Form, Input, Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
+import { Select } from "hamasakis-ui/select";
+import { useState } from "react";
 import { useCreateWorkItem, useEditWorkItem } from "../api/work-items";
 import type {
   Person,
@@ -9,6 +14,9 @@ import type {
 import { Attachments } from "./attachments";
 import { Comments } from "./comments";
 import { needsParent, possibleParents } from "../utils/hierarchy";
+
+/** Radix Select cannot hold an empty value, so "none" has its own. */
+const NONE = "none";
 
 export const KIND_LABELS: Record<WorkItemKind, string> = {
   epic: "Épico",
@@ -46,22 +54,12 @@ export function WorkItemDialog({
   onOpen,
   onClose,
 }: WorkItemDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
   const title = item
     ? `${KIND_LABELS[item.kind]} #${item.number}`
     : "Novo card";
 
   return (
-    <dialog
-      ref={dialog}
-      className="window work-item-dialog"
-      aria-label={title}
-      onClose={onClose}
-    >
-      <h2 className="window-title">{title}</h2>
+    <Dialog open onClose={onClose} title={title}>
       {item ? (
         <>
           <EditForm
@@ -83,7 +81,7 @@ export function WorkItemDialog({
           onDone={onClose}
         />
       )}
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -107,8 +105,7 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
     : "";
 
   return (
-    <form
-      className="form"
+    <Form
       onSubmit={(event) => {
         event.preventDefault();
         const draft = {
@@ -121,39 +118,40 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
         create.mutate(draft, { onSuccess: onDone });
       }}
     >
-      <label>
-        Tipo
-        <select
+      <Field label="Tipo">
+        <Select
           value={kind}
-          onChange={(event) => setKind(event.target.value as WorkItemKind)}
-        >
-          {Object.entries(KIND_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={(value) => setKind(value as WorkItemKind)}
+          options={Object.entries(KIND_LABELS).map(([value, label]) => ({
+            value,
+            label,
+          }))}
+        />
+      </Field>
       {kind !== "epic" && (
-        <label>
-          {needsParent(kind) ? "Card pai" : "Épico"}
-          <select
-            value={chosenParent}
-            onChange={(event) => setParentId(event.target.value)}
-          >
-            <option value="">
-              {needsParent(kind) ? "Escolha um card" : "Nenhum"}
-            </option>
-            {parents.map((parent) => (
-              <option key={parent.id} value={parent.id}>
-                #{parent.number} {parent.title}
-              </option>
-            ))}
-          </select>
-          {needsParent(kind) && parents.length === 0 && (
-            <small>Crie antes uma história, task ou bug para dividir.</small>
-          )}
-        </label>
+        <Field
+          label={needsParent(kind) ? "Card pai" : "Épico"}
+          hint={
+            needsParent(kind) && parents.length === 0
+              ? "Crie antes uma história, task ou bug para dividir."
+              : undefined
+          }
+        >
+          <Select
+            value={chosenParent || NONE}
+            onValueChange={(value) => setParentId(value === NONE ? "" : value)}
+            options={[
+              {
+                value: NONE,
+                label: needsParent(kind) ? "Escolha um card" : "Nenhum",
+              },
+              ...parents.map((parent) => ({
+                value: parent.id,
+                label: `#${parent.number} ${parent.title}`,
+              })),
+            ]}
+          />
+        </Field>
       )}
       <TextFields
         title={title}
@@ -166,20 +164,20 @@ function CreateForm({ projectId, items, people, onDone }: CreateFormProps) {
         value={assigneeId}
         onChange={setAssigneeId}
       />
-      {create.error && <p className="error">{create.error.message}</p>}
-      <div className="actions">
-        <button
+      {create.error && <Notice variant="error">{create.error.message}</Notice>}
+      <div className="flex gap-2">
+        <Button
           type="submit"
-          className="button primary"
+          variant="primary"
           disabled={create.isPending || (needsParent(kind) && !chosenParent)}
         >
           Criar
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button type="button" onClick={onDone}>
           Cancelar
-        </button>
+        </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -211,8 +209,7 @@ function EditForm({
   const tester = people.find(({ id }) => id === item.testedById);
 
   return (
-    <form
-      className="form"
+    <Form
       onSubmit={(event) => {
         event.preventDefault();
         const changes = {
@@ -224,7 +221,7 @@ function EditForm({
         edit.mutate({ id: item.id, edit: changes }, { onSuccess: onDone });
       }}
     >
-      <small>
+      <small className="text-soft">
         Criado por{" "}
         {reporter?.name ??
           (item.reporterId ? "alguém que saiu do time" : "você")}
@@ -239,19 +236,16 @@ function EditForm({
         onTitle={setTitle}
         onDescription={setDescription}
       />
-      <label>
-        Status
-        <select
+      <Field label="Status">
+        <Select
           value={status}
-          onChange={(event) => setStatus(event.target.value as WorkItemStatus)}
-        >
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={(value) => setStatus(value as WorkItemStatus)}
+          options={Object.entries(STATUS_LABELS).map(([value, label]) => ({
+            value,
+            label,
+          }))}
+        />
+      </Field>
       <AssigneeField
         people={people}
         value={assigneeId}
@@ -272,20 +266,16 @@ function EditForm({
           </ul>
         </div>
       )}
-      {edit.error && <p className="error">{edit.error.message}</p>}
-      <div className="actions">
-        <button
-          type="submit"
-          className="button primary"
-          disabled={edit.isPending}
-        >
+      {edit.error && <Notice variant="error">{edit.error.message}</Notice>}
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={edit.isPending}>
           Salvar
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button type="button" onClick={onDone}>
           Fechar
-        </button>
+        </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -304,22 +294,17 @@ function TextFields({
 }: TextFieldsProps) {
   return (
     <>
-      <label>
-        Título
-        <input
-          value={title}
-          onChange={(event) => onTitle(event.target.value)}
-        />
-      </label>
-      <label>
-        Descrição
-        <textarea
+      <Field label="Título">
+        <Input value={title} onChange={(event) => onTitle(event.target.value)} />
+      </Field>
+      <Field label="Descrição">
+        <Textarea
           rows={5}
           value={description}
           onChange={(event) => onDescription(event.target.value)}
           placeholder="O que se espera e como saber que está pronto"
         />
-      </label>
+      </Field>
     </>
   );
 }
@@ -332,16 +317,15 @@ interface AssigneeFieldProps {
 
 function AssigneeField({ people, value, onChange }: AssigneeFieldProps) {
   return (
-    <label>
-      Responsável
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Ninguém</option>
-        {people.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label="Responsável">
+      <Select
+        value={value || NONE}
+        onValueChange={(id) => onChange(id === NONE ? "" : id)}
+        options={[
+          { value: NONE, label: "Ninguém" },
+          ...people.map(({ id, name }) => ({ value: id, label: name })),
+        ]}
+      />
+    </Field>
   );
 }
