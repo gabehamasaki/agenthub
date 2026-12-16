@@ -11,6 +11,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 ### Alterado
 
 - Os ajustes do projeto (permissões, renovação de contexto, retomada após o limite e repasse do CEO) usam `RadioGroup`, `Checkbox`, `Select`, `Field`, `Button` e `Notice` do hamasakis-ui.
+- Os avisos de trabalho (diálogo "Boss respondeu…") usam `Button` e `Textarea` do hamasakis-ui nas opções, na resposta e na navegação.
 - A tela de montar o time, a conexão do plano e a escolha das vozes usam `Window`, `Form`, `Field`, `Textarea`, `Checkbox`, `Button` e `Notice` do hamasakis-ui.
 - A preparação do escritório, o login do plano, o pedido de README e o caminho do Godot usam `Window`, `Form`, `Field`, `Input`, `Button` e `Notice` do hamasakis-ui.
 - A reunião usa `Form`, `Field`, `Input`, `Checkbox`, `Textarea`, `Button` e `Notice` do hamasakis-ui (nova reunião, ata e campo de fala).

@@ -1,3 +1,5 @@
+import { Button } from "hamasakis-ui/button";
+import { Textarea } from "hamasakis-ui/form";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
@@ -273,16 +275,17 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
         {alert.choices.length > 0 && (
           <div className="choices" role="group" aria-label="Como seguir">
             {alert.choices.map(({ label, isRecommended }) => (
-              <button
+              <Button
                 key={label}
                 type="button"
-                className={isRecommended ? "button primary" : "button"}
+                variant={isRecommended ? "primary" : "default"}
+                className="inline-flex items-center gap-2 text-left"
                 disabled={isAnswering}
                 onClick={() => onAnswer(alert, label)}
               >
                 {label}
-                {isRecommended && <small>recomendado</small>}
-              </button>
+                {isRecommended && <span className="border-2 border-current px-1.5 text-xs font-bold uppercase">recomendado</span>}
+              </Button>
             ))}
           </div>
         )}
@@ -290,35 +293,35 @@ function AlertDialog({ alerts, isAnswering, onOpenDocument, onDismiss, onOpenRep
           <ReplyBox key={alert.id} disabled={isAnswering} onSend={(text) => onAnswer(alert, text)} />
         )}
         <footer className="actions">
-          <button type="button" className="button" onClick={() => onOpenConversation(alert)}>
+          <Button type="button" onClick={() => onOpenConversation(alert)}>
             {alert.kind === "meeting" ? "Voltar à reunião" : "Abrir conversa"}
-          </button>
+          </Button>
           {alert.taskId && alert.kind !== "meeting" && (
-            <button type="button" className="button" onClick={() => onOpenReport(alert)}>
+            <Button type="button" onClick={() => onOpenReport(alert)}>
               Ver relatório
-            </button>
+            </Button>
           )}
-          <button type="button" className="button" onClick={() => onDismiss(alert.id)}>
+          <Button type="button" onClick={() => onDismiss(alert.id)}>
             {hasMany ? "Próximo" : "Fechar"}
-          </button>
+          </Button>
         </footer>
         {hasMany && (
           <nav className="work-alert-nav" aria-label="Avisos pendentes">
-            <button type="button" className="button" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
+            <Button type="button" size="sm" aria-label="Aviso anterior" disabled={index === 0} onClick={() => setPosition(index - 1)}>
               ‹
-            </button>
+            </Button>
             <span aria-live="polite">
               {index + 1} de {alerts.length}
             </span>
-            <button
+            <Button
               type="button"
-              className="button"
+              size="sm"
               aria-label="Próximo aviso"
               disabled={index === alerts.length - 1}
               onClick={() => setPosition(index + 1)}
             >
               ›
-            </button>
+            </Button>
           </nav>
         )}
       </section>
@@ -338,7 +341,7 @@ function ReplyBox({ disabled, onSend }: { disabled: boolean; onSend: (text: stri
         if (reply) onSend(reply);
       }}
     >
-      <textarea
+      <Textarea
         aria-label="Sua resposta"
         placeholder="Ou responda com suas palavras…"
         value={text}
@@ -348,9 +351,9 @@ function ReplyBox({ disabled, onSend }: { disabled: boolean; onSend: (text: stri
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit();
         }}
       />
-      <button type="submit" className="button primary" disabled={disabled || !reply}>
+      <Button type="submit" variant="primary" disabled={disabled || !reply}>
         Enviar
-      </button>
+      </Button>
     </form>
   );
 }

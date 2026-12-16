@@ -3306,10 +3306,6 @@ dialog.window:not([open]) {
   field-sizing: content;
   min-height: calc(2lh + 20px);
   max-height: calc(6lh + 20px);
-  padding: 8px 10px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: var(--well);
   resize: none;
 }
 
