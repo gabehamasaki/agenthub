@@ -9,6 +9,7 @@ use std::{
 
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 use super::{
     hub::{Delegation, PeerAnswer, describe_skills},
@@ -140,6 +141,8 @@ pub enum TaskRunnerError {
     Peer(#[from] PeerError),
     #[error("{0} did not answer")]
     NoPeerAnswer(String),
+    #[error("the owner did not let {0} help")]
+    AssistRefused(String),
     #[error(transparent)]
     Runtime(#[from] RuntimeError),
     #[error(transparent)]
@@ -173,7 +176,11 @@ pub struct TaskRunner<S, R, E> {
     /// Tasks that the app put back in the queue when it opened, with the agent to be told.
     recovered: Mutex<HashSet<TaskId>>,
     workspaces: WorkspaceManager,
+    /// One writer at a time in the worktree of a run: a colleague's help waits for the one before.
+    assists: Mutex<HashMap<Uuid, Arc<tokio::sync::Mutex<()>>>>,
 }
+
+mod handoff;
 
 #[derive(Default)]
 struct Floor {
@@ -245,6 +252,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             closing: AtomicBool::default(),
             recovered: Mutex::default(),
             workspaces: WorkspaceManager::default(),
+            assists: Mutex::default(),
         }
     }
 
@@ -410,6 +418,36 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TaskRunner<S, R, E> {
             answer: answer.clone(),
         })?;
         Ok(shorten_result(&answer))
+    }
+
+    /// Puts the question on the desk of the seat and waits for the user's answer. `None` when the
+    /// task is cancelled meanwhile.
+    async fn ask_owner(
+        self: &Arc<Self>,
+        seat: Seat,
+        question: PermissionQuestion,
+    ) -> Option<String> {
+        let (reply, answer) = oneshot::channel();
+        {
+            let mut floor = self.floor();
+            let desk = floor.desks.get_mut(&seat)?;
+            if desk.cancel.is_cancelled() {
+                return None;
+            }
+            let id = self.next_permission_id.fetch_add(1, Ordering::Relaxed);
+            desk.permissions
+                .push((PendingPermission { id, question }, reply));
+            self.events.agent_changed(&desk.snapshot(seat));
+        }
+        // While it waits, the agent may work on another project.
+        if let Err(error) = self.wake(seat.agent_id) {
+            eprintln!(
+                "agent {} could not take other work: {error}",
+                seat.agent_id.0
+            );
+        }
+        // Cancelling the task drops the sender.
+        answer.await.ok()
     }
 
     /// Cancels also what was delegated from the task.
@@ -1793,6 +1831,10 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> Delegation for Arc<TaskRunn
     fn ask_peer<'a>(&'a self, seat: Seat, peer: AgentId, question: &'a str) -> PeerAnswer<'a> {
         Box::pin(TaskRunner::ask_peer(self, seat, peer, question))
     }
+
+    fn handoff_assist<'a>(&'a self, seat: Seat, peer: AgentId, task: &'a str) -> PeerAnswer<'a> {
+        Box::pin(TaskRunner::handoff_assist(self, seat, peer, task))
+    }
 }
 
 /// `US$ 1,20`, as the user reads it.
@@ -2099,30 +2141,7 @@ impl<S: WorkStore, R: AgentRuntime, E: OfficeEvents> TurnObserver for TurnRecord
         {
             return Some(option.to_owned());
         }
-        let (reply, answer) = oneshot::channel();
-        {
-            let mut floor = self.runner.floor();
-            let desk = floor.desks.get_mut(&self.seat)?;
-            if desk.cancel.is_cancelled() {
-                return None;
-            }
-            let id = self
-                .runner
-                .next_permission_id
-                .fetch_add(1, Ordering::Relaxed);
-            desk.permissions
-                .push((PendingPermission { id, question }, reply));
-            self.runner.events.agent_changed(&desk.snapshot(self.seat));
-        }
-        // While it waits, the agent may work on another project.
-        if let Err(error) = self.runner.wake(self.seat.agent_id) {
-            eprintln!(
-                "agent {} could not take other work: {error}",
-                self.seat.agent_id.0
-            );
-        }
-        // Cancelling the task drops the sender.
-        answer.await.ok()
+        self.runner.ask_owner(self.seat, question).await
     }
 }
 

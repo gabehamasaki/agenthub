@@ -136,6 +136,11 @@ impl Delegation for RecordedEvents {
         self.0.lock().unwrap().push("ask peer");
         Box::pin(async { Ok("ok".to_owned()) })
     }
+
+    fn handoff_assist<'a>(&'a self, _: Seat, _: AgentId, _: &'a str) -> PeerAnswer<'a> {
+        self.0.lock().unwrap().push("handoff assist");
+        Box::pin(async { Ok("ok".to_owned()) })
+    }
 }
 
 struct Office {

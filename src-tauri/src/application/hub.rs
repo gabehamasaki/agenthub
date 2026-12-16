@@ -57,6 +57,7 @@ const REQUEST_HIRE: &str = "request_hire";
 const PROPOSE_DAG: &str = "propose_dag";
 const DELEGATE_TASK: &str = "delegate_task";
 const ASK_PEER: &str = "ask_peer";
+const HANDOFF_ASSIST: &str = "handoff_assist";
 const REPORT_BACK: &str = "report_back";
 const REQUEST_STAFF: &str = "request_staff";
 const UPDATE_TEAM_MEMBER: &str = "update_team_member";
@@ -82,6 +83,7 @@ pub const TOOL_NAMES: &[&str] = &[
     FORGET,
     ASK_APPROVAL,
     ASK_PEER,
+    HANDOFF_ASSIST,
     LIST_WORK_ITEMS,
     CREATE_WORK_ITEM,
     COMMENT_WORK_ITEM,
@@ -180,6 +182,10 @@ pub trait Delegation: Send + Sync {
 
     /// Asks a colleague a short question, in a session of theirs that reads and changes nothing.
     fn ask_peer<'a>(&'a self, seat: Seat, peer: AgentId, question: &'a str) -> PeerAnswer<'a>;
+
+    /// A colleague does a piece of the work in the worktree of the agent's run, after a checkpoint
+    /// and, unless the card is autonomous, the user's quick approval.
+    fn handoff_assist<'a>(&'a self, seat: Seat, peer: AgentId, task: &'a str) -> PeerAnswer<'a>;
 }
 
 pub struct Hub<S, A, M, E> {
@@ -294,6 +300,7 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
         colleagues.retain(|member| member.id() != agent.id());
         if !colleagues.is_empty() {
             tools.push(ask_peer_tool(&colleagues));
+            tools.push(handoff_assist_tool(&colleagues));
         }
         if self.godot.is_some() && self.has_plugin(&project, Plugin::Godot)? {
             tools.extend(godot_tools());
@@ -363,6 +370,10 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
             DELEGATE_TASK => self.delegate_task(&agent, &project, &read_arguments(arguments)?),
             ASK_PEER => {
                 self.ask_peer(&agent, &project, read_arguments(arguments)?)
+                    .await
+            }
+            HANDOFF_ASSIST => {
+                self.handoff_assist(&agent, &project, read_arguments(arguments)?)
                     .await
             }
             REPORT_BACK if !agent.is_ceo() => {
@@ -653,6 +664,30 @@ impl<S: HubStore, A: PlanAccounts, M: ModelCatalog, E: OfficeEvents> Hub<S, A, M
                 error => HubError::Refused(error.to_string()),
             })?;
         Ok(format!("{} answers:\n\n{answer}", input.to))
+    }
+
+    async fn handoff_assist(
+        &self,
+        agent: &Agent,
+        project: &Project,
+        input: HandoffAssistInput,
+    ) -> Result<String, HubError> {
+        let team = self.store.list_by_team(project.team_id())?;
+        let peer = team
+            .iter()
+            .find(|member| member.profile().name == input.to)
+            .ok_or_else(|| {
+                HubError::Refused(format!("nobody is called {} in this team", input.to))
+            })?;
+        let answer = self
+            .delegation
+            .handoff_assist(Seat::of(agent, project), peer.id(), &input.task)
+            .await
+            .map_err(|error| match error {
+                TaskRunnerError::Repository(error) => HubError::Repository(error),
+                error => HubError::Refused(error.to_string()),
+            })?;
+        Ok(format!("{} finished:\n\n{answer}", input.to))
     }
 
     fn delegate_task(
@@ -1988,6 +2023,36 @@ fn ask_peer_tool(colleagues: &[Agent]) -> HubTool {
     }
 }
 
+fn handoff_assist_tool(colleagues: &[Agent]) -> HubTool {
+    HubTool {
+        name: HANDOFF_ASSIST,
+        description: "Asks a colleague to do one small piece of work right inside your own \
+                      worktree, then gives the result back to you. Use it when the piece needs \
+                      their skill (for example art or tests) and not a card of its own. A \
+                      checkpoint is saved first so you can undo it, and the owner may be asked \
+                      to approve it. It only works while your card runs in a worktree. To pass \
+                      work on for good, use delegate_task."
+            .into(),
+        input: json!({
+            "type": "object",
+            "properties": {
+                "to": {
+                    "type": "string",
+                    "enum": colleagues
+                        .iter()
+                        .map(|member| member.profile().name.clone())
+                        .collect::<Vec<_>>(),
+                },
+                "task": {
+                    "type": "string",
+                    "description": "The piece of work, with the files and context they need",
+                },
+            },
+            "required": ["to", "task"],
+        }),
+    }
+}
+
 fn request_staff_tool() -> HubTool {
     HubTool {
         name: REQUEST_STAFF,
@@ -2496,6 +2561,12 @@ struct DelegationInput {
 struct PeerQuestionInput {
     to: String,
     question: String,
+}
+
+#[derive(Deserialize)]
+struct HandoffAssistInput {
+    to: String,
+    task: String,
 }
 
 #[derive(Deserialize)]

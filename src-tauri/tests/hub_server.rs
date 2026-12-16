@@ -78,6 +78,10 @@ impl Delegation for Silence {
     fn ask_peer<'a>(&'a self, _: Seat, _: AgentId, _: &'a str) -> PeerAnswer<'a> {
         Box::pin(async { Ok(String::new()) })
     }
+
+    fn handoff_assist<'a>(&'a self, _: Seat, _: AgentId, _: &'a str) -> PeerAnswer<'a> {
+        Box::pin(async { Ok(String::new()) })
+    }
 }
 
 impl TurnObserver for Silence {
