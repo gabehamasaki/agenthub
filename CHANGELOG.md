@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.33.3] - 2026-12-16
+
 ### Corrigido
 
 - O botão "Encerrar e pedir a ata" fica desabilitado e mostra "Gerando a ata…" enquanto o CEO escreve, e o app recusa um segundo pedido de ata enquanto o primeiro não termina, em vez de gerar várias atas.
