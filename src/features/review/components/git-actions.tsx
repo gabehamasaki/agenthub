@@ -1,3 +1,7 @@
+import { Button } from "hamasakis-ui/button";
+import { Checkbox } from "hamasakis-ui/checkbox";
+import { Textarea } from "hamasakis-ui/form";
+import { Notice } from "hamasakis-ui/notice";
 import { useState } from "react";
 import type { ChangedFile } from "../api/review";
 import { useCommitChanges, usePull, usePush, useSuggestCommitMessage } from "../api/git-actions";
@@ -36,13 +40,12 @@ export function GitActions({ projectId, files, writerId }: GitActionsProps) {
           <legend>Arquivos do commit</legend>
           {files.map((file) => (
             <label key={file.path} title={file.protected ? "Protegido pelo projeto: não entra em commits." : file.path}>
-              <input
-                type="checkbox"
+              <Checkbox
                 disabled={file.protected}
                 checked={!file.protected && !unchecked.has(file.path)}
-                onChange={(event) => {
+                onCheckedChange={(checked) => {
                   const next = new Set(unchecked);
-                  if (event.target.checked) next.delete(file.path);
+                  if (checked === true) next.delete(file.path);
                   else next.add(file.path);
                   setUnchecked(next);
                 }}
@@ -56,7 +59,7 @@ export function GitActions({ projectId, files, writerId }: GitActionsProps) {
       {hasChanges && (
         <label>
           <span>Commit</span>
-          <textarea
+          <Textarea
             rows={4}
             value={message}
             placeholder="feat: o que mudou"
@@ -65,30 +68,28 @@ export function GitActions({ projectId, files, writerId }: GitActionsProps) {
         </label>
       )}
       {hasChanges && writerId && (
-        <button
-          type="button"
-          className="button"
+        <Button
           disabled={isBusy}
           title="O agente lê as mudanças e escreve o título e a descrição. Você edita antes de commitar."
           onClick={() => suggest.mutate(writerId, { onSuccess: setMessage })}
         >
           {suggest.isPending ? "Escrevendo…" : "✦ Gerar com IA"}
-        </button>
+        </Button>
       )}
       {hasChanges && (
-        <button type="submit" className="button primary" disabled={isBusy || message.trim() === "" || chosen.length === 0}>
+        <Button type="submit" variant="primary" disabled={isBusy || message.trim() === "" || chosen.length === 0}>
           {chosen.length === files.length ? "Commitar tudo" : `Commitar ${chosen.length} de ${files.length}`}
-        </button>
+        </Button>
       )}
       <div className="git-sync">
-        <button type="button" className="button" disabled={isBusy} onClick={() => pull.mutate()}>
+        <Button disabled={isBusy} onClick={() => pull.mutate()}>
           {pull.isPending ? "Baixando…" : "Pull"}
-        </button>
-        <button type="button" className="button" disabled={isBusy} onClick={() => push.mutate()}>
+        </Button>
+        <Button disabled={isBusy} onClick={() => push.mutate()}>
           {push.isPending ? "Enviando…" : "Push"}
-        </button>
+        </Button>
       </div>
-      {error && <p className="error">{error.message}</p>}
+      {error && <Notice variant="error">{error.message}</Notice>}
       {push.isSuccess && !error && <p className="review-note">Push feito.</p>}
       {pull.isSuccess && !error && <p className="review-note">Pull feito.</p>}
     </form>

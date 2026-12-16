@@ -103,14 +103,6 @@ ul {
   list-style: none;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-
 /* One look for every text field. Low specificity (:where) so a field that sets its own size or
    padding keeps it, and the ones that already matched stay as they were. */
 :where(
@@ -1093,7 +1085,7 @@ pre {
   margin: 0 -14px;
 }
 
-.document-list button {
+.document-list li > button {
   display: grid;
   width: 100%;
   padding: 7px 14px 7px 20px;
@@ -1105,11 +1097,11 @@ pre {
   cursor: pointer;
 }
 
-.document-list button:hover {
+.document-list li > button:hover {
   background: var(--bar);
 }
 
-.document-list button:focus-visible,
+.document-list li > button:focus-visible,
 .paper:focus-visible {
   outline-offset: -3px;
 }

@@ -1,3 +1,7 @@
+import { Button } from "hamasakis-ui/button";
+import { Notice } from "hamasakis-ui/notice";
+import { Select } from "hamasakis-ui/select";
+import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import { reviewMessage } from "../utils/review-message";
 import { type ChangedFile, type ReviewComment, useFileDiff, useMarkdownFile, useProjectChanges, useReviewComments } from "../api/review";
@@ -40,31 +44,38 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
   const files = changes.data ?? [];
   const open = files.find(({ path }) => path === chosen) ?? files[0];
 
-  if (changes.error) return <main className="reader"><p className="error">{changes.error.message}</p></main>;
+  if (changes.error) return <main className="reader"><Notice variant="error">{changes.error.message}</Notice></main>;
   if (changes.data === null) {
     return (
       <main className="reader">
-        <p className="window review-empty">
+        <Window className="review-empty">
+          <p>
           A pasta deste projeto não é um repositório git, então não há como saber o que mudou. Rode
           <code> git init </code> nela para começar a acompanhar.
-        </p>
+          </p>
+        </Window>
       </main>
     );
   }
   if (changes.data && files.length === 0) {
     return (
       <main className="reader">
-        <p className="window review-empty">Nenhuma mudança desde o último commit. Quando um guaxinim mexer no código, ela aparece aqui.</p>
-        <aside className="window document-list">
+        <Window className="review-empty">
+          <p>Nenhuma mudança desde o último commit. Quando um guaxinim mexer no código, ela aparece aqui.</p>
+        </Window>
+        <Window className="document-list">
           <GitActions projectId={projectId} files={[]} />
-        </aside>
+        </Window>
       </main>
     );
   }
 
   return (
     <main className="reader">
-      <aside className="window document-list">
+      <Window
+        title={files.length === 1 ? "1 arquivo alterado" : `${files.length} arquivos alterados`}
+        className="document-list"
+      >
         {openComments.length > 0 && reviewer && (
           <form
             className="review-send"
@@ -75,30 +86,25 @@ export function ReviewPage({ projectId, people, onSend, isSending, sendError }: 
           >
             <label>
               <span>Enviar para</span>
-              <select value={reviewer.id} onChange={(event) => setReviewerId(event.target.value)}>
-                {people.map(({ id, name, roleTitle }) => (
-                  <option key={id} value={id}>
-                    {name}, {roleTitle}
-                  </option>
-                ))}
-              </select>
+              <Select
+                value={reviewer.id}
+                onValueChange={setReviewerId}
+                options={people.map(({ id, name, roleTitle }) => ({ value: id, label: `${name}, ${roleTitle}` }))}
+              />
             </label>
-            <button type="submit" className="button primary" disabled={isSending}>
+            <Button type="submit" variant="primary" disabled={isSending}>
               {openComments.length === 1 ? "Enviar 1 comentário" : `Enviar ${openComments.length} comentários`}
-            </button>
-            {sendError && <p className="error">{sendError}</p>}
+            </Button>
+            {sendError && <Notice variant="error">{sendError}</Notice>}
           </form>
         )}
-        <h2 className="window-title">
-          {files.length === 1 ? "1 arquivo alterado" : `${files.length} arquivos alterados`}
-        </h2>
         <ul>
           {files.map((file) => (
             <FileItem key={file.path} file={file} count={countOpen(comments.data, file.path)} isOpen={file === open} onOpen={() => setChosen(file.path)} />
           ))}
         </ul>
         <GitActions projectId={projectId} files={files} writerId={reviewer?.id} />
-      </aside>
+      </Window>
       {open && <FileDiffView
           key={open.path}
           projectId={projectId}
