@@ -17,6 +17,7 @@ use super::{
     task::{Task, TaskId},
     team::{Team, TeamId},
     usage::{DailySpend, TokenSpend},
+    voice_settings::VoiceSettings,
     work_item::{WorkItem, WorkItemId},
 };
 
@@ -295,4 +296,11 @@ pub trait GodotSettingsRepository {
         project_id: ProjectId,
         executable_path: Option<&str>,
     ) -> Result<(), RepositoryError>;
+}
+
+/// How voice works for the whole app: dictation, reading aloud and talking.
+pub trait VoiceSettingsRepository {
+    /// The defaults while nothing has been saved.
+    fn voice_settings(&self) -> Result<VoiceSettings, RepositoryError>;
+    fn save_voice_settings(&self, settings: &VoiceSettings) -> Result<(), RepositoryError>;
 }
