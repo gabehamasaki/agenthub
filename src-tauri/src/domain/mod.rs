@@ -19,4 +19,5 @@ pub mod task;
 pub mod team;
 pub mod usage;
 pub mod voice;
+pub mod voice_settings;
 pub mod work_item;

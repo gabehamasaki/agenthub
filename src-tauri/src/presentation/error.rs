@@ -34,6 +34,7 @@ use crate::{
         review_comment::ReviewCommentError,
         task::TaskError,
         team::TeamError,
+        voice_settings::VoiceSettingsError,
         work_item::WorkItemError,
     },
     infrastructure::{
@@ -104,6 +105,17 @@ impl CommandError {
 impl From<tauri_plugin_updater::Error> for CommandError {
     fn from(error: tauri_plugin_updater::Error) -> Self {
         Self::new("updateFailed", &error)
+    }
+}
+
+impl From<VoiceSettingsError> for CommandError {
+    fn from(error: VoiceSettingsError) -> Self {
+        let code = match error {
+            VoiceSettingsError::Speed(_) => "invalidSpeechSpeed",
+            VoiceSettingsError::SendPause => "invalidSendPause",
+            VoiceSettingsError::PushToTalk => "blankPushToTalk",
+        };
+        Self::new(code, &error)
     }
 }
 

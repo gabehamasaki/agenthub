@@ -38,6 +38,7 @@ use crate::{
         team::{Team, TeamId},
         usage::{DailySpend, TokenSpend},
         voice::Voice,
+        voice_settings::VoiceSettings,
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
     infrastructure::{
@@ -225,6 +226,28 @@ impl From<TeamChoiceInput> for TeamChoice {
         match choice {
             TeamChoiceInput::Existing { id } => Self::Existing(TeamId(id)),
             TeamChoiceInput::New { name } => Self::New { name },
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceSettingsDto {
+    pub language: Option<String>,
+    pub read_aloud: bool,
+    pub speed_percent: u32,
+    pub send_pause_ms: u32,
+    pub push_to_talk: String,
+}
+
+impl From<VoiceSettings> for VoiceSettingsDto {
+    fn from(settings: VoiceSettings) -> Self {
+        Self {
+            language: settings.language,
+            read_aloud: settings.read_aloud,
+            speed_percent: settings.speed_percent,
+            send_pause_ms: settings.send_pause_ms,
+            push_to_talk: settings.push_to_talk,
         }
     }
 }

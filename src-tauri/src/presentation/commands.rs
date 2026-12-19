@@ -15,7 +15,8 @@ use super::{
         MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
         PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto, ProjectSkillDto,
         PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto,
-        TeamChoiceInput, TeamDto, WorkItemDraftInput, WorkItemDto, WorkItemEditInput,
+        TeamChoiceInput, TeamDto, VoiceSettingsDto, WorkItemDraftInput, WorkItemDto,
+        WorkItemEditInput,
     },
     error::CommandError,
     events::TauriEvents,
@@ -45,12 +46,14 @@ use crate::{
             AgentRepository, AttachmentRepository, ChatRepository, CommentRepository,
             ConversationRepository, MeetingRepository, MemoryRepository, PluginRepository,
             ProjectRepository, ProjectSkillRepository, ProposalRepository, ReviewRepository,
-            TaskRepository, TeamRepository, UsageRepository, WorkItemRepository,
+            TaskRepository, TeamRepository, UsageRepository, VoiceSettingsRepository,
+            WorkItemRepository,
         },
         review_comment::ReviewCommentId,
         seat::Seat,
         task::TaskId,
         team::TeamId,
+        voice_settings::VoiceSettings,
         work_item::{WorkItem, WorkItemId, WorkItemStatus},
     },
     infrastructure::{
@@ -1060,6 +1063,29 @@ pub async fn finish_login(
     code: String,
 ) -> Result<(), CommandError> {
     Ok(plans.finish_login(provider.into(), &code).await?)
+}
+
+#[tauri::command(async)]
+pub fn get_voice_settings(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<VoiceSettingsDto, CommandError> {
+    Ok(database.voice_settings()?.into())
+}
+
+#[tauri::command(async)]
+pub fn set_voice_settings(
+    database: State<'_, Arc<SqliteDatabase>>,
+    settings: VoiceSettingsDto,
+) -> Result<VoiceSettingsDto, CommandError> {
+    let settings = VoiceSettings::new(
+        settings.language,
+        settings.read_aloud,
+        settings.speed_percent,
+        settings.send_pause_ms,
+        settings.push_to_talk,
+    )?;
+    database.save_voice_settings(&settings)?;
+    Ok(settings.into())
 }
 
 /// Megabytes still to download before dictating, or `None` when it is ready.

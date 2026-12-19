@@ -203,6 +203,8 @@ pub fn run() {
             commands::missing_voices,
             commands::install_voices,
             commands::missing_dictation,
+            commands::get_voice_settings,
+            commands::set_voice_settings,
             commands::missing_speech,
             commands::install_dictation,
             commands::install_speech,
