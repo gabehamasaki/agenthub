@@ -10,6 +10,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Aba "Voz" em Configurações: idioma do ditado, ler respostas em voz alta, velocidade, pausa antes de enviar e tecla de apertar para falar (ainda só guardam a escolha).
 - Ajustes de voz salvos no app (idioma, ler respostas em voz alta, velocidade, pausa antes de enviar e tecla de apertar para falar), ainda sem tela.
 
 ## [1.34.2] - 2026-12-16

@@ -29,6 +29,7 @@ import { readSeenVersion, saveSeenVersion } from "../features/settings/utils/see
 import { useAppVersion } from "../features/updates/api/updates";
 import { UpdateButton } from "../features/updates/components/update-button";
 import { DownloadStatus } from "../features/voice/components/download-status";
+import { VoiceSettingsPanel } from "../features/voice/components/voice-settings";
 import { resolvePath } from "../utils/links";
 import { BoardPage } from "./board-page";
 import { MeetingPage } from "./meeting-page";
@@ -216,6 +217,7 @@ export function App() {
             tab={settingsTab}
             onTabChange={setSettingsTab}
             appearance={<AppearanceSettings />}
+            voice={<VoiceSettingsPanel />}
             promptDrafts={promptDrafts}
             onPromptDraftsChange={setPromptDrafts}
           />
