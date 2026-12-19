@@ -14,6 +14,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Voz das respostas pela ElevenLabs (Eleven v4, v3, Multilingual v2 ou Flash v2.5) como alternativa ao Piper local, com a mesma chave de API do ditado. Todos os agentes usam a voz escolhida; a velocidade só vale nos modelos Multilingual v2 e Flash v2.5.
 - Ditado pela ElevenLabs (Scribe v2) como alternativa ao Whisper local, com a sua chave de API, em Configurações > Voz. O áudio vai para a ElevenLabs e não há prévia ao vivo enquanto você fala.
 - Ditado com o modelo Whisper large-v3 turbo (mais preciso, 574 MB), escolhido em Configurações > Voz; o small continua como padrão.
 - Aba "Voz" em Configurações: idioma do ditado, ler respostas em voz alta, velocidade, pausa antes de enviar e tecla de apertar para falar (ainda só guardam a escolha).

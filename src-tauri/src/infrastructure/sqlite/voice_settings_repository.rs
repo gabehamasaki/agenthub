@@ -3,7 +3,9 @@ use rusqlite::{OptionalExtension, params};
 use super::SqliteDatabase;
 use crate::domain::{
     repositories::{RepositoryError, VoiceSettingsRepository},
-    voice_settings::{DictationModel, DictationProvider, VoiceSettings},
+    voice_settings::{
+        DictationModel, DictationProvider, ElevenLabsModel, SpeechProvider, VoiceSettings,
+    },
 };
 
 impl VoiceSettingsRepository for SqliteDatabase {
@@ -11,7 +13,8 @@ impl VoiceSettingsRepository for SqliteDatabase {
         let stored = self
             .connection()
             .query_row(
-                "SELECT language, read_aloud, speed_percent, send_pause_ms, push_to_talk, dictation_model, dictation_provider
+                "SELECT language, read_aloud, speed_percent, send_pause_ms, push_to_talk, dictation_model, dictation_provider,
+                        speech_provider, elevenlabs_model, elevenlabs_voice_id
                  FROM voice_settings WHERE id = 1",
                 [],
                 |row| {
@@ -25,6 +28,11 @@ impl VoiceSettingsRepository for SqliteDatabase {
                             .unwrap_or_default(),
                         dictation_provider: DictationProvider::from_id(&row.get::<_, String>(6)?)
                             .unwrap_or_default(),
+                        speech_provider: SpeechProvider::from_id(&row.get::<_, String>(7)?)
+                            .unwrap_or_default(),
+                        elevenlabs_model: ElevenLabsModel::from_id(&row.get::<_, String>(8)?)
+                            .unwrap_or_default(),
+                        elevenlabs_voice_id: row.get(9)?,
                     })
                 },
             )
@@ -35,8 +43,9 @@ impl VoiceSettingsRepository for SqliteDatabase {
     fn save_voice_settings(&self, settings: &VoiceSettings) -> Result<(), RepositoryError> {
         self.connection().execute(
             "INSERT INTO voice_settings
-                 (id, language, read_aloud, speed_percent, send_pause_ms, push_to_talk, dictation_model, dictation_provider)
-             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 (id, language, read_aloud, speed_percent, send_pause_ms, push_to_talk, dictation_model, dictation_provider,
+                  speech_provider, elevenlabs_model, elevenlabs_voice_id)
+             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT (id) DO UPDATE SET
                  language = excluded.language,
                  read_aloud = excluded.read_aloud,
@@ -44,7 +53,10 @@ impl VoiceSettingsRepository for SqliteDatabase {
                  send_pause_ms = excluded.send_pause_ms,
                  push_to_talk = excluded.push_to_talk,
                  dictation_model = excluded.dictation_model,
-                 dictation_provider = excluded.dictation_provider",
+                 dictation_provider = excluded.dictation_provider,
+                 speech_provider = excluded.speech_provider,
+                 elevenlabs_model = excluded.elevenlabs_model,
+                 elevenlabs_voice_id = excluded.elevenlabs_voice_id",
             params![
                 settings.language,
                 settings.read_aloud,
@@ -52,7 +64,10 @@ impl VoiceSettingsRepository for SqliteDatabase {
                 settings.send_pause_ms,
                 settings.push_to_talk,
                 settings.dictation_model.id(),
-                settings.dictation_provider.id()
+                settings.dictation_provider.id(),
+                settings.speech_provider.id(),
+                settings.elevenlabs_model.id(),
+                settings.elevenlabs_voice_id
             ],
         )?;
         Ok(())
@@ -91,15 +106,19 @@ mod tests {
         let database = SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap();
         assert_eq!(database.voice_settings().unwrap(), VoiceSettings::default());
 
-        let settings = VoiceSettings::new(
-            DictationProvider::ElevenLabs,
-            DictationModel::LargeV3Turbo,
-            Some("pt".into()),
-            true,
-            125,
-            3000,
-            "Ctrl+Shift".into(),
-        )
+        let settings = VoiceSettings {
+            dictation_provider: DictationProvider::ElevenLabs,
+            dictation_model: DictationModel::LargeV3Turbo,
+            language: Some("en".into()),
+            read_aloud: true,
+            speed_percent: 125,
+            send_pause_ms: 3000,
+            push_to_talk: "Ctrl+Shift".into(),
+            speech_provider: SpeechProvider::ElevenLabs,
+            elevenlabs_model: ElevenLabsModel::FlashV2_5,
+            elevenlabs_voice_id: "voice-1".into(),
+        }
+        .validated()
         .unwrap();
         database.save_voice_settings(&settings).unwrap();
         assert_eq!(database.voice_settings().unwrap(), settings);
