@@ -261,12 +261,14 @@ impl VoiceKit {
     pub async fn transcribe(
         &self,
         model: DictationModel,
+        language: Option<String>,
         audio: Vec<f32>,
     ) -> Result<String, VoiceError> {
         self.finishing.store(true, Ordering::Relaxed);
         let _running = self.running.lock().await;
         self.finishing.store(false, Ordering::Relaxed);
-        self.run_whisper(model, audio, threads(), None).await
+        self.run_whisper(model, language, audio, threads(), None)
+            .await
     }
 
     /// A quick guess at the recording so far, shown while the user is still speaking. Only the
@@ -275,6 +277,7 @@ impl VoiceKit {
     pub async fn transcribe_draft(
         &self,
         model: DictationModel,
+        language: Option<String>,
         mut audio: Vec<f32>,
     ) -> Result<String, VoiceError> {
         // A guess made while another run is busy would only slow that one down.
@@ -284,6 +287,7 @@ impl VoiceKit {
         audio.drain(..audio.len().saturating_sub(DRAFT_SAMPLES));
         self.run_whisper(
             model,
+            language,
             audio,
             draft_threads(),
             Some(Arc::clone(&self.finishing)),
@@ -294,6 +298,7 @@ impl VoiceKit {
     async fn run_whisper(
         &self,
         model: DictationModel,
+        language: Option<String>,
         mut audio: Vec<f32>,
         threads: i32,
         give_up: Option<Arc<AtomicBool>>,
@@ -306,8 +311,10 @@ impl VoiceKit {
                 .create_state()
                 .map_err(|error| VoiceError::Engine(error.to_string()))?;
             let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-            params.set_language(Some("pt"));
-            params.set_initial_prompt(DICTATION_PROMPT);
+            params.set_language(Some(language.as_deref().unwrap_or("auto")));
+            if language.as_deref() == Some("pt") {
+                params.set_initial_prompt(DICTATION_PROMPT);
+            }
             params.set_n_threads(threads);
             params.set_print_progress(false);
             params.set_print_realtime(false);
@@ -365,7 +372,12 @@ impl VoiceKit {
         Ok(Arc::clone(context))
     }
 
-    async fn synthesize(&self, text: &str, voice: Voice) -> Result<Vec<u8>, VoiceError> {
+    async fn synthesize(
+        &self,
+        text: &str,
+        voice: Voice,
+        speed_percent: u32,
+    ) -> Result<Vec<u8>, VoiceError> {
         if !self.missing(&VoicePart::for_voice(voice)).is_empty() {
             return Err(VoiceError::NotInstalled);
         }
@@ -374,7 +386,7 @@ impl VoiceKit {
         let rate = sample_rate(&config)?;
         let pitch = voice.pitch_percent();
         // A slower reading played faster sounds higher at the same pace, and the other way round.
-        let length_scale = format!("{:.2}", f64::from(pitch) / 100.0);
+        let length_scale = format!("{:.2}", f64::from(pitch) / f64::from(speed_percent));
         let mut piper = Command::from(windowless(self.folder.join(VoicePart::Engine.marker())))
             .arg("--model")
             .arg(self.folder.join(model.file))
@@ -399,8 +411,13 @@ impl VoiceKit {
 }
 
 impl Speech for VoiceKit {
-    async fn read_aloud(&self, text: &str, voice: Voice) -> Result<Vec<u8>, SpeechError> {
-        self.synthesize(text, voice)
+    async fn read_aloud(
+        &self,
+        text: &str,
+        voice: Voice,
+        speed_percent: u32,
+    ) -> Result<Vec<u8>, SpeechError> {
+        self.synthesize(text, voice, speed_percent)
             .await
             .map_err(|error| match error {
                 VoiceError::NotInstalled => SpeechError::NotInstalled,

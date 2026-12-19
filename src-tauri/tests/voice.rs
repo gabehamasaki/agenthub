@@ -44,15 +44,22 @@ async fn what_an_agent_says_can_be_dictated_back() {
 
     let sentence = "Oi, eu sou a Nina. Terminei os testes do jogo.";
     for voice in [Voice::Faber, Voice::FaberHigh] {
-        let wav = kit.read_aloud(sentence, voice).await.unwrap();
+        let wav = kit.read_aloud(sentence, voice, 100).await.unwrap();
         let heard = kit
-            .transcribe(DictationModel::Small, as_whisper_audio(&wav))
+            .transcribe(
+                DictationModel::Small,
+                Some("pt".into()),
+                as_whisper_audio(&wav),
+            )
             .await
             .unwrap();
         assert!(heard.contains("Terminei os testes"), "{voice:?}: {heard}");
     }
-    let normal = kit.read_aloud(sentence, Voice::Faber).await.unwrap();
-    let high = kit.read_aloud(sentence, Voice::FaberHigh).await.unwrap();
+    let normal = kit.read_aloud(sentence, Voice::Faber, 100).await.unwrap();
+    let high = kit
+        .read_aloud(sentence, Voice::FaberHigh, 100)
+        .await
+        .unwrap();
     let rate = |wav: &[u8]| u32::from_le_bytes(wav[24..28].try_into().unwrap());
     assert_eq!((rate(&normal), rate(&high)), (22_050, 28_224));
     let seconds = |wav: &[u8]| (wav.len() - 44) as f64 / f64::from(rate(wav) * 2);
@@ -60,7 +67,7 @@ async fn what_an_agent_says_can_be_dictated_back() {
 
     let silence = vec![0.0; 16_000 * 2];
     assert!(
-        kit.transcribe(DictationModel::Small, silence)
+        kit.transcribe(DictationModel::Small, Some("pt".into()), silence)
             .await
             .is_err()
     );

@@ -87,7 +87,8 @@ impl Default for VoiceSettings {
     fn default() -> Self {
         Self {
             dictation_model: DictationModel::default(),
-            language: None,
+            // Dictation always assumed Portuguese before this was a setting.
+            language: Some("pt".to_string()),
             read_aloud: false,
             speed_percent: 100,
             send_pause_ms: 1500,
@@ -130,6 +131,11 @@ mod tests {
     fn rejects_an_empty_push_to_talk() {
         let result = VoiceSettings::new(DictationModel::Small, None, false, 100, 1500, "  ".into());
         assert_eq!(result, Err(VoiceSettingsError::PushToTalk));
+    }
+
+    #[test]
+    fn dictation_keeps_assuming_portuguese_until_changed() {
+        assert_eq!(VoiceSettings::default().language.as_deref(), Some("pt"));
     }
 
     #[test]

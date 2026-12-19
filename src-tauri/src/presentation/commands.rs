@@ -1171,8 +1171,14 @@ pub async fn transcribe(
     voice: State<'_, Arc<VoiceKit>>,
     request: Request<'_>,
 ) -> Result<String, CommandError> {
-    let model = database.voice_settings()?.dictation_model;
-    Ok(voice.transcribe(model, recording(&request)?).await?)
+    let settings = database.voice_settings()?;
+    Ok(voice
+        .transcribe(
+            settings.dictation_model,
+            settings.language,
+            recording(&request)?,
+        )
+        .await?)
 }
 
 /// What the user said so far, while still recording. Same body as `transcribe`.
@@ -1182,8 +1188,14 @@ pub async fn transcribe_draft(
     voice: State<'_, Arc<VoiceKit>>,
     request: Request<'_>,
 ) -> Result<String, CommandError> {
-    let model = database.voice_settings()?.dictation_model;
-    Ok(voice.transcribe_draft(model, recording(&request)?).await?)
+    let settings = database.voice_settings()?;
+    Ok(voice
+        .transcribe_draft(
+            settings.dictation_model,
+            settings.language,
+            recording(&request)?,
+        )
+        .await?)
 }
 
 fn recording(request: &Request<'_>) -> Result<Vec<f32>, CommandError> {
@@ -1233,8 +1245,15 @@ pub async fn read_aloud(
     agent_id: Uuid,
     text: String,
 ) -> Result<Response, CommandError> {
-    let wav = application::read_aloud::read_aloud(&**database, &**voice, AgentId(agent_id), &text)
-        .await?;
+    let speed_percent = database.voice_settings()?.speed_percent;
+    let wav = application::read_aloud::read_aloud(
+        &**database,
+        &**voice,
+        AgentId(agent_id),
+        &text,
+        speed_percent,
+    )
+    .await?;
     Ok(Response::new(wav))
 }
 
