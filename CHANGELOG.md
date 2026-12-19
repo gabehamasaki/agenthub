@@ -8,6 +8,10 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+### Alterado
+
+- O idioma do ditado e a velocidade escolhidos em Configurações > Voz agora valem de fato (ditado e leitura em voz alta dos agentes). O idioma padrão continua português; "Automático" detecta sozinho.
+
 ### Adicionado
 
 - Ditado com o modelo Whisper large-v3 turbo (mais preciso, 574 MB), escolhido em Configurações > Voz; o small continua como padrão.

@@ -22,6 +22,7 @@ pub async fn read_aloud(
     speech: &impl Speech,
     agent_id: AgentId,
     text: &str,
+    speed_percent: u32,
 ) -> Result<Vec<u8>, ReadAloudError> {
     let text = text.trim();
     if text.is_empty() {
@@ -30,5 +31,7 @@ pub async fn read_aloud(
     let agent = agents
         .find(agent_id)?
         .ok_or(ReadAloudError::AgentNotFound)?;
-    Ok(speech.read_aloud(text, agent.voice()).await?)
+    Ok(speech
+        .read_aloud(text, agent.voice(), speed_percent)
+        .await?)
 }

@@ -273,11 +273,12 @@ pub enum SpeechError {
 
 /// Reads text aloud on the user's machine.
 pub trait Speech {
-    /// Returns a WAV file.
+    /// Returns a WAV file. A `speed_percent` of 100 is the normal pace.
     fn read_aloud(
         &self,
         text: &str,
         voice: Voice,
+        speed_percent: u32,
     ) -> impl Future<Output = Result<Vec<u8>, SpeechError>> + Send;
 }
 
