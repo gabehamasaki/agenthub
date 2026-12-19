@@ -115,3 +115,29 @@ export function useDownloadProgress(active: boolean) {
 
   return progress;
 }
+
+export interface VoiceSettings {
+  /** `null` lets dictation detect the spoken language. */
+  language: string | null;
+  readAloud: boolean;
+  speedPercent: number;
+  sendPauseMs: number;
+  pushToTalk: string;
+}
+
+const settingsKey = ["voice-settings"];
+
+export function useVoiceSettings() {
+  return useQuery({
+    queryKey: settingsKey,
+    queryFn: () => callCommand<VoiceSettings>("get_voice_settings"),
+  });
+}
+
+export function useSaveVoiceSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: VoiceSettings) => callCommand<VoiceSettings>("set_voice_settings", { settings }),
+    onSuccess: (saved) => queryClient.setQueryData(settingsKey, saved),
+  });
+}

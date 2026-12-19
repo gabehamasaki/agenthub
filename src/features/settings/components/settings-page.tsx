@@ -5,11 +5,12 @@ import { useAppVersion } from "../../updates/api/updates";
 import { GeneralSettings } from "./general-settings";
 import { WhatsNew } from "./whats-new";
 
-export type SettingsTab = "general" | "whatsNew" | "prompts" | "usage";
+export type SettingsTab = "general" | "whatsNew" | "voice" | "prompts" | "usage";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "Geral" },
   { id: "whatsNew", label: "Novidades" },
+  { id: "voice", label: "Voz" },
   { id: "prompts", label: "Prompts" },
   { id: "usage", label: "Uso" },
 ];
@@ -19,11 +20,13 @@ interface SettingsPageProps {
   onTabChange: (tab: SettingsTab) => void;
   /** The theme, palette and accessibility controls live in the app, which features cannot import. */
   appearance: ReactNode;
+  /** The voice controls come from the voice feature, which settings cannot import. */
+  voice: ReactNode;
   promptDrafts: PromptDrafts;
   onPromptDraftsChange: (drafts: PromptDrafts) => void;
 }
 
-export function SettingsPage({ tab, onTabChange, appearance, promptDrafts, onPromptDraftsChange }: SettingsPageProps) {
+export function SettingsPage({ tab, onTabChange, appearance, voice, promptDrafts, onPromptDraftsChange }: SettingsPageProps) {
   const version = useAppVersion();
 
   return (
@@ -36,6 +39,7 @@ export function SettingsPage({ tab, onTabChange, appearance, promptDrafts, onPro
         ))}
       </nav>
       {tab === "general" && <GeneralSettings appearance={appearance} />}
+      {tab === "voice" && voice}
       {tab === "whatsNew" && <WhatsNew currentVersion={version.data} />}
       {tab === "prompts" && <PromptEditor drafts={promptDrafts} onDraftsChange={onPromptDraftsChange} />}
       {tab === "usage" && <UsageDashboard />}
