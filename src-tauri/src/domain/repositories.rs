@@ -304,6 +304,12 @@ pub trait VoiceSettingsRepository {
     fn voice_settings(&self) -> Result<VoiceSettings, RepositoryError>;
     fn save_voice_settings(&self, settings: &VoiceSettings) -> Result<(), RepositoryError>;
     fn elevenlabs_api_key(&self) -> Result<Option<String>, RepositoryError>;
-    /// `None` forgets the key.
-    fn save_elevenlabs_api_key(&self, api_key: Option<&str>) -> Result<(), RepositoryError>;
+    /// Permissions found on the saved key that AgentHub does not need.
+    fn elevenlabs_key_extras(&self) -> Result<Vec<String>, RepositoryError>;
+    /// `None` forgets the key and its extras.
+    fn save_elevenlabs_api_key(
+        &self,
+        api_key: Option<&str>,
+        extra_permissions: &[&str],
+    ) -> Result<(), RepositoryError>;
 }

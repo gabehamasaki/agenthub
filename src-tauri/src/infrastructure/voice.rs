@@ -174,6 +174,8 @@ pub enum VoiceError {
     NothingHeard,
     #[error("the ElevenLabs API key was not accepted")]
     InvalidKey,
+    #[error("{0}")]
+    MissingPermissions(String),
     #[error("no ElevenLabs API key was saved")]
     MissingKey,
     #[error("ElevenLabs failed: {0}")]

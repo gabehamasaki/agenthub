@@ -2,6 +2,7 @@ pub mod acp;
 pub mod attachments;
 pub mod cli_installer;
 pub mod elevenlabs;
+pub mod elevenlabs_key;
 pub mod git;
 pub mod git_changes;
 pub mod git_sync;

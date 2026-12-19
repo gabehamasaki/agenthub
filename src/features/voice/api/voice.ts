@@ -135,6 +135,8 @@ export interface VoiceSettings {
   pushToTalk: string;
   /** The key itself stays in the backend. */
   elevenlabsKeySaved: boolean;
+  /** Permissions of the saved key that AgentHub does not need. */
+  elevenlabsKeyExtraPermissions: string[];
 }
 
 const settingsKey = ["voice-settings"];
@@ -164,6 +166,14 @@ export function useSaveElevenLabsKey() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (apiKey: string | null) => callCommand<VoiceSettings>("set_elevenlabs_api_key", { apiKey }),
+    onSuccess: (saved) => queryClient.setQueryData(settingsKey, saved),
+  });
+}
+
+export function useRecheckElevenLabsKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => callCommand<VoiceSettings>("recheck_elevenlabs_api_key"),
     onSuccess: (saved) => queryClient.setQueryData(settingsKey, saved),
   });
 }

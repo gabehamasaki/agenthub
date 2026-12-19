@@ -14,6 +14,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- A chave da ElevenLabs só é aceita se tiver as permissões de que o AgentHub precisa (Text to Speech, Speech to Text e Voices, leitura). Se ela tiver permissões a mais, a tela avisa; "Verificar permissões" confere de novo depois de você ajustar a chave.
 - Voz das respostas pela ElevenLabs (Eleven v4, v3, Multilingual v2 ou Flash v2.5) como alternativa ao Piper local, com a mesma chave de API do ditado. Todos os agentes usam a voz escolhida; a velocidade só vale nos modelos Multilingual v2 e Flash v2.5.
 - Ditado pela ElevenLabs (Scribe v2) como alternativa ao Whisper local, com a sua chave de API, em Configurações > Voz. O áudio vai para a ElevenLabs e não há prévia ao vivo enquanto você fala.
 - Ditado com o modelo Whisper large-v3 turbo (mais preciso, 574 MB), escolhido em Configurações > Voz; o small continua como padrão.

@@ -255,6 +255,9 @@ pub struct VoiceSettingsDto {
     /// The key itself never leaves the backend. Ignored when saving.
     #[serde(default)]
     pub elevenlabs_key_saved: bool,
+    /// Permissions of the saved key that AgentHub does not need. Ignored when saving.
+    #[serde(default)]
+    pub elevenlabs_key_extra_permissions: Vec<String>,
 }
 
 impl From<VoiceSettings> for VoiceSettingsDto {
@@ -271,6 +274,7 @@ impl From<VoiceSettings> for VoiceSettingsDto {
             send_pause_ms: settings.send_pause_ms,
             push_to_talk: settings.push_to_talk,
             elevenlabs_key_saved: false,
+            elevenlabs_key_extra_permissions: Vec::new(),
         }
     }
 }

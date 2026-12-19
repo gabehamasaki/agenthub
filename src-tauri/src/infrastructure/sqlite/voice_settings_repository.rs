@@ -85,12 +85,36 @@ impl VoiceSettingsRepository for SqliteDatabase {
             .flatten())
     }
 
-    fn save_elevenlabs_api_key(&self, api_key: Option<&str>) -> Result<(), RepositoryError> {
+    fn elevenlabs_key_extras(&self) -> Result<Vec<String>, RepositoryError> {
+        let stored: Option<String> = self
+            .connection()
+            .query_row(
+                "SELECT elevenlabs_key_extras FROM voice_settings WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(stored
+            .unwrap_or_default()
+            .split(',')
+            .filter(|permission| !permission.is_empty())
+            .map(str::to_owned)
+            .collect())
+    }
+
+    fn save_elevenlabs_api_key(
+        &self,
+        api_key: Option<&str>,
+        extra_permissions: &[&str],
+    ) -> Result<(), RepositoryError> {
         // The language is spelled out so that a row made here keeps the default, not "automatic".
         self.connection().execute(
-            "INSERT INTO voice_settings (id, language, elevenlabs_api_key) VALUES (1, 'pt', ?1)
-             ON CONFLICT (id) DO UPDATE SET elevenlabs_api_key = excluded.elevenlabs_api_key",
-            [api_key],
+            "INSERT INTO voice_settings (id, language, elevenlabs_api_key, elevenlabs_key_extras)
+             VALUES (1, 'pt', ?1, ?2)
+             ON CONFLICT (id) DO UPDATE SET
+                 elevenlabs_api_key = excluded.elevenlabs_api_key,
+                 elevenlabs_key_extras = excluded.elevenlabs_key_extras",
+            params![api_key, extra_permissions.join(",")],
         )?;
         Ok(())
     }
@@ -130,14 +154,21 @@ mod tests {
         let database = SqliteDatabase::open(&directory.path().join("agenthub.db")).unwrap();
         assert_eq!(database.elevenlabs_api_key().unwrap(), None);
 
-        database.save_elevenlabs_api_key(Some("secret")).unwrap();
+        database
+            .save_elevenlabs_api_key(Some("secret"), &["user_read", "dubbing_read"])
+            .unwrap();
+        assert_eq!(
+            database.elevenlabs_key_extras().unwrap(),
+            ["user_read", "dubbing_read"]
+        );
         assert_eq!(
             database.elevenlabs_api_key().unwrap().as_deref(),
             Some("secret")
         );
         assert_eq!(database.voice_settings().unwrap(), VoiceSettings::default());
 
-        database.save_elevenlabs_api_key(None).unwrap();
+        database.save_elevenlabs_api_key(None, &[]).unwrap();
+        assert!(database.elevenlabs_key_extras().unwrap().is_empty());
         assert_eq!(database.elevenlabs_api_key().unwrap(), None);
     }
 }
