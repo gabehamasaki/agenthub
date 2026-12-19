@@ -60,7 +60,7 @@ use crate::{
         acp::AcpRuntime,
         attachments::{PastedImageError, PastedImages, read_image as read_image_file},
         cli_installer::CliInstaller,
-        elevenlabs,
+        elevenlabs, elevenlabs_key,
         git::{GitError, clone_repository, read_git_status, repository_folder_name},
         git_changes::{read_changed_files, read_file_diff},
         git_sync,
@@ -1091,8 +1091,10 @@ pub async fn list_elevenlabs_voices(
         .collect())
 }
 
-#[tauri::command(async)]
-pub fn set_elevenlabs_api_key(
+/// A key is only saved when it may do what AgentHub needs. Permissions beyond that are saved
+/// with it, so that the screen can warn about them.
+#[tauri::command]
+pub async fn set_elevenlabs_api_key(
     database: State<'_, Arc<SqliteDatabase>>,
     api_key: Option<String>,
 ) -> Result<VoiceSettingsDto, CommandError> {
@@ -1100,13 +1102,38 @@ pub fn set_elevenlabs_api_key(
         .as_deref()
         .map(str::trim)
         .filter(|api_key| !api_key.is_empty());
-    database.save_elevenlabs_api_key(api_key)?;
+    match api_key {
+        Some(api_key) => save_audited_key(&database, api_key).await?,
+        None => database.save_elevenlabs_api_key(None, &[])?,
+    }
     voice_settings_dto(&database)
+}
+
+/// For after the user changed what the key may do on the ElevenLabs site.
+#[tauri::command]
+pub async fn recheck_elevenlabs_api_key(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<VoiceSettingsDto, CommandError> {
+    let api_key = database
+        .elevenlabs_api_key()?
+        .ok_or(VoiceError::MissingKey)?;
+    save_audited_key(&database, &api_key).await?;
+    voice_settings_dto(&database)
+}
+
+async fn save_audited_key(database: &SqliteDatabase, api_key: &str) -> Result<(), CommandError> {
+    let audit = elevenlabs_key::audit(api_key.to_owned()).await?;
+    if !audit.missing.is_empty() {
+        return Err(VoiceError::MissingPermissions(audit.missing.join(", ")).into());
+    }
+    database.save_elevenlabs_api_key(Some(api_key), &audit.extra)?;
+    Ok(())
 }
 
 fn voice_settings_dto(database: &SqliteDatabase) -> Result<VoiceSettingsDto, CommandError> {
     Ok(VoiceSettingsDto {
         elevenlabs_key_saved: database.elevenlabs_api_key()?.is_some(),
+        elevenlabs_key_extra_permissions: database.elevenlabs_key_extras()?,
         ..database.voice_settings()?.into()
     })
 }

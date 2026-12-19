@@ -10,6 +10,7 @@ import {
   useDownloadProgress,
   useElevenLabsVoices,
   useInstallDictation,
+  useRecheckElevenLabsKey,
   useSaveElevenLabsKey,
   useMissingDictation,
   useSaveVoiceSettings,
@@ -76,6 +77,7 @@ export function VoiceSettingsPanel() {
   const install = useInstallDictation();
   const progress = useDownloadProgress(install.isPending);
   const saveKey = useSaveElevenLabsKey();
+  const recheckKey = useRecheckElevenLabsKey();
   const [apiKey, setApiKey] = useState("");
   const voices = useElevenLabsVoices(settings.data?.speechProvider === "elevenLabs" && Boolean(settings.data.elevenlabsKeySaved));
 
@@ -105,13 +107,26 @@ export function VoiceSettingsPanel() {
         <Window title="ElevenLabs" className="shrink-0">
           <Field
             label="Chave de API da ElevenLabs"
-            hint="O áudio e o texto vão para a ElevenLabs e a cobrança é na sua conta. A chave fica guardada neste computador."
+            hint="O áudio e o texto vão para a ElevenLabs e a cobrança é na sua conta. A chave fica guardada neste computador. Crie uma chave restrita, só com Text to Speech, Speech to Text e Voices (leitura)."
           >
             {saveKey.error && <Notice variant="error">{saveKey.error.message}</Notice>}
+            {recheckKey.error && <Notice variant="error">{recheckKey.error.message}</Notice>}
+            {current.elevenlabsKeyExtraPermissions.length > 0 && (
+              <Notice variant="error">
+                Atenção: esta chave tem mais permissões do que o AgentHub precisa (
+                {current.elevenlabsKeyExtraPermissions.join(", ")}). Se ela vazar, dá acesso a mais do que a voz.
+                Crie uma chave restrita no site da ElevenLabs, ou tire essas permissões e verifique de novo.
+              </Notice>
+            )}
             {current.elevenlabsKeySaved ? (
-              <Button type="button" size="sm" onClick={() => saveKey.mutate(null)}>
-                Remover chave
-              </Button>
+              <span className="flex gap-2">
+                <Button type="button" size="sm" disabled={recheckKey.isPending} onClick={() => recheckKey.mutate()}>
+                  Verificar permissões
+                </Button>
+                <Button type="button" size="sm" onClick={() => saveKey.mutate(null)}>
+                  Remover chave
+                </Button>
+              </span>
             ) : (
               <span className="flex gap-2">
                 <Input

@@ -133,6 +133,7 @@ impl From<VoiceError> for CommandError {
             VoiceError::NothingHeard => "nothingHeard",
             VoiceError::InvalidKey => "elevenLabsInvalidKey",
             VoiceError::MissingKey => "elevenLabsMissingKey",
+            VoiceError::MissingPermissions(_) => "elevenLabsMissingPermissions",
             VoiceError::Cloud(_) => "elevenLabsFailed",
             VoiceError::Engine(_) | VoiceError::Io(_) => "voiceFailed",
         };

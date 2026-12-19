@@ -69,6 +69,8 @@ const MESSAGES: Record<string, string> = {
   voiceFailed: "O motor de voz falhou. Tente de novo.",
   elevenLabsInvalidKey: "A ElevenLabs não aceitou a chave de API. Confira a chave em Configurações > Voz.",
   elevenLabsMissingKey: "Cole a chave de API da ElevenLabs em Configurações > Voz para ditar por lá.",
+  elevenLabsMissingPermissions:
+    "A chave não tem as permissões que o AgentHub precisa (Text to Speech, Speech to Text e Voices, leitura). Edite a chave no site da ElevenLabs ou crie outra. Faltam:",
   elevenLabsFailed: "A ElevenLabs não respondeu. Confira a internet e tente de novo.",
   nothingHeard: "Não ouvi nenhuma palavra. Fale mais perto do microfone e tente de novo.",
   invalidAudio: "A gravação veio num formato que o app não lê.",
@@ -96,7 +98,9 @@ function toError(cause: unknown): Error {
     return new Error(`Falha inesperada: ${String(cause)}`, { cause });
   }
   const { code, detail } = cause as { code: string; detail: string };
-  return new Error(MESSAGES[code] ?? `Falha ao acessar os dados: ${detail}`, { cause });
+  // These say which permissions are missing, which only the backend knows.
+  const message = code === "elevenLabsMissingPermissions" ? `${MESSAGES[code]} ${detail}.` : MESSAGES[code];
+  return new Error(message ?? `Falha ao acessar os dados: ${detail}`, { cause });
 }
 
 export function hasErrorCode(error: Error | null, code: string): boolean {
