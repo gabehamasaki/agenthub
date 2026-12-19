@@ -113,6 +113,9 @@ impl From<VoiceSettingsError> for CommandError {
         let code = match error {
             VoiceSettingsError::UnknownModel => "unknownDictationModel",
             VoiceSettingsError::UnknownProvider => "unknownDictationProvider",
+            VoiceSettingsError::UnknownSpeechProvider => "unknownSpeechProvider",
+            VoiceSettingsError::UnknownSpeechModel => "unknownSpeechModel",
+            VoiceSettingsError::BlankVoice => "blankElevenLabsVoice",
             VoiceSettingsError::Speed(_) => "invalidSpeechSpeed",
             VoiceSettingsError::SendPause => "invalidSendPause",
             VoiceSettingsError::PushToTalk => "blankPushToTalk",

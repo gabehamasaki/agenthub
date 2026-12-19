@@ -11,11 +11,11 @@ use super::{
     dto::{
         AgentDto, AgentInput, ApprovalRequestDto, AttachmentDto, ChangedFileDto, CliExtensionsDto,
         CommentDraftInput, CommentDto, ContextUsageDto, DailySpendDto, DownloadProgressDto,
-        EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto, MeetingDto,
-        MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto, NewMemberInput,
-        PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto, ProjectSkillDto,
-        PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto, TaskDto,
-        TeamChoiceInput, TeamDto, VoiceSettingsDto, WorkItemDraftInput, WorkItemDto,
+        ElevenLabsVoiceDto, EntryDto, FileDiffDto, GitStatusDto, GodotStatusDto, LiveAgentDto,
+        MeetingDto, MeetingMessageDto, MemoryDto, MissingVoicesDto, ModelChoiceDto, ModelDto,
+        NewMemberInput, PermissionsDto, PlanLimitDto, PluginDto, ProjectBriefDto, ProjectDto,
+        ProjectSkillDto, PromptDto, ProposalDto, ProviderDto, ReportedTaskDto, ReviewCommentDto,
+        TaskDto, TeamChoiceInput, TeamDto, VoiceSettingsDto, WorkItemDraftInput, WorkItemDto,
         WorkItemEditInput,
     },
     error::CommandError,
@@ -53,7 +53,7 @@ use crate::{
         seat::Seat,
         task::TaskId,
         team::TeamId,
-        voice_settings::{DictationModel, DictationProvider, VoiceSettings, VoiceSettingsError},
+        voice_settings::{DictationProvider, SpeechProvider, VoiceSettings},
         work_item::{WorkItem, WorkItemId, WorkItemStatus},
     },
     infrastructure::{
@@ -1073,6 +1073,24 @@ pub fn get_voice_settings(
     voice_settings_dto(&database)
 }
 
+/// The voices of the user's ElevenLabs account, for the voice picker.
+#[tauri::command]
+pub async fn list_elevenlabs_voices(
+    database: State<'_, Arc<SqliteDatabase>>,
+) -> Result<Vec<ElevenLabsVoiceDto>, CommandError> {
+    let api_key = database
+        .elevenlabs_api_key()?
+        .ok_or(VoiceError::MissingKey)?;
+    Ok(elevenlabs::list_voices(api_key)
+        .await?
+        .into_iter()
+        .map(|voice| ElevenLabsVoiceDto {
+            id: voice.id,
+            name: voice.name,
+        })
+        .collect())
+}
+
 #[tauri::command(async)]
 pub fn set_elevenlabs_api_key(
     database: State<'_, Arc<SqliteDatabase>>,
@@ -1098,19 +1116,7 @@ pub fn set_voice_settings(
     database: State<'_, Arc<SqliteDatabase>>,
     settings: VoiceSettingsDto,
 ) -> Result<VoiceSettingsDto, CommandError> {
-    let dictation_provider = DictationProvider::from_id(&settings.dictation_provider)
-        .ok_or(VoiceSettingsError::UnknownProvider)?;
-    let dictation_model = DictationModel::from_id(&settings.dictation_model)
-        .ok_or(VoiceSettingsError::UnknownModel)?;
-    let settings = VoiceSettings::new(
-        dictation_provider,
-        dictation_model,
-        settings.language,
-        settings.read_aloud,
-        settings.speed_percent,
-        settings.send_pause_ms,
-        settings.push_to_talk,
-    )?;
+    let settings = VoiceSettings::try_from(settings)?;
     database.save_voice_settings(&settings)?;
     voice_settings_dto(&database)
 }
@@ -1145,7 +1151,7 @@ pub fn missing_voices(
     let dictation = dictation_parts(&database)?;
     Ok(MissingVoicesDto {
         dictation: megabytes(&voice.missing(&dictation)),
-        speech: megabytes(&voice.missing(&VoicePart::every_voice())),
+        speech: megabytes(&voice.missing(&every_speech_part(&database)?)),
     })
 }
 
@@ -1162,7 +1168,7 @@ pub async fn install_voices(
         parts.extend(dictation_parts(&database)?);
     }
     if speech {
-        parts.extend(VoicePart::every_voice());
+        parts.extend(every_speech_part(&database)?);
     }
     Ok(voice.install(&parts, report_download(app)).await?)
 }
@@ -1279,7 +1285,15 @@ pub async fn read_aloud(
     agent_id: Uuid,
     text: String,
 ) -> Result<Response, CommandError> {
-    let speed_percent = database.voice_settings()?.speed_percent;
+    let settings = database.voice_settings()?;
+    if settings.speech_provider == SpeechProvider::ElevenLabs {
+        let api_key = database
+            .elevenlabs_api_key()?
+            .ok_or(VoiceError::MissingKey)?;
+        let audio = elevenlabs::speak(api_key, &settings, &text).await?;
+        return Ok(Response::new(audio));
+    }
+    let speed_percent = settings.speed_percent;
     let wav = application::read_aloud::read_aloud(
         &**database,
         &**voice,
@@ -1291,10 +1305,21 @@ pub async fn read_aloud(
     Ok(Response::new(wav))
 }
 
-fn speech_parts(database: &SqliteDatabase, agent_id: Uuid) -> Result<[VoicePart; 2], CommandError> {
+/// Nothing is downloaded when the voices are read in the cloud.
+fn speech_parts(database: &SqliteDatabase, agent_id: Uuid) -> Result<Vec<VoicePart>, CommandError> {
     let agent = AgentRepository::find(database, AgentId(agent_id))?
         .ok_or_else(CommandError::agent_not_found)?;
-    Ok(VoicePart::for_voice(agent.voice()))
+    if database.voice_settings()?.speech_provider == SpeechProvider::ElevenLabs {
+        return Ok(Vec::new());
+    }
+    Ok(VoicePart::for_voice(agent.voice()).to_vec())
+}
+
+fn every_speech_part(database: &SqliteDatabase) -> Result<Vec<VoicePart>, CommandError> {
+    if database.voice_settings()?.speech_provider == SpeechProvider::ElevenLabs {
+        return Ok(Vec::new());
+    }
+    Ok(VoicePart::every_voice())
 }
 
 /// Nothing is downloaded when dictation runs in the cloud.

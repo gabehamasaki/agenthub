@@ -118,8 +118,13 @@ export function useDownloadProgress(active: boolean) {
 
 export type DictationModel = "small" | "largeV3Turbo";
 export type DictationProvider = "local" | "elevenLabs";
+export type SpeechProvider = "local" | "elevenLabs";
+export type ElevenLabsModel = "v4" | "v3" | "multilingualV2" | "flashV2_5";
 
 export interface VoiceSettings {
+  speechProvider: SpeechProvider;
+  elevenlabsModel: ElevenLabsModel;
+  elevenlabsVoiceId: string;
   dictationProvider: DictationProvider;
   dictationModel: DictationModel;
   /** `null` lets dictation detect the spoken language. */
@@ -141,6 +146,20 @@ export function useVoiceSettings() {
   });
 }
 
+export interface ElevenLabsVoice {
+  id: string;
+  name: string;
+}
+
+/** The voices of the user's account, once the key is saved. */
+export function useElevenLabsVoices(enabled: boolean) {
+  return useQuery({
+    queryKey: ["elevenlabs-voices"],
+    queryFn: () => callCommand<ElevenLabsVoice[]>("list_elevenlabs_voices"),
+    enabled,
+  });
+}
+
 export function useSaveElevenLabsKey() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -155,7 +174,7 @@ export function useSaveVoiceSettings() {
     mutationFn: (settings: VoiceSettings) => callCommand<VoiceSettings>("set_voice_settings", { settings }),
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsKey, saved);
-      return Promise.all([dictationKey, ["missing-voices"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      return Promise.all([dictationKey, ["missing-voices"], ["missing-speech"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });
 }

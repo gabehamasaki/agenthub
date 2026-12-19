@@ -54,8 +54,89 @@ impl DictationProvider {
     }
 }
 
+/// Where text is turned into speech.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SpeechProvider {
+    /// Piper, on this computer.
+    #[default]
+    Local,
+    /// ElevenLabs, with the user's own API key.
+    ElevenLabs,
+}
+
+impl SpeechProvider {
+    pub const ALL: [SpeechProvider; 2] = [SpeechProvider::Local, SpeechProvider::ElevenLabs];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            SpeechProvider::Local => "local",
+            SpeechProvider::ElevenLabs => "elevenLabs",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|provider| provider.id() == id)
+    }
+}
+
+/// The ElevenLabs model that reads the answers aloud.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ElevenLabsModel {
+    #[default]
+    V4,
+    V3,
+    MultilingualV2,
+    FlashV2_5,
+}
+
+impl ElevenLabsModel {
+    pub const ALL: [ElevenLabsModel; 4] = [
+        ElevenLabsModel::V4,
+        ElevenLabsModel::V3,
+        ElevenLabsModel::MultilingualV2,
+        ElevenLabsModel::FlashV2_5,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            ElevenLabsModel::V4 => "v4",
+            ElevenLabsModel::V3 => "v3",
+            ElevenLabsModel::MultilingualV2 => "multilingualV2",
+            ElevenLabsModel::FlashV2_5 => "flashV2_5",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|model| model.id() == id)
+    }
+
+    /// The name that the ElevenLabs API knows it by.
+    pub fn api_id(self) -> &'static str {
+        match self {
+            ElevenLabsModel::V4 => "eleven_v4",
+            ElevenLabsModel::V3 => "eleven_v3",
+            ElevenLabsModel::MultilingualV2 => "eleven_multilingual_v2",
+            ElevenLabsModel::FlashV2_5 => "eleven_flash_v2_5",
+        }
+    }
+
+    /// Eleven v4 and v3 ignore the speed, so the app must not promise it.
+    pub fn applies_speed(self) -> bool {
+        matches!(
+            self,
+            ElevenLabsModel::MultilingualV2 | ElevenLabsModel::FlashV2_5
+        )
+    }
+}
+
+/// George, one of the voices every ElevenLabs account has.
+pub const DEFAULT_ELEVENLABS_VOICE: &str = "JBFqnCBsd6RMkjVDRZzb";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoiceSettings {
+    pub speech_provider: SpeechProvider,
+    pub elevenlabs_model: ElevenLabsModel,
+    pub elevenlabs_voice_id: String,
     pub dictation_provider: DictationProvider,
     pub dictation_model: DictationModel,
     /// `None` lets dictation detect the spoken language.
@@ -78,38 +159,37 @@ pub enum VoiceSettingsError {
     Speed(u32),
     #[error("A pausa antes de enviar deve ficar entre 0,5 s e 10 s.")]
     SendPause,
+    #[error("Escolha uma voz da ElevenLabs.")]
+    BlankVoice,
+    #[error("Provedor de voz desconhecido.")]
+    UnknownSpeechProvider,
+    #[error("Modelo de voz desconhecido.")]
+    UnknownSpeechModel,
     #[error("Escolha ao menos uma tecla para apertar e falar.")]
     PushToTalk,
 }
 
 impl VoiceSettings {
-    pub fn new(
-        dictation_provider: DictationProvider,
-        dictation_model: DictationModel,
-        language: Option<String>,
-        read_aloud: bool,
-        speed_percent: u32,
-        send_pause_ms: u32,
-        push_to_talk: String,
-    ) -> Result<Self, VoiceSettingsError> {
-        if !SPEED_PERCENTS.contains(&speed_percent) {
-            return Err(VoiceSettingsError::Speed(speed_percent));
+    pub fn validated(self) -> Result<Self, VoiceSettingsError> {
+        if !SPEED_PERCENTS.contains(&self.speed_percent) {
+            return Err(VoiceSettingsError::Speed(self.speed_percent));
         }
-        if !(MIN_SEND_PAUSE_MS..=MAX_SEND_PAUSE_MS).contains(&send_pause_ms) {
+        if !(MIN_SEND_PAUSE_MS..=MAX_SEND_PAUSE_MS).contains(&self.send_pause_ms) {
             return Err(VoiceSettingsError::SendPause);
         }
-        let push_to_talk = push_to_talk.trim().to_string();
+        let push_to_talk = self.push_to_talk.trim().to_string();
         if push_to_talk.is_empty() {
             return Err(VoiceSettingsError::PushToTalk);
         }
+        let elevenlabs_voice_id = self.elevenlabs_voice_id.trim().to_string();
+        if elevenlabs_voice_id.is_empty() {
+            return Err(VoiceSettingsError::BlankVoice);
+        }
         Ok(Self {
-            dictation_provider,
-            dictation_model,
-            language: language.filter(|language| !language.trim().is_empty()),
-            read_aloud,
-            speed_percent,
-            send_pause_ms,
+            language: self.language.filter(|language| !language.trim().is_empty()),
             push_to_talk,
+            elevenlabs_voice_id,
+            ..self
         })
     }
 }
@@ -117,6 +197,9 @@ impl VoiceSettings {
 impl Default for VoiceSettings {
     fn default() -> Self {
         Self {
+            speech_provider: SpeechProvider::default(),
+            elevenlabs_model: ElevenLabsModel::default(),
+            elevenlabs_voice_id: DEFAULT_ELEVENLABS_VOICE.to_string(),
             dictation_provider: DictationProvider::default(),
             dictation_model: DictationModel::default(),
             // Dictation always assumed Portuguese before this was a setting.
@@ -133,46 +216,45 @@ impl Default for VoiceSettings {
 mod tests {
     use super::*;
 
+    fn with(change: impl FnOnce(&mut VoiceSettings)) -> Result<VoiceSettings, VoiceSettingsError> {
+        let mut settings = VoiceSettings::default();
+        change(&mut settings);
+        settings.validated()
+    }
+
+    #[test]
+    fn the_defaults_are_valid() {
+        assert!(VoiceSettings::default().validated().is_ok());
+    }
+
     #[test]
     fn rejects_a_speed_outside_the_options() {
-        let result = VoiceSettings::new(
-            DictationProvider::Local,
-            DictationModel::Small,
-            None,
-            false,
-            110,
-            1500,
-            "Ctrl+Alt".into(),
-        );
+        let result = with(|settings| settings.speed_percent = 110);
         assert_eq!(result, Err(VoiceSettingsError::Speed(110)));
     }
 
     #[test]
     fn rejects_a_send_pause_that_is_too_short() {
-        let result = VoiceSettings::new(
-            DictationProvider::Local,
-            DictationModel::Small,
-            None,
-            false,
-            100,
-            100,
-            "Ctrl+Alt".into(),
-        );
+        let result = with(|settings| settings.send_pause_ms = 100);
         assert_eq!(result, Err(VoiceSettingsError::SendPause));
     }
 
     #[test]
     fn rejects_an_empty_push_to_talk() {
-        let result = VoiceSettings::new(
-            DictationProvider::Local,
-            DictationModel::Small,
-            None,
-            false,
-            100,
-            1500,
-            "  ".into(),
-        );
+        let result = with(|settings| settings.push_to_talk = "  ".into());
         assert_eq!(result, Err(VoiceSettingsError::PushToTalk));
+    }
+
+    #[test]
+    fn rejects_a_blank_elevenlabs_voice() {
+        let result = with(|settings| settings.elevenlabs_voice_id = " ".into());
+        assert_eq!(result, Err(VoiceSettingsError::BlankVoice));
+    }
+
+    #[test]
+    fn a_blank_language_means_automatic() {
+        let settings = with(|settings| settings.language = Some(" ".into())).unwrap();
+        assert_eq!(settings.language, None);
     }
 
     #[test]
@@ -181,32 +263,25 @@ mod tests {
     }
 
     #[test]
-    fn every_provider_is_found_by_its_id() {
+    fn every_option_is_found_by_its_id() {
         for provider in DictationProvider::ALL {
             assert_eq!(DictationProvider::from_id(provider.id()), Some(provider));
         }
-    }
-
-    #[test]
-    fn every_model_is_found_by_its_id() {
+        for provider in SpeechProvider::ALL {
+            assert_eq!(SpeechProvider::from_id(provider.id()), Some(provider));
+        }
         for model in DictationModel::ALL {
             assert_eq!(DictationModel::from_id(model.id()), Some(model));
+        }
+        for model in ElevenLabsModel::ALL {
+            assert_eq!(ElevenLabsModel::from_id(model.id()), Some(model));
         }
         assert_eq!(DictationModel::from_id("tiny"), None);
     }
 
     #[test]
-    fn a_blank_language_means_automatic() {
-        let settings = VoiceSettings::new(
-            DictationProvider::Local,
-            DictationModel::Small,
-            Some(" ".into()),
-            false,
-            100,
-            1500,
-            "Ctrl+Alt".into(),
-        )
-        .unwrap();
-        assert_eq!(settings.language, None);
+    fn only_some_elevenlabs_models_apply_the_speed() {
+        assert!(!ElevenLabsModel::V4.applies_speed());
+        assert!(ElevenLabsModel::FlashV2_5.applies_speed());
     }
 }

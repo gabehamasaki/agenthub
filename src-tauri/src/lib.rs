@@ -206,6 +206,7 @@ pub fn run() {
             commands::get_voice_settings,
             commands::set_voice_settings,
             commands::set_elevenlabs_api_key,
+            commands::list_elevenlabs_voices,
             commands::missing_speech,
             commands::install_dictation,
             commands::install_speech,

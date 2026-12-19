@@ -8,6 +8,7 @@ import { Window } from "hamasakis-ui/window";
 import { useState } from "react";
 import {
   useDownloadProgress,
+  useElevenLabsVoices,
   useInstallDictation,
   useSaveElevenLabsKey,
   useMissingDictation,
@@ -15,6 +16,8 @@ import {
   useVoiceSettings,
   type DictationModel,
   type DictationProvider,
+  type ElevenLabsModel,
+  type SpeechProvider,
   type VoiceSettings,
 } from "../api/voice";
 import { DownloadOffer } from "./download-offer";
@@ -25,6 +28,18 @@ const AUTOMATIC = "auto";
 const DICTATION_PROVIDERS: { value: DictationProvider; label: string }[] = [
   { value: "local", label: "Este computador (Whisper)" },
   { value: "elevenLabs", label: "ElevenLabs Scribe v2 (nuvem)" },
+];
+
+const SPEECH_PROVIDERS: { value: SpeechProvider; label: string }[] = [
+  { value: "local", label: "Este computador (Piper)" },
+  { value: "elevenLabs", label: "ElevenLabs (nuvem)" },
+];
+
+const ELEVENLABS_MODELS: { value: ElevenLabsModel; label: string; appliesSpeed: boolean }[] = [
+  { value: "v4", label: "Eleven v4 (mais preciso)", appliesSpeed: false },
+  { value: "v3", label: "Eleven v3 (expressivo)", appliesSpeed: false },
+  { value: "multilingualV2", label: "Multilingual v2 (mais natural)", appliesSpeed: true },
+  { value: "flashV2_5", label: "Flash v2.5 (mais rápido)", appliesSpeed: true },
 ];
 
 const DICTATION_MODELS: { value: DictationModel; label: string; what: string }[] = [
@@ -62,10 +77,22 @@ export function VoiceSettingsPanel() {
   const progress = useDownloadProgress(install.isPending);
   const saveKey = useSaveElevenLabsKey();
   const [apiKey, setApiKey] = useState("");
+  const voices = useElevenLabsVoices(settings.data?.speechProvider === "elevenLabs" && Boolean(settings.data.elevenlabsKeySaved));
 
   if (settings.error) return <Notice variant="error">{settings.error.message}</Notice>;
   if (!settings.data) return null;
   const current = settings.data;
+  const speedApplies =
+    current.speechProvider === "local" ||
+    (ELEVENLABS_MODELS.find(({ value }) => value === current.elevenlabsModel)?.appliesSpeed ?? true);
+  const voiceOptions = [
+    ...(voices.data ?? []).map(({ id, name }) => ({ value: id, label: name })),
+    ...(voices.data?.some(({ id }) => id === current.elevenlabsVoiceId)
+      ? []
+      : [{ value: current.elevenlabsVoiceId, label: "Voz atual" }]),
+  ];
+
+  const usesElevenLabs = current.dictationProvider === "elevenLabs" || current.speechProvider === "elevenLabs";
 
   function change(changes: Partial<VoiceSettings>) {
     save.mutate({ ...current, ...changes });
@@ -74,22 +101,11 @@ export function VoiceSettingsPanel() {
   return (
     <div className="settings-general">
       {save.error && <Notice variant="error">{save.error.message}</Notice>}
-      <Window title="Ditado" className="shrink-0">
-        <div className={ROW}>
-          <span>Reconhecimento de voz</span>
-          <div className="w-72">
-            <Select
-              options={DICTATION_PROVIDERS}
-              value={current.dictationProvider}
-              aria-label="Provedor de reconhecimento de voz"
-              onValueChange={(dictationProvider) => change({ dictationProvider: dictationProvider as DictationProvider })}
-            />
-          </div>
-        </div>
-        {current.dictationProvider === "elevenLabs" && (
+      {usesElevenLabs && (
+        <Window title="ElevenLabs" className="shrink-0">
           <Field
             label="Chave de API da ElevenLabs"
-            hint="O áudio vai para a ElevenLabs e a cobrança é na sua conta. A chave fica guardada neste computador."
+            hint="O áudio e o texto vão para a ElevenLabs e a cobrança é na sua conta. A chave fica guardada neste computador."
           >
             {saveKey.error && <Notice variant="error">{saveKey.error.message}</Notice>}
             {current.elevenlabsKeySaved ? (
@@ -114,7 +130,20 @@ export function VoiceSettingsPanel() {
                   Salvar
                 </Button>
               </span>
-            )}
+            </Window>
+      )}
+      <Window title="Ditado" className="shrink-0">
+        <div className={ROW}>
+          <span>Reconhecimento de voz</span>
+          <div className="w-72">
+            <Select
+              options={DICTATION_PROVIDERS}
+              value={current.dictationProvider}
+              aria-label="Provedor de reconhecimento de voz"
+              onValueChange={(dictationProvider) => change({ dictationProvider: dictationProvider as DictationProvider })}
+            />
+          </div>
+        </div>
           </Field>
         )}
         {current.dictationProvider === "local" && (
@@ -165,6 +194,46 @@ export function VoiceSettingsPanel() {
           />
         </label>
         <div className={ROW}>
+          <span>Voz das respostas</span>
+          <div className="w-72">
+            <Select
+              options={SPEECH_PROVIDERS}
+              value={current.speechProvider}
+              aria-label="Provedor da voz das respostas"
+              onValueChange={(speechProvider) => change({ speechProvider: speechProvider as SpeechProvider })}
+            />
+          </div>
+        </div>
+        {current.speechProvider === "elevenLabs" && (
+          <>
+            <div className={ROW}>
+              <span>Modelo</span>
+              <div className="w-72">
+                <Select
+                  options={ELEVENLABS_MODELS}
+                  value={current.elevenlabsModel}
+                  aria-label="Modelo de voz da ElevenLabs"
+                  onValueChange={(elevenlabsModel) => change({ elevenlabsModel: elevenlabsModel as ElevenLabsModel })}
+                />
+              </div>
+            </div>
+            <div className={ROW}>
+              <span>Voz</span>
+              <div className="w-72">
+                <Select
+                  options={voiceOptions}
+                  value={current.elevenlabsVoiceId}
+                  aria-label="Voz da ElevenLabs"
+                  onValueChange={(elevenlabsVoiceId) => change({ elevenlabsVoiceId })}
+                />
+              </div>
+            </div>
+            {voices.error && <Notice variant="error">{voices.error.message}</Notice>}
+            {!current.elevenlabsKeySaved && <p className="voice-note">Salve a chave de API para escolher a voz.</p>}
+            <p className="voice-note">Todos os agentes falam com a mesma voz da ElevenLabs.</p>
+          </>
+        )}
+        <div className={ROW}>
           <span>Velocidade</span>
           <ToggleGroup
             options={SPEEDS}
@@ -172,6 +241,9 @@ export function VoiceSettingsPanel() {
             onValueChange={(value) => change({ speedPercent: Number(value) })}
           />
         </div>
+        {!speedApplies && (
+          <p className="voice-note">O modelo escolhido da ElevenLabs não muda a velocidade. Use Multilingual v2 ou Flash v2.5.</p>
+        )}
       </Window>
       <Window title="Conversa por voz" className="shrink-0">
         <div className={ROW}>

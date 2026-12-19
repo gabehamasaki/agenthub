@@ -38,7 +38,10 @@ use crate::{
         team::{Team, TeamId},
         usage::{DailySpend, TokenSpend},
         voice::Voice,
-        voice_settings::VoiceSettings,
+        voice_settings::{
+            DictationModel, DictationProvider, ElevenLabsModel, SpeechProvider, VoiceSettings,
+            VoiceSettingsError,
+        },
         work_item::{WorkItem, WorkItemId, WorkItemKind, WorkItemStatus},
     },
     infrastructure::{
@@ -230,9 +233,18 @@ impl From<TeamChoiceInput> for TeamChoice {
     }
 }
 
+#[derive(Serialize)]
+pub struct ElevenLabsVoiceDto {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceSettingsDto {
+    pub speech_provider: String,
+    pub elevenlabs_model: String,
+    pub elevenlabs_voice_id: String,
     pub dictation_provider: String,
     pub dictation_model: String,
     pub language: Option<String>,
@@ -248,6 +260,9 @@ pub struct VoiceSettingsDto {
 impl From<VoiceSettings> for VoiceSettingsDto {
     fn from(settings: VoiceSettings) -> Self {
         Self {
+            speech_provider: settings.speech_provider.id().to_string(),
+            elevenlabs_model: settings.elevenlabs_model.id().to_string(),
+            elevenlabs_voice_id: settings.elevenlabs_voice_id,
             dictation_provider: settings.dictation_provider.id().to_string(),
             dictation_model: settings.dictation_model.id().to_string(),
             language: settings.language,
@@ -257,6 +272,30 @@ impl From<VoiceSettings> for VoiceSettingsDto {
             push_to_talk: settings.push_to_talk,
             elevenlabs_key_saved: false,
         }
+    }
+}
+
+impl TryFrom<VoiceSettingsDto> for VoiceSettings {
+    type Error = VoiceSettingsError;
+
+    fn try_from(dto: VoiceSettingsDto) -> Result<Self, Self::Error> {
+        Self {
+            speech_provider: SpeechProvider::from_id(&dto.speech_provider)
+                .ok_or(VoiceSettingsError::UnknownSpeechProvider)?,
+            elevenlabs_model: ElevenLabsModel::from_id(&dto.elevenlabs_model)
+                .ok_or(VoiceSettingsError::UnknownSpeechModel)?,
+            elevenlabs_voice_id: dto.elevenlabs_voice_id,
+            dictation_provider: DictationProvider::from_id(&dto.dictation_provider)
+                .ok_or(VoiceSettingsError::UnknownProvider)?,
+            dictation_model: DictationModel::from_id(&dto.dictation_model)
+                .ok_or(VoiceSettingsError::UnknownModel)?,
+            language: dto.language,
+            read_aloud: dto.read_aloud,
+            speed_percent: dto.speed_percent,
+            send_pause_ms: dto.send_pause_ms,
+            push_to_talk: dto.push_to_talk,
+        }
+        .validated()
     }
 }
 
