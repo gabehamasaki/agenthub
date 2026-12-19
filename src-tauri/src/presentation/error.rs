@@ -111,6 +111,7 @@ impl From<tauri_plugin_updater::Error> for CommandError {
 impl From<VoiceSettingsError> for CommandError {
     fn from(error: VoiceSettingsError) -> Self {
         let code = match error {
+            VoiceSettingsError::UnknownModel => "unknownDictationModel",
             VoiceSettingsError::Speed(_) => "invalidSpeechSpeed",
             VoiceSettingsError::SendPause => "invalidSendPause",
             VoiceSettingsError::PushToTalk => "blankPushToTalk",
