@@ -117,8 +117,10 @@ export function useDownloadProgress(active: boolean) {
 }
 
 export type DictationModel = "small" | "largeV3Turbo";
+export type DictationProvider = "local" | "elevenLabs";
 
 export interface VoiceSettings {
+  dictationProvider: DictationProvider;
   dictationModel: DictationModel;
   /** `null` lets dictation detect the spoken language. */
   language: string | null;
@@ -126,6 +128,8 @@ export interface VoiceSettings {
   speedPercent: number;
   sendPauseMs: number;
   pushToTalk: string;
+  /** The key itself stays in the backend. */
+  elevenlabsKeySaved: boolean;
 }
 
 const settingsKey = ["voice-settings"];
@@ -134,6 +138,14 @@ export function useVoiceSettings() {
   return useQuery({
     queryKey: settingsKey,
     queryFn: () => callCommand<VoiceSettings>("get_voice_settings"),
+  });
+}
+
+export function useSaveElevenLabsKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (apiKey: string | null) => callCommand<VoiceSettings>("set_elevenlabs_api_key", { apiKey }),
+    onSuccess: (saved) => queryClient.setQueryData(settingsKey, saved),
   });
 }
 

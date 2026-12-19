@@ -233,23 +233,29 @@ impl From<TeamChoiceInput> for TeamChoice {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceSettingsDto {
+    pub dictation_provider: String,
     pub dictation_model: String,
     pub language: Option<String>,
     pub read_aloud: bool,
     pub speed_percent: u32,
     pub send_pause_ms: u32,
     pub push_to_talk: String,
+    /// The key itself never leaves the backend. Ignored when saving.
+    #[serde(default)]
+    pub elevenlabs_key_saved: bool,
 }
 
 impl From<VoiceSettings> for VoiceSettingsDto {
     fn from(settings: VoiceSettings) -> Self {
         Self {
+            dictation_provider: settings.dictation_provider.id().to_string(),
             dictation_model: settings.dictation_model.id().to_string(),
             language: settings.language,
             read_aloud: settings.read_aloud,
             speed_percent: settings.speed_percent,
             send_pause_ms: settings.send_pause_ms,
             push_to_talk: settings.push_to_talk,
+            elevenlabs_key_saved: false,
         }
     }
 }

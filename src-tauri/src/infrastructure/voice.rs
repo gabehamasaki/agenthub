@@ -172,6 +172,12 @@ pub enum VoiceError {
     Unsupported,
     #[error("nothing was heard")]
     NothingHeard,
+    #[error("the ElevenLabs API key was not accepted")]
+    InvalidKey,
+    #[error("no ElevenLabs API key was saved")]
+    MissingKey,
+    #[error("ElevenLabs failed: {0}")]
+    Cloud(String),
     #[error("the speech engine failed: {0}")]
     Engine(String),
     #[error(transparent)]

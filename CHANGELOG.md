@@ -14,6 +14,7 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ### Adicionado
 
+- Ditado pela ElevenLabs (Scribe v2) como alternativa ao Whisper local, com a sua chave de API, em Configurações > Voz. O áudio vai para a ElevenLabs e não há prévia ao vivo enquanto você fala.
 - Ditado com o modelo Whisper large-v3 turbo (mais preciso, 574 MB), escolhido em Configurações > Voz; o small continua como padrão.
 - Aba "Voz" em Configurações: idioma do ditado, ler respostas em voz alta, velocidade, pausa antes de enviar e tecla de apertar para falar (ainda só guardam a escolha).
 - Ajustes de voz salvos no app (idioma, ler respostas em voz alta, velocidade, pausa antes de enviar e tecla de apertar para falar), ainda sem tela.

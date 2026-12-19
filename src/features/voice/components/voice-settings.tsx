@@ -1,21 +1,31 @@
+import { Button } from "hamasakis-ui/button";
+import { Field, Input } from "hamasakis-ui/form";
 import { Notice } from "hamasakis-ui/notice";
 import { Select } from "hamasakis-ui/select";
 import { Switch } from "hamasakis-ui/switch";
 import { ToggleGroup } from "hamasakis-ui/toggle";
 import { Window } from "hamasakis-ui/window";
+import { useState } from "react";
 import {
   useDownloadProgress,
   useInstallDictation,
+  useSaveElevenLabsKey,
   useMissingDictation,
   useSaveVoiceSettings,
   useVoiceSettings,
   type DictationModel,
+  type DictationProvider,
   type VoiceSettings,
 } from "../api/voice";
 import { DownloadOffer } from "./download-offer";
 
 const ROW = "flex items-center justify-between gap-4";
 const AUTOMATIC = "auto";
+
+const DICTATION_PROVIDERS: { value: DictationProvider; label: string }[] = [
+  { value: "local", label: "Este computador (Whisper)" },
+  { value: "elevenLabs", label: "ElevenLabs Scribe v2 (nuvem)" },
+];
 
 const DICTATION_MODELS: { value: DictationModel; label: string; what: string }[] = [
   { value: "small", label: "Whisper small (rápido)", what: "o modelo Whisper small" },
@@ -50,6 +60,8 @@ export function VoiceSettingsPanel() {
   const missing = useMissingDictation();
   const install = useInstallDictation();
   const progress = useDownloadProgress(install.isPending);
+  const saveKey = useSaveElevenLabsKey();
+  const [apiKey, setApiKey] = useState("");
 
   if (settings.error) return <Notice variant="error">{settings.error.message}</Notice>;
   if (!settings.data) return null;
@@ -67,6 +79,49 @@ export function VoiceSettingsPanel() {
           <span>Reconhecimento de voz</span>
           <div className="w-72">
             <Select
+              options={DICTATION_PROVIDERS}
+              value={current.dictationProvider}
+              aria-label="Provedor de reconhecimento de voz"
+              onValueChange={(dictationProvider) => change({ dictationProvider: dictationProvider as DictationProvider })}
+            />
+          </div>
+        </div>
+        {current.dictationProvider === "elevenLabs" && (
+          <Field
+            label="Chave de API da ElevenLabs"
+            hint="O áudio vai para a ElevenLabs e a cobrança é na sua conta. A chave fica guardada neste computador."
+          >
+            {saveKey.error && <Notice variant="error">{saveKey.error.message}</Notice>}
+            {current.elevenlabsKeySaved ? (
+              <Button type="button" size="sm" onClick={() => saveKey.mutate(null)}>
+                Remover chave
+              </Button>
+            ) : (
+              <span className="flex gap-2">
+                <Input
+                  type="password"
+                  value={apiKey}
+                  onChange={(event) => setApiKey(event.target.value)}
+                  autoComplete="off"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  disabled={apiKey.trim() === "" || saveKey.isPending}
+                  onClick={() => saveKey.mutate(apiKey, { onSuccess: () => setApiKey("") })}
+                >
+                  Salvar
+                </Button>
+              </span>
+            )}
+          </Field>
+        )}
+        {current.dictationProvider === "local" && (
+        <div className={ROW}>
+          <span>Modelo local</span>
+          <div className="w-72">
+            <Select
               options={DICTATION_MODELS}
               value={current.dictationModel}
               aria-label="Modelo de reconhecimento de voz"
@@ -74,7 +129,8 @@ export function VoiceSettingsPanel() {
             />
           </div>
         </div>
-        {missing.data != null && (
+        )}
+        {current.dictationProvider === "local" && missing.data != null && (
           <>
             {install.error && <Notice variant="error">{install.error.message}</Notice>}
             <DownloadOffer

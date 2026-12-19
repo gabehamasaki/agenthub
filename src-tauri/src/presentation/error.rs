@@ -112,6 +112,7 @@ impl From<VoiceSettingsError> for CommandError {
     fn from(error: VoiceSettingsError) -> Self {
         let code = match error {
             VoiceSettingsError::UnknownModel => "unknownDictationModel",
+            VoiceSettingsError::UnknownProvider => "unknownDictationProvider",
             VoiceSettingsError::Speed(_) => "invalidSpeechSpeed",
             VoiceSettingsError::SendPause => "invalidSendPause",
             VoiceSettingsError::PushToTalk => "blankPushToTalk",
@@ -127,6 +128,9 @@ impl From<VoiceError> for CommandError {
             VoiceError::NotInstalled => "voiceNotInstalled",
             VoiceError::Unsupported => "voiceUnsupported",
             VoiceError::NothingHeard => "nothingHeard",
+            VoiceError::InvalidKey => "elevenLabsInvalidKey",
+            VoiceError::MissingKey => "elevenLabsMissingKey",
+            VoiceError::Cloud(_) => "elevenLabsFailed",
             VoiceError::Engine(_) | VoiceError::Io(_) => "voiceFailed",
         };
         Self::new(code, &error)

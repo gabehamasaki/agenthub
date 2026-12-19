@@ -28,8 +28,35 @@ impl DictationModel {
     }
 }
 
+/// Where speech is turned into text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DictationProvider {
+    /// Whisper, on this computer.
+    #[default]
+    Local,
+    /// ElevenLabs Scribe, with the user's own API key.
+    ElevenLabs,
+}
+
+impl DictationProvider {
+    pub const ALL: [DictationProvider; 2] =
+        [DictationProvider::Local, DictationProvider::ElevenLabs];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            DictationProvider::Local => "local",
+            DictationProvider::ElevenLabs => "elevenLabs",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|provider| provider.id() == id)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoiceSettings {
+    pub dictation_provider: DictationProvider,
     pub dictation_model: DictationModel,
     /// `None` lets dictation detect the spoken language.
     pub language: Option<String>,
@@ -45,6 +72,8 @@ pub struct VoiceSettings {
 pub enum VoiceSettingsError {
     #[error("Modelo de ditado desconhecido.")]
     UnknownModel,
+    #[error("Provedor de ditado desconhecido.")]
+    UnknownProvider,
     #[error("Velocidade inválida: {0}%.")]
     Speed(u32),
     #[error("A pausa antes de enviar deve ficar entre 0,5 s e 10 s.")]
@@ -55,6 +84,7 @@ pub enum VoiceSettingsError {
 
 impl VoiceSettings {
     pub fn new(
+        dictation_provider: DictationProvider,
         dictation_model: DictationModel,
         language: Option<String>,
         read_aloud: bool,
@@ -73,6 +103,7 @@ impl VoiceSettings {
             return Err(VoiceSettingsError::PushToTalk);
         }
         Ok(Self {
+            dictation_provider,
             dictation_model,
             language: language.filter(|language| !language.trim().is_empty()),
             read_aloud,
@@ -86,6 +117,7 @@ impl VoiceSettings {
 impl Default for VoiceSettings {
     fn default() -> Self {
         Self {
+            dictation_provider: DictationProvider::default(),
             dictation_model: DictationModel::default(),
             // Dictation always assumed Portuguese before this was a setting.
             language: Some("pt".to_string()),
@@ -104,6 +136,7 @@ mod tests {
     #[test]
     fn rejects_a_speed_outside_the_options() {
         let result = VoiceSettings::new(
+            DictationProvider::Local,
             DictationModel::Small,
             None,
             false,
@@ -117,6 +150,7 @@ mod tests {
     #[test]
     fn rejects_a_send_pause_that_is_too_short() {
         let result = VoiceSettings::new(
+            DictationProvider::Local,
             DictationModel::Small,
             None,
             false,
@@ -129,13 +163,28 @@ mod tests {
 
     #[test]
     fn rejects_an_empty_push_to_talk() {
-        let result = VoiceSettings::new(DictationModel::Small, None, false, 100, 1500, "  ".into());
+        let result = VoiceSettings::new(
+            DictationProvider::Local,
+            DictationModel::Small,
+            None,
+            false,
+            100,
+            1500,
+            "  ".into(),
+        );
         assert_eq!(result, Err(VoiceSettingsError::PushToTalk));
     }
 
     #[test]
     fn dictation_keeps_assuming_portuguese_until_changed() {
         assert_eq!(VoiceSettings::default().language.as_deref(), Some("pt"));
+    }
+
+    #[test]
+    fn every_provider_is_found_by_its_id() {
+        for provider in DictationProvider::ALL {
+            assert_eq!(DictationProvider::from_id(provider.id()), Some(provider));
+        }
     }
 
     #[test]
@@ -149,6 +198,7 @@ mod tests {
     #[test]
     fn a_blank_language_means_automatic() {
         let settings = VoiceSettings::new(
+            DictationProvider::Local,
             DictationModel::Small,
             Some(" ".into()),
             false,
