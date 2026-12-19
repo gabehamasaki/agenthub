@@ -8,6 +8,8 @@ Ao mesclar um PR, adicione uma linha em `## [Não lançado]`, na categoria certa
 
 ## [Não lançado]
 
+## [1.35.0] - 2026-12-19
+
 ### Alterado
 
 - O idioma do ditado e a velocidade escolhidos em Configurações > Voz agora valem de fato (ditado e leitura em voz alta dos agentes). O idioma padrão continua português; "Automático" detecta sozinho.
