@@ -145,7 +145,9 @@ export function VoiceSettingsPanel() {
                   Salvar
                 </Button>
               </span>
-            </Window>
+            )}
+          </Field>
+        </Window>
       )}
       <Window title="Ditado" className="shrink-0">
         <div className={ROW}>
@@ -159,8 +161,6 @@ export function VoiceSettingsPanel() {
             />
           </div>
         </div>
-          </Field>
-        )}
         {current.dictationProvider === "local" && (
         <div className={ROW}>
           <span>Modelo local</span>
