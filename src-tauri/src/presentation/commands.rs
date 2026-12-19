@@ -53,20 +53,21 @@ use crate::{
         seat::Seat,
         task::TaskId,
         team::TeamId,
-        voice_settings::{DictationModel, VoiceSettings, VoiceSettingsError},
+        voice_settings::{DictationModel, DictationProvider, VoiceSettings, VoiceSettingsError},
         work_item::{WorkItem, WorkItemId, WorkItemStatus},
     },
     infrastructure::{
         acp::AcpRuntime,
         attachments::{PastedImageError, PastedImages, read_image as read_image_file},
         cli_installer::CliInstaller,
+        elevenlabs,
         git::{GitError, clone_repository, read_git_status, repository_folder_name},
         git_changes::{read_changed_files, read_file_diff},
         git_sync,
         models::CachedModels,
         plans::CliPlans,
         sqlite::SqliteDatabase,
-        voice::{DownloadProgress, VoiceKit, VoicePart},
+        voice::{DownloadProgress, VoiceError, VoiceKit, VoicePart},
     },
     orchestration::{
         sandbox::SandboxRepository, workflow_engine::WorkRunRepository,
@@ -1069,7 +1070,27 @@ pub async fn finish_login(
 pub fn get_voice_settings(
     database: State<'_, Arc<SqliteDatabase>>,
 ) -> Result<VoiceSettingsDto, CommandError> {
-    Ok(database.voice_settings()?.into())
+    voice_settings_dto(&database)
+}
+
+#[tauri::command(async)]
+pub fn set_elevenlabs_api_key(
+    database: State<'_, Arc<SqliteDatabase>>,
+    api_key: Option<String>,
+) -> Result<VoiceSettingsDto, CommandError> {
+    let api_key = api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|api_key| !api_key.is_empty());
+    database.save_elevenlabs_api_key(api_key)?;
+    voice_settings_dto(&database)
+}
+
+fn voice_settings_dto(database: &SqliteDatabase) -> Result<VoiceSettingsDto, CommandError> {
+    Ok(VoiceSettingsDto {
+        elevenlabs_key_saved: database.elevenlabs_api_key()?.is_some(),
+        ..database.voice_settings()?.into()
+    })
 }
 
 #[tauri::command(async)]
@@ -1077,9 +1098,12 @@ pub fn set_voice_settings(
     database: State<'_, Arc<SqliteDatabase>>,
     settings: VoiceSettingsDto,
 ) -> Result<VoiceSettingsDto, CommandError> {
+    let dictation_provider = DictationProvider::from_id(&settings.dictation_provider)
+        .ok_or(VoiceSettingsError::UnknownProvider)?;
     let dictation_model = DictationModel::from_id(&settings.dictation_model)
         .ok_or(VoiceSettingsError::UnknownModel)?;
     let settings = VoiceSettings::new(
+        dictation_provider,
         dictation_model,
         settings.language,
         settings.read_aloud,
@@ -1088,7 +1112,7 @@ pub fn set_voice_settings(
         settings.push_to_talk,
     )?;
     database.save_voice_settings(&settings)?;
-    Ok(settings.into())
+    voice_settings_dto(&database)
 }
 
 /// Megabytes still to download before dictating, or `None` when it is ready.
@@ -1097,8 +1121,8 @@ pub fn missing_dictation(
     database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
 ) -> Result<Option<u64>, CommandError> {
-    let dictation = dictation_part(&database)?;
-    Ok(megabytes(&voice.missing(&[dictation])))
+    let dictation = dictation_parts(&database)?;
+    Ok(megabytes(&voice.missing(&dictation)))
 }
 
 /// Megabytes still to download before hearing the agent, or `None` when it is ready.
@@ -1118,9 +1142,9 @@ pub fn missing_voices(
     database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
 ) -> Result<MissingVoicesDto, CommandError> {
-    let dictation = dictation_part(&database)?;
+    let dictation = dictation_parts(&database)?;
     Ok(MissingVoicesDto {
-        dictation: megabytes(&voice.missing(&[dictation])),
+        dictation: megabytes(&voice.missing(&dictation)),
         speech: megabytes(&voice.missing(&VoicePart::every_voice())),
     })
 }
@@ -1135,7 +1159,7 @@ pub async fn install_voices(
 ) -> Result<(), CommandError> {
     let mut parts = Vec::new();
     if dictation {
-        parts.push(dictation_part(&database)?);
+        parts.extend(dictation_parts(&database)?);
     }
     if speech {
         parts.extend(VoicePart::every_voice());
@@ -1149,8 +1173,8 @@ pub async fn install_dictation(
     database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
 ) -> Result<(), CommandError> {
-    let dictation = dictation_part(&database)?;
-    Ok(voice.install(&[dictation], report_download(app)).await?)
+    let dictation = dictation_parts(&database)?;
+    Ok(voice.install(&dictation, report_download(app)).await?)
 }
 
 #[tauri::command]
@@ -1172,6 +1196,12 @@ pub async fn transcribe(
     request: Request<'_>,
 ) -> Result<String, CommandError> {
     let settings = database.voice_settings()?;
+    if settings.dictation_provider == DictationProvider::ElevenLabs {
+        let api_key = database
+            .elevenlabs_api_key()?
+            .ok_or(VoiceError::MissingKey)?;
+        return Ok(elevenlabs::transcribe(api_key, recording(&request)?, settings.language).await?);
+    }
     Ok(voice
         .transcribe(
             settings.dictation_model,
@@ -1189,6 +1219,10 @@ pub async fn transcribe_draft(
     request: Request<'_>,
 ) -> Result<String, CommandError> {
     let settings = database.voice_settings()?;
+    // Every guess would be a paid request, so the cloud only transcribes the final recording.
+    if settings.dictation_provider == DictationProvider::ElevenLabs {
+        return Err(VoiceError::NothingHeard.into());
+    }
     Ok(voice
         .transcribe_draft(
             settings.dictation_model,
@@ -1263,10 +1297,13 @@ fn speech_parts(database: &SqliteDatabase, agent_id: Uuid) -> Result<[VoicePart;
     Ok(VoicePart::for_voice(agent.voice()))
 }
 
-fn dictation_part(database: &SqliteDatabase) -> Result<VoicePart, CommandError> {
-    Ok(VoicePart::Dictation(
-        database.voice_settings()?.dictation_model,
-    ))
+/// Nothing is downloaded when dictation runs in the cloud.
+fn dictation_parts(database: &SqliteDatabase) -> Result<Vec<VoicePart>, CommandError> {
+    let settings = database.voice_settings()?;
+    Ok(match settings.dictation_provider {
+        DictationProvider::Local => vec![VoicePart::Dictation(settings.dictation_model)],
+        DictationProvider::ElevenLabs => Vec::new(),
+    })
 }
 
 fn megabytes(missing: &[VoicePart]) -> Option<u64> {

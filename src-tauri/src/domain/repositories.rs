@@ -303,4 +303,7 @@ pub trait VoiceSettingsRepository {
     /// The defaults while nothing has been saved.
     fn voice_settings(&self) -> Result<VoiceSettings, RepositoryError>;
     fn save_voice_settings(&self, settings: &VoiceSettings) -> Result<(), RepositoryError>;
+    fn elevenlabs_api_key(&self) -> Result<Option<String>, RepositoryError>;
+    /// `None` forgets the key.
+    fn save_elevenlabs_api_key(&self, api_key: Option<&str>) -> Result<(), RepositoryError>;
 }
