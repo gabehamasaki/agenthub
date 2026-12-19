@@ -53,7 +53,7 @@ use crate::{
         seat::Seat,
         task::TaskId,
         team::TeamId,
-        voice_settings::VoiceSettings,
+        voice_settings::{DictationModel, VoiceSettings, VoiceSettingsError},
         work_item::{WorkItem, WorkItemId, WorkItemStatus},
     },
     infrastructure::{
@@ -1077,7 +1077,10 @@ pub fn set_voice_settings(
     database: State<'_, Arc<SqliteDatabase>>,
     settings: VoiceSettingsDto,
 ) -> Result<VoiceSettingsDto, CommandError> {
+    let dictation_model = DictationModel::from_id(&settings.dictation_model)
+        .ok_or(VoiceSettingsError::UnknownModel)?;
     let settings = VoiceSettings::new(
+        dictation_model,
         settings.language,
         settings.read_aloud,
         settings.speed_percent,
@@ -1090,8 +1093,12 @@ pub fn set_voice_settings(
 
 /// Megabytes still to download before dictating, or `None` when it is ready.
 #[tauri::command]
-pub fn missing_dictation(voice: State<'_, Arc<VoiceKit>>) -> Option<u64> {
-    megabytes(&voice.missing(&[VoicePart::Dictation]))
+pub fn missing_dictation(
+    database: State<'_, Arc<SqliteDatabase>>,
+    voice: State<'_, Arc<VoiceKit>>,
+) -> Result<Option<u64>, CommandError> {
+    let dictation = dictation_part(&database)?;
+    Ok(megabytes(&voice.missing(&[dictation])))
 }
 
 /// Megabytes still to download before hearing the agent, or `None` when it is ready.
@@ -1107,23 +1114,28 @@ pub fn missing_speech(
 
 /// For the first launch, before the user needs them.
 #[tauri::command(async)]
-pub fn missing_voices(voice: State<'_, Arc<VoiceKit>>) -> MissingVoicesDto {
-    MissingVoicesDto {
-        dictation: megabytes(&voice.missing(&[VoicePart::Dictation])),
+pub fn missing_voices(
+    database: State<'_, Arc<SqliteDatabase>>,
+    voice: State<'_, Arc<VoiceKit>>,
+) -> Result<MissingVoicesDto, CommandError> {
+    let dictation = dictation_part(&database)?;
+    Ok(MissingVoicesDto {
+        dictation: megabytes(&voice.missing(&[dictation])),
         speech: megabytes(&voice.missing(&VoicePart::every_voice())),
-    }
+    })
 }
 
 #[tauri::command]
 pub async fn install_voices(
     app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
     dictation: bool,
     speech: bool,
 ) -> Result<(), CommandError> {
     let mut parts = Vec::new();
     if dictation {
-        parts.push(VoicePart::Dictation);
+        parts.push(dictation_part(&database)?);
     }
     if speech {
         parts.extend(VoicePart::every_voice());
@@ -1134,11 +1146,11 @@ pub async fn install_voices(
 #[tauri::command]
 pub async fn install_dictation(
     app: AppHandle,
+    database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
 ) -> Result<(), CommandError> {
-    Ok(voice
-        .install(&[VoicePart::Dictation], report_download(app))
-        .await?)
+    let dictation = dictation_part(&database)?;
+    Ok(voice.install(&[dictation], report_download(app)).await?)
 }
 
 #[tauri::command]
@@ -1155,19 +1167,23 @@ pub async fn install_speech(
 /// The body is the recording: mono, 16 kHz, 32-bit floats in little endian.
 #[tauri::command]
 pub async fn transcribe(
+    database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
     request: Request<'_>,
 ) -> Result<String, CommandError> {
-    Ok(voice.transcribe(recording(&request)?).await?)
+    let model = database.voice_settings()?.dictation_model;
+    Ok(voice.transcribe(model, recording(&request)?).await?)
 }
 
 /// What the user said so far, while still recording. Same body as `transcribe`.
 #[tauri::command]
 pub async fn transcribe_draft(
+    database: State<'_, Arc<SqliteDatabase>>,
     voice: State<'_, Arc<VoiceKit>>,
     request: Request<'_>,
 ) -> Result<String, CommandError> {
-    Ok(voice.transcribe_draft(recording(&request)?).await?)
+    let model = database.voice_settings()?.dictation_model;
+    Ok(voice.transcribe_draft(model, recording(&request)?).await?)
 }
 
 fn recording(request: &Request<'_>) -> Result<Vec<f32>, CommandError> {
@@ -1226,6 +1242,12 @@ fn speech_parts(database: &SqliteDatabase, agent_id: Uuid) -> Result<[VoicePart;
     let agent = AgentRepository::find(database, AgentId(agent_id))?
         .ok_or_else(CommandError::agent_not_found)?;
     Ok(VoicePart::for_voice(agent.voice()))
+}
+
+fn dictation_part(database: &SqliteDatabase) -> Result<VoicePart, CommandError> {
+    Ok(VoicePart::Dictation(
+        database.voice_settings()?.dictation_model,
+    ))
 }
 
 fn megabytes(missing: &[VoicePart]) -> Option<u64> {

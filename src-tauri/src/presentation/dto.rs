@@ -233,6 +233,7 @@ impl From<TeamChoiceInput> for TeamChoice {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceSettingsDto {
+    pub dictation_model: String,
     pub language: Option<String>,
     pub read_aloud: bool,
     pub speed_percent: u32,
@@ -243,6 +244,7 @@ pub struct VoiceSettingsDto {
 impl From<VoiceSettings> for VoiceSettingsDto {
     fn from(settings: VoiceSettings) -> Self {
         Self {
+            dictation_model: settings.dictation_model.id().to_string(),
             language: settings.language,
             read_aloud: settings.read_aloud,
             speed_percent: settings.speed_percent,

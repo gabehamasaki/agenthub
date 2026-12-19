@@ -3,10 +3,24 @@ import { Select } from "hamasakis-ui/select";
 import { Switch } from "hamasakis-ui/switch";
 import { ToggleGroup } from "hamasakis-ui/toggle";
 import { Window } from "hamasakis-ui/window";
-import { useSaveVoiceSettings, useVoiceSettings, type VoiceSettings } from "../api/voice";
+import {
+  useDownloadProgress,
+  useInstallDictation,
+  useMissingDictation,
+  useSaveVoiceSettings,
+  useVoiceSettings,
+  type DictationModel,
+  type VoiceSettings,
+} from "../api/voice";
+import { DownloadOffer } from "./download-offer";
 
 const ROW = "flex items-center justify-between gap-4";
 const AUTOMATIC = "auto";
+
+const DICTATION_MODELS: { value: DictationModel; label: string; what: string }[] = [
+  { value: "small", label: "Whisper small (rápido)", what: "o modelo Whisper small" },
+  { value: "largeV3Turbo", label: "Whisper large-v3 turbo (mais preciso)", what: "o modelo Whisper large-v3 turbo" },
+];
 
 const LANGUAGES = [
   { value: AUTOMATIC, label: "Automático" },
@@ -33,6 +47,9 @@ const PUSH_TO_TALK = ["Ctrl+Alt", "Ctrl+Shift", "Alt+Shift"].map((keys) => ({
 export function VoiceSettingsPanel() {
   const settings = useVoiceSettings();
   const save = useSaveVoiceSettings();
+  const missing = useMissingDictation();
+  const install = useInstallDictation();
+  const progress = useDownloadProgress(install.isPending);
 
   if (settings.error) return <Notice variant="error">{settings.error.message}</Notice>;
   if (!settings.data) return null;
@@ -46,6 +63,30 @@ export function VoiceSettingsPanel() {
     <div className="settings-general">
       {save.error && <Notice variant="error">{save.error.message}</Notice>}
       <Window title="Ditado" className="shrink-0">
+        <div className={ROW}>
+          <span>Reconhecimento de voz</span>
+          <div className="w-72">
+            <Select
+              options={DICTATION_MODELS}
+              value={current.dictationModel}
+              aria-label="Modelo de reconhecimento de voz"
+              onValueChange={(dictationModel) => change({ dictationModel: dictationModel as DictationModel })}
+            />
+          </div>
+        </div>
+        {missing.data != null && (
+          <>
+            {install.error && <Notice variant="error">{install.error.message}</Notice>}
+            <DownloadOffer
+              what={DICTATION_MODELS.find(({ value }) => value === current.dictationModel)?.what ?? "o modelo"}
+              megabytes={missing.data}
+              progress={progress}
+              isDownloading={install.isPending}
+              onAccept={() => install.mutate()}
+              onDecline={() => change({ dictationModel: "small" })}
+            />
+          </>
+        )}
         <div className={ROW}>
           <span>Idioma falado</span>
           <div className="w-48">

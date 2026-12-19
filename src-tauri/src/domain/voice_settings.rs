@@ -3,8 +3,34 @@ pub const SPEED_PERCENTS: [u32; 5] = [75, 100, 125, 150, 200];
 const MIN_SEND_PAUSE_MS: u32 = 500;
 const MAX_SEND_PAUSE_MS: u32 = 10_000;
 
+/// The Whisper model that turns speech into text on this computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DictationModel {
+    /// Fast on the CPU.
+    #[default]
+    Small,
+    /// More accurate and slower.
+    LargeV3Turbo,
+}
+
+impl DictationModel {
+    pub const ALL: [DictationModel; 2] = [DictationModel::Small, DictationModel::LargeV3Turbo];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            DictationModel::Small => "small",
+            DictationModel::LargeV3Turbo => "largeV3Turbo",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|model| model.id() == id)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoiceSettings {
+    pub dictation_model: DictationModel,
     /// `None` lets dictation detect the spoken language.
     pub language: Option<String>,
     pub read_aloud: bool,
@@ -17,6 +43,8 @@ pub struct VoiceSettings {
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum VoiceSettingsError {
+    #[error("Modelo de ditado desconhecido.")]
+    UnknownModel,
     #[error("Velocidade inválida: {0}%.")]
     Speed(u32),
     #[error("A pausa antes de enviar deve ficar entre 0,5 s e 10 s.")]
@@ -27,6 +55,7 @@ pub enum VoiceSettingsError {
 
 impl VoiceSettings {
     pub fn new(
+        dictation_model: DictationModel,
         language: Option<String>,
         read_aloud: bool,
         speed_percent: u32,
@@ -44,6 +73,7 @@ impl VoiceSettings {
             return Err(VoiceSettingsError::PushToTalk);
         }
         Ok(Self {
+            dictation_model,
             language: language.filter(|language| !language.trim().is_empty()),
             read_aloud,
             speed_percent,
@@ -56,6 +86,7 @@ impl VoiceSettings {
 impl Default for VoiceSettings {
     fn default() -> Self {
         Self {
+            dictation_model: DictationModel::default(),
             language: None,
             read_aloud: false,
             speed_percent: 100,
@@ -71,26 +102,55 @@ mod tests {
 
     #[test]
     fn rejects_a_speed_outside_the_options() {
-        let result = VoiceSettings::new(None, false, 110, 1500, "Ctrl+Alt".into());
+        let result = VoiceSettings::new(
+            DictationModel::Small,
+            None,
+            false,
+            110,
+            1500,
+            "Ctrl+Alt".into(),
+        );
         assert_eq!(result, Err(VoiceSettingsError::Speed(110)));
     }
 
     #[test]
     fn rejects_a_send_pause_that_is_too_short() {
-        let result = VoiceSettings::new(None, false, 100, 100, "Ctrl+Alt".into());
+        let result = VoiceSettings::new(
+            DictationModel::Small,
+            None,
+            false,
+            100,
+            100,
+            "Ctrl+Alt".into(),
+        );
         assert_eq!(result, Err(VoiceSettingsError::SendPause));
     }
 
     #[test]
     fn rejects_an_empty_push_to_talk() {
-        let result = VoiceSettings::new(None, false, 100, 1500, "  ".into());
+        let result = VoiceSettings::new(DictationModel::Small, None, false, 100, 1500, "  ".into());
         assert_eq!(result, Err(VoiceSettingsError::PushToTalk));
     }
 
     #[test]
+    fn every_model_is_found_by_its_id() {
+        for model in DictationModel::ALL {
+            assert_eq!(DictationModel::from_id(model.id()), Some(model));
+        }
+        assert_eq!(DictationModel::from_id("tiny"), None);
+    }
+
+    #[test]
     fn a_blank_language_means_automatic() {
-        let settings =
-            VoiceSettings::new(Some(" ".into()), false, 100, 1500, "Ctrl+Alt".into()).unwrap();
+        let settings = VoiceSettings::new(
+            DictationModel::Small,
+            Some(" ".into()),
+            false,
+            100,
+            1500,
+            "Ctrl+Alt".into(),
+        )
+        .unwrap();
         assert_eq!(settings.language, None);
     }
 }

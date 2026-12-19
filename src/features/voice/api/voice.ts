@@ -116,7 +116,10 @@ export function useDownloadProgress(active: boolean) {
   return progress;
 }
 
+export type DictationModel = "small" | "largeV3Turbo";
+
 export interface VoiceSettings {
+  dictationModel: DictationModel;
   /** `null` lets dictation detect the spoken language. */
   language: string | null;
   readAloud: boolean;
@@ -138,6 +141,9 @@ export function useSaveVoiceSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (settings: VoiceSettings) => callCommand<VoiceSettings>("set_voice_settings", { settings }),
-    onSuccess: (saved) => queryClient.setQueryData(settingsKey, saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(settingsKey, saved);
+      return Promise.all([dictationKey, ["missing-voices"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
   });
 }

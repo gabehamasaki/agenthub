@@ -6,7 +6,10 @@ use std::path::PathBuf;
 
 use agenthub_lib::{
     application::ports::Speech,
-    domain::voice::{Speaker, Voice},
+    domain::{
+        voice::{Speaker, Voice},
+        voice_settings::DictationModel,
+    },
     infrastructure::voice::{VoiceKit, VoicePart},
 };
 
@@ -31,7 +34,7 @@ async fn what_an_agent_says_can_be_dictated_back() {
     let folder = PathBuf::from(std::env::var("AGENTHUB_VOICE_DIR").unwrap());
     let kit = VoiceKit::new(folder);
     let parts = [
-        VoicePart::Dictation,
+        VoicePart::Dictation(DictationModel::Small),
         VoicePart::Engine,
         VoicePart::Speaker(Speaker::Faber),
         VoicePart::Speaker(Speaker::Edresson),
@@ -42,7 +45,10 @@ async fn what_an_agent_says_can_be_dictated_back() {
     let sentence = "Oi, eu sou a Nina. Terminei os testes do jogo.";
     for voice in [Voice::Faber, Voice::FaberHigh] {
         let wav = kit.read_aloud(sentence, voice).await.unwrap();
-        let heard = kit.transcribe(as_whisper_audio(&wav)).await.unwrap();
+        let heard = kit
+            .transcribe(DictationModel::Small, as_whisper_audio(&wav))
+            .await
+            .unwrap();
         assert!(heard.contains("Terminei os testes"), "{voice:?}: {heard}");
     }
     let normal = kit.read_aloud(sentence, Voice::Faber).await.unwrap();
@@ -53,5 +59,9 @@ async fn what_an_agent_says_can_be_dictated_back() {
     assert!((seconds(&normal) - seconds(&high)).abs() < 0.4);
 
     let silence = vec![0.0; 16_000 * 2];
-    assert!(kit.transcribe(silence).await.is_err());
+    assert!(
+        kit.transcribe(DictationModel::Small, silence)
+            .await
+            .is_err()
+    );
 }
